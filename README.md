@@ -19,7 +19,7 @@
 
 ## 🚀 About The Project
 
-**Vexora** ek modern, high-performance SaaS platform hai jise enterprise-grade architecture ko dhyan mein rakh kar design kiya gaya hai[cite: 5]. Is repository mein sirf web application hi nahi, balki ek scalable monorepo structure ke tahat **CLI tools** aur **VS Code extensions** ke modules bhi integrated hain[cite: 5].
+Vexora is a modern, high-performance SaaS platform engineered with an enterprise-grade architecture. This repository goes beyond a standard web application, featuring a scalable monorepo structure with integrated modules for CLI tools and VS Code extensions.
 
 ---
 
@@ -36,5 +36,10 @@ vexora/
 ├── 📂 vscode-extension/     # VS Code Extension Package (CI Integrated)
 ├── 📂 .github/workflows/    # Automated CI/CD Pipeline Configuration
 └── 📄 package.json          # Dependency Management
-⚡ Tech Stack & ToolsFrontend & Framework: Next.js (React), Tailwind CSS, TypeScript   Authentication & Database: Firebase, SupabaseCI/CD & Deployment: GitHub Actions, Vercel   Development Environments: VS Code, Acode, OneCompiler
-⚡ Tech Stack & ToolsFrontend & Framework: Next.js (React), Tailwind CSS, TypeScript   Authentication & Database: Firebase, SupabaseCI/CD & Deployment: GitHub Actions, Vercel   Development Environments: VS Code, Acode, OneCompiler
+
+##⚡ Tech Stack & Tools
+Frontend & Framework:
+Authentication & Database:
+CI/CD & Deployment:
+Development Environments:
+
