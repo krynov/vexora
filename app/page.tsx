@@ -1,313 +1,286 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Shield, Zap, Search, Lock, ArrowRight, CheckCircle2, BarChart3, Terminal, Cpu, RefreshCw, Layers, Menu, X, ArrowLeft, Mail, Phone, MapPin } from "lucide-react";
+import Link from "next/link";
+import {
+  Menu,
+  X,
+  Search,
+  ShieldCheck,
+  Gauge,
+  FileSearch2,
+  Lock,
+  ArrowRight,
+  MapPin,
+  Mail,
+  Zap,
+} from "lucide-react";
 
-export default function Home() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+const NAV_LINKS = [
+  { label: "Features", href: "#features" },
+  { label: "Sample Report", href: "/sample-report" },
+  { label: "Pricing", href: "#pricing" },
+  { label: "Contact", href: "#contact" },
+];
+
+const METRICS = [
+  {
+    icon: Gauge,
+    title: "Overall Score",
+    value: "9.2/10",
+    detail: "Aggregated across performance, SEO, security & accessibility.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Security Headers",
+    value: "100%",
+    detail: "CSP, HSTS, X-Frame-Options & more fully validated.",
+  },
+  {
+    icon: Zap,
+    title: "Performance",
+    value: "94/100",
+    detail: "Core Web Vitals: LCP, CLS and INP all in the green.",
+  },
+  {
+    icon: FileSearch2,
+    title: "SEO & Meta Structure",
+    value: "98/100",
+    detail: "Meta tags, structured data & sitemap fully audited.",
+  },
+];
+
+const FEATURES = [
+  {
+    icon: Gauge,
+    title: "Performance Engine",
+    description:
+      "Deep Core Web Vitals analysis with actionable, prioritized fixes for real-world speed gains.",
+  },
+  {
+    icon: Lock,
+    title: "Security Scanning",
+    description:
+      "Full header, SSL/TLS and vulnerability checks so nothing slips through unnoticed.",
+  },
+  {
+    icon: FileSearch2,
+    title: "SEO Intelligence",
+    description:
+      "Meta structure, schema markup and crawlability scoring built for modern search engines.",
+  },
+];
+
+export default function HomePage() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [url, setUrl] = useState("");
 
   return (
-    <main className="min-h-screen bg-[#07090e] text-slate-100 selection:bg-cyan-500 selection:text-slate-950">
-      {/* Navbar with Mobile Hamburger */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#07090e]/90 backdrop-blur-md border-b border-slate-800/80 px-6 py-4">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          <div className="flex items-center gap-8">
-            <Link href="/" className="text-xl font-black tracking-tighter text-white flex items-center gap-2">
-              <span className="w-3 h-3 bg-cyan-400 rounded-full inline-block shadow-[0_0_12px_rgba(6,182,212,0.8)]"></span>
+    <div className="min-h-screen bg-[#07090e] text-slate-100 antialiased">
+      {/* NAVBAR */}
+      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#07090e]/90 backdrop-blur">
+        <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <Link href="/" className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-teal-500 font-bold text-slate-950">
+              V
+            </span>
+            <span className="text-lg font-semibold tracking-tight text-white">
               Vexora
-            </Link>
-            <div className="hidden md:flex items-center gap-6 text-sm text-slate-400 font-medium">
-              <Link href="/features" className="hover:text-cyan-400 transition">Features</Link>
-              <Link href="/methodology" className="hover:text-cyan-400 transition">Methodology</Link>
-              <Link href="/pricing" className="hover:text-cyan-400 transition">Pricing</Link>
-              <Link href="/sample-report" className="hover:text-cyan-400 transition">Sample Report</Link>
-            </div>
-          </div>
-          
-          <div className="hidden md:flex items-center gap-4">
-            <Link href="/login" className="text-xs font-mono bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl text-cyan-400 hover:border-cyan-500/50 transition">
-              Dashboard Access
-            </Link>
-          </div>
+            </span>
+          </Link>
 
-          {/* Mobile Hamburger Button */}
-          <button 
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)} 
-            className="md:hidden text-slate-300 hover:text-cyan-400 focus:outline-none p-1"
-            aria-label="Toggle Menu"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
-        </div>
-
-        {/* Mobile Dropdown Menu */}
-        {mobileMenuOpen && (
-          <div className="md:hidden absolute top-full left-0 right-0 bg-[#07090e] border-b border-slate-800 px-6 py-6 space-y-4 shadow-2xl animate-in slide-in-from-top-2">
-            <Link 
-              href="/features" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-base text-slate-300 hover:text-cyan-400 transition"
-            >
-              Features
-            </Link>
-            <Link 
-              href="/methodology" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-base text-slate-300 hover:text-cyan-400 transition"
-            >
-              Methodology
-            </Link>
-            <Link 
-              href="/pricing" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-base text-slate-300 hover:text-cyan-400 transition"
-            >
-              Pricing
-            </Link>
-            <Link 
-              href="/sample-report" 
-              onClick={() => setMobileMenuOpen(false)}
-              className="block text-base text-slate-300 hover:text-cyan-400 transition"
-            >
-              Sample Report
-            </Link>
-            <div className="pt-4 border-t border-slate-800">
-              <Link 
-                href="/login" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="block text-center text-xs font-mono bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl text-cyan-400"
+          <div className="hidden items-center gap-8 md:flex">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.label}
+                href={link.href}
+                className="text-sm font-medium text-slate-300 transition-colors hover:text-cyan-400"
               >
-                Dashboard Access
+                {link.label}
+              </Link>
+            ))}
+          </div>
+
+          <div className="hidden md:block">
+            <Link
+              href="#audit"
+              className="rounded-lg bg-gradient-to-r from-cyan-400 to-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-opacity hover:opacity-90"
+            >
+              Run Free Audit
+            </Link>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-slate-800/60 md:hidden"
+            aria-label="Toggle navigation menu"
+          >
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+        </nav>
+
+        {menuOpen && (
+          <div className="border-t border-slate-800/80 bg-[#07090e] px-4 py-4 md:hidden">
+            <div className="flex flex-col gap-3">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.label}
+                  href={link.href}
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800/60 hover:text-cyan-400"
+                >
+                  {link.label}
+                </Link>
+              ))}
+              <Link
+                href="#audit"
+                onClick={() => setMenuOpen(false)}
+                className="mt-1 rounded-lg bg-gradient-to-r from-cyan-400 to-teal-500 px-4 py-2 text-center text-sm font-semibold text-slate-950"
+              >
+                Run Free Audit
               </Link>
             </div>
           </div>
         )}
-      </nav>
+      </header>
 
-      {/* Hero Section */}
-      <section className="pt-36 pb-20 px-6 max-w-5xl mx-auto text-center">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-800/50 text-cyan-400 text-xs font-mono mb-8">
-          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-          Vexora Security & Performance Engine v2.0
-        </div>
-        <h1 className="text-5xl md:text-7xl font-black tracking-tight text-white mb-6">
-          Instant site audits.<br />
-          <span className="bg-gradient-to-r from-cyan-400 to-teal-300 bg-clip-text text-transparent">Zero guesswork.</span>
-        </h1>
-        <p className="text-slate-400 text-lg md:text-xl max-w-2xl mx-auto mb-10 leading-relaxed">
-          A 22-point deep analysis of security, performance, SEO and accessibility — every finding backed by a real fetch, with the exact fix attached.
-        </p>
-
-        {/* Audit Input Box */}
-        <div className="max-w-xl mx-auto flex flex-col sm:flex-row gap-3 p-2 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-2xl backdrop-blur-sm">
-          <input 
-            type="text" 
-            placeholder="Enter URL (e.g., github.com)" 
-            className="flex-1 bg-transparent px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none"
-          />
-          <Link href="/sample-report" className="bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold px-6 py-3 rounded-xl transition shadow-[0_0_20px_rgba(6,182,212,0.3)] text-center flex items-center justify-center">
-            Analyze Now
-          </Link>
-        </div>
-        <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <Shield className="w-3.5 h-3.5 text-cyan-500" /> Secure live HTTP/2 connection test • Instant breakdown
-        </div>
-      </section>
-
-      {/* Original Heavy Live Audit Program & Graphs Section */}
-      <section className="py-16 px-6 max-w-7xl mx-auto border-t border-slate-800/60">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
-          <div>
-            <span className="text-cyan-400 font-mono text-xs uppercase tracking-wider bg-cyan-950/60 px-3 py-1 rounded-full border border-cyan-800/50">
-              Live Telemetry & Metrics
+      {/* HERO */}
+      <section id="audit" className="relative overflow-hidden px-4 pb-16 pt-16 sm:px-6 sm:pb-24 sm:pt-24 lg:px-8">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-[radial-gradient(ellipse_at_top,_rgba(45,212,191,0.15),_transparent_60%)]"
+          aria-hidden="true"
+        />
+        <div className="mx-auto max-w-4xl text-center">
+          <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/60 px-4 py-1.5 text-xs font-medium text-cyan-400">
+            <ShieldCheck size={14} />
+            Security &amp; Performance Engine
+          </span>
+          <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
+            Audit any website in{" "}
+            <span className="bg-gradient-to-r from-cyan-400 to-teal-400 bg-clip-text text-transparent">
+              seconds
             </span>
-            <h2 className="text-2xl md:text-3xl font-black text-white mt-2">Real-Time Performance Matrix</h2>
-          </div>
-          <div className="flex items-center gap-3 bg-slate-900/80 border border-slate-800 px-4 py-2 rounded-xl text-xs font-mono text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-            Engine Status: Operational (Latency: 24ms)
-          </div>
+          </h1>
+          <p className="mx-auto mt-5 max-w-2xl text-base text-slate-400 sm:text-lg">
+            Vexora scans performance, security headers, SEO structure and accessibility,
+            then hands you a prioritized fix list — no guesswork required.
+          </p>
+
+          <form
+            onSubmit={(e) => e.preventDefault()}
+            className="mx-auto mt-10 flex max-w-xl flex-col gap-3 sm:flex-row"
+          >
+            <div className="relative flex-1">
+              <Search
+                size={18}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
+              />
+              <input
+                type="url"
+                required
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://yourwebsite.com"
+                className="w-full rounded-xl border border-slate-800 bg-slate-900/60 py-3.5 pl-11 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none ring-cyan-400/40 transition focus:border-cyan-400/60 focus:ring-2"
+              />
+            </div>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-cyan-400 to-teal-500 px-6 py-3.5 text-sm font-semibold text-slate-950 transition-opacity hover:opacity-90"
+            >
+              Analyze Now
+              <ArrowRight size={16} />
+            </button>
+          </form>
+          <p className="mt-3 text-xs text-slate-500">
+            Free scan · No signup required ·{" "}
+            <Link href="/sample-report" className="text-cyan-400 hover:underline">
+              View a sample report
+            </Link>
+          </p>
         </div>
 
-        {/* Advanced Metrics Grid with Graphs UI */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Security Header Score Card */}
-          <div className="bg-slate-900/50 border border-slate-800 p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-4">
-                <span className="text-xs font-mono text-slate-400">SECURITY PROTOCOL</span>
-                <Shield className="w-5 h-5 text-cyan-400" />
+        {/* METRICS */}
+        <div className="mx-auto mt-16 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {METRICS.map(({ icon: Icon, title, value, detail }) => (
+            <div
+              key={title}
+              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 transition-colors hover:border-slate-700"
+            >
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400">
+                <Icon size={20} />
               </div>
-              <div className="text-3xl font-black text-white mb-1">98.4%</div>
-              <p className="text-xs text-slate-400 mb-6">SSL Handshake, HSTS & CSP Compliance</p>
+              <p className="text-2xl font-bold text-white">{value}</p>
+              <p className="mt-1 text-sm font-medium text-slate-300">{title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">{detail}</p>
             </div>
-            {/* Visual Bar Graph Simulation */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-mono text-slate-500">
-                <span>Cipher Strength</span>
-                <span className="text-cyan-400">256-bit</span>
-              </div>
-              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div className="bg-gradient-to-r from-cyan-500 to-teal-400 h-full w-[98%]"></div>
-              </div>
-            </div>
-          </div>
-
-          {/* Performance Payload Card */}
-          <div className="bg-slate-900/50 border border-slate-800 p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-4">
-                <span className="text-xs font-mono text-slate-400">PAYLOAD & ASSETS</span>
-                <Zap className="w-5 h-5 text-amber-400" />
-              </div>
-              <div className="text-3xl font-black text-white mb-1">1.24 MB</div>
-              <p className="text-xs text-slate-400 mb-6">DOM Tree & Uncompressed Scripts</p>
-            </div>
-            {/* Visual Bar Graph Simulation */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-mono text-slate-500">
-                <span>Compression Ratio</span>
-                <span className="text-amber-400">74% Optimal</span>
-              </div>
-              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div className="bg-gradient-to-r from-amber-500 to-yellow-300 h-full w-[74%]"></div>
-              </div>
-            </div>
-          </div>
-
-          {/* SEO & Meta Structure Card */}
-          <div className="bg-slate-900/50 border border-slate-800 p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-center mb-4">
-                <span className="text-xs font-mono text-slate-400">SEO & CRAWLABILITY</span>
-                <BarChart3 className="w-5 h-5 text-emerald-400" />
-              </div>
-              <div className="text-3xl font-black text-white mb-1">100 / 100</div>
-              <p className="text-xs text-slate-400 mb-6">OpenGraph, Schema & Robots Indexing</p>
-            </div>
-            {/* Visual Bar Graph Simulation */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-mono text-slate-500">
-                <span>Meta Validation</span>
-                <span className="text-emerald-400">Passed</span>
-              </div>
-              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-full"></div>
-              </div>
-            </div>
-          </div>
+          ))}
         </div>
       </section>
 
-      {/* Features Grid */}
-      <section className="py-20 px-6 max-w-7xl mx-auto border-t border-slate-800/60">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <h2 className="text-3xl font-bold text-white mb-3">Built to be checked, not just believed</h2>
-          <p className="text-slate-400">Most audit tools ask you to trust a score. Vexora shows its work.</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-slate-900/40 border border-slate-800/80 p-8 rounded-3xl hover:border-cyan-500/50 transition">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-800/60 flex items-center justify-center text-cyan-400 mb-6">
-              <Zap className="w-6 h-6" />
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">Live, not cached</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">Every audit fetches your site fresh, right now — headers, HTML and assets pulled live, not read from a stale snapshot from last week.</p>
-          </div>
-
-          <div className="bg-slate-900/40 border border-slate-800/80 p-8 rounded-3xl hover:border-cyan-500/50 transition">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-800/60 flex items-center justify-center text-cyan-400 mb-6">
-              <Shield className="w-6 h-6" />
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">Deterministic scoring</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">The same page scores the same way twice. No randomized weighting, no score that moves just because you refreshed the page.</p>
-          </div>
-
-          <div className="bg-slate-900/40 border border-slate-800/80 p-8 rounded-3xl hover:border-cyan-500/50 transition">
-            <div className="w-12 h-12 rounded-2xl bg-cyan-950 border border-cyan-800/60 flex items-center justify-center text-cyan-400 mb-6">
-              <BarChart3 className="w-6 h-6" />
-            </div>
-            <h3 className="text-xl font-bold text-white mb-2">Transparent limits</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">Free plan limits are stated up front — no surprise paywalls hiding inside a report you already paid attention to.</p>
-          </div>
-        </div>
-      </section>
-
-      {/* Benchmark Comparison Section */}
-      <section className="py-20 px-6 max-w-7xl mx-auto border-t border-slate-800/60">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <h2 className="text-3xl font-bold text-white mb-3">How Vexora compares</h2>
-          <p className="text-slate-400">Engineered specifically for developers who hate bloated audit dashboards.</p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="bg-slate-900/30 border border-slate-800/80 p-8 rounded-3xl">
-            <h3 className="text-lg font-bold text-slate-300 mb-4">Traditional Scanners</h3>
-            <ul className="space-y-3 text-sm text-slate-400">
-              <li className="flex items-center gap-2">❌ Heavy cached snapshots from hours ago</li>
-              <li className="flex items-center gap-2">❌ Vague scores with no direct code fixes</li>
-              <li className="flex items-center gap-2">❌ Hidden paywalls locking key diagnostics</li>
-            </ul>
-          </div>
-          <div className="bg-cyan-950/20 border border-cyan-800/50 p-8 rounded-3xl relative">
-            <div className="absolute top-4 right-4 bg-cyan-400/10 text-cyan-400 text-xs font-mono px-3 py-1 rounded-full border border-cyan-800/50">
-              Vexora Engine
-            </div>
-            <h3 className="text-lg font-bold text-white mb-4">Vexora Real-Time Protocol</h3>
-            <ul className="space-y-3 text-sm text-slate-300">
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-cyan-400" /> 100% live HTTP header and asset fetching</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-cyan-400" /> Exact code snippets provided for every warning</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-cyan-400" /> Completely transparent, deterministic scoring</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer with Contact Info */}
-      <footer className="border-t border-slate-800/80 bg-[#040609] py-16 px-6 mt-20">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
-          <div>
-            <div className="text-xl font-black text-white flex items-center gap-2 mb-4">
-              <span className="w-3 h-3 bg-cyan-400 rounded-full inline-block"></span>
-              Vexora
-            </div>
-            <p className="text-slate-400 text-sm leading-relaxed mb-4">
-              Programmatic web auditing engine for developers who care about production health.
+      {/* FEATURES */}
+      <section id="features" className="border-t border-slate-800/80 px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+        <div className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-3xl font-bold text-white sm:text-4xl">
+              Everything your audit needs
+            </h2>
+            <p className="mt-3 text-slate-400">
+              Built to go further than legacy tools — clear scoring, real fixes, no fluff.
             </p>
-            <div className="space-y-2 text-xs text-slate-400">
-              <p className="flex items-center gap-2"><Mail className="w-3.5 h-3.5 text-cyan-400" /> support@vexora.io</p>
-              <p className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 text-cyan-400" /> Lahore, Pakistan</p>
-            </div>
           </div>
-          <div>
-            <h4 className="text-white font-bold mb-4 text-sm tracking-wider uppercase">Product</h4>
-            <ul className="space-y-2.5 text-sm text-slate-400">
-              <li><Link href="/features" className="hover:text-cyan-400 transition">Features</Link></li>
-              <li><Link href="/pricing" className="hover:text-cyan-400 transition">Pricing</Link></li>
-              <li><Link href="/sample-report" className="hover:text-cyan-400 transition">Sample Report</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="text-white font-bold mb-4 text-sm tracking-wider uppercase">Methodology</h4>
-            <ul className="space-y-2.5 text-sm text-slate-400">
-              <li><Link href="/methodology" className="hover:text-cyan-400 transition">Security Checks</Link></li>
-              <li><Link href="/methodology" className="hover:text-cyan-400 transition">Performance Specs</Link></li>
-              <li><Link href="/methodology" className="hover:text-cyan-400 transition">Scoring Rules</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="text-white font-bold mb-4 text-sm tracking-wider uppercase">Developer</h4>
-            <ul className="space-y-2.5 text-sm text-slate-400">
-              <li><a href="https://github.com" target="_blank" rel="noreferrer" className="hover:text-cyan-400 transition">GitHub Repo</a></li>
-              <li><span className="text-slate-500">API Documentation</span></li>
-            </ul>
+          <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, description }) => (
+              <div
+                key={title}
+                className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 transition-colors hover:border-cyan-400/40"
+              >
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400">
+                  <Icon size={22} />
+                </div>
+                <h3 className="text-lg font-semibold text-white">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">{description}</p>
+              </div>
+            ))}
           </div>
         </div>
-        <div className="max-w-7xl mx-auto pt-8 border-t border-slate-900 flex flex-col md:flex-row justify-between items-center text-xs text-slate-500">
-          <p>© 2026 Vexora Engine. All rights reserved.</p>
-          <p className="mt-4 md:mt-0 font-mono">Crafted with precision for production apps.</p>
+      </section>
+
+      {/* FOOTER */}
+      <footer id="contact" className="border-t border-slate-800/80 px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-cyan-400 to-teal-500 text-sm font-bold text-slate-950">
+                V
+              </span>
+              <span className="text-base font-semibold text-white">Vexora</span>
+            </div>
+            <p className="mt-3 max-w-xs text-sm text-slate-500">
+              Security &amp; performance auditing, built for teams that ship fast.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 text-sm text-slate-400">
+            <a
+              href="mailto:fahadkhanhereok@gmail.com"
+              className="inline-flex items-center gap-2 transition-colors hover:text-cyan-400"
+            >
+              <Mail size={16} />
+              fahadkhanhereok@gmail.com
+            </a>
+            <span className="inline-flex items-center gap-2">
+              <MapPin size={16} />
+              Lahore, Pakistan
+            </span>
+          </div>
+        </div>
+
+        <div className="mx-auto mt-10 max-w-6xl border-t border-slate-800/80 pt-6 text-center text-xs text-slate-600">
+          © {new Date().getFullYear()} Vexora. All rights reserved.
         </div>
       </footer>
-    </main>
+    </div>
   );
 }
