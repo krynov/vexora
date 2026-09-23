@@ -50,21 +50,21 @@ const METRICS = [
   },
 ];
 
-const PERFORMANCE_ROWS = [
+const PERFORMANCE_ROWS: { label: string; value: string; status: "good" | "warn" }[] = [
   { label: "Largest Contentful Paint (LCP)", value: "1.4s", status: "good" },
   { label: "Cumulative Layout Shift (CLS)", value: "0.02", status: "good" },
   { label: "Interaction to Next Paint (INP)", value: "112ms", status: "good" },
   { label: "Time to First Byte (TTFB)", value: "320ms", status: "warn" },
 ];
 
-const SECURITY_ROWS = [
+const SECURITY_ROWS: { label: string; status: "good" | "warn" }[] = [
   { label: "Content-Security-Policy", status: "good" },
   { label: "Strict-Transport-Security", status: "good" },
   { label: "X-Frame-Options", status: "good" },
   { label: "X-Content-Type-Options", status: "good" },
 ];
 
-const SEO_ROWS = [
+const SEO_ROWS: { label: string; status: "good" | "warn" }[] = [
   { label: "Meta title & description", status: "good" },
   { label: "Structured data (schema.org)", status: "good" },
   { label: "XML sitemap present", status: "good" },
