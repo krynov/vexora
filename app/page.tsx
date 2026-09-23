@@ -228,7 +228,7 @@ export default function Home() {
     : [];
 
   return (
-    <main className="min-h-screen bg-[#07090e] text-slate-100 font-sans relative overflow-x-hidden">
+    <main id="top" className="min-h-screen bg-[#07090e] text-slate-100 font-sans relative overflow-x-hidden">
       {/* Single quiet ambient glow — the one bold accent this page spends */}
       <div
         aria-hidden
@@ -238,9 +238,16 @@ export default function Home() {
       <div className="relative z-10">
         {/* ================= NAV ================= */}
         <header className="max-w-6xl mx-auto px-6 md:px-10 flex justify-between items-center py-6">
-          <span className="text-lg font-bold bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="text-lg font-bold bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent cursor-pointer"
+          >
             Vexora
-          </span>
+          </a>
           <div className="flex items-center gap-6">
             <a
               href="#pricing"
@@ -678,174 +685,7 @@ export default function Home() {
               Made for people who ship sites, not just look at them
             </h2>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="rounded-2xl p-6 border border-slate-800/80 bg-slate-900/30">
-              <Rocket className="w-5 h-5 text-emerald-400 mb-4" />
-              <h3 className="font-semibold text-slate-100 mb-2">Indie makers</h3>
-              <ul className="text-slate-400 text-sm space-y-1.5">
-                <li>Ship fixes without hiring an SEO consultant</li>
-                <li>Copy/paste exact code, no interpretation needed</li>
-                <li>Track score over time as you improve</li>
-              </ul>
-            </div>
-            <div className="rounded-2xl p-6 border border-slate-800/80 bg-slate-900/30">
-              <Megaphone className="w-5 h-5 text-emerald-400 mb-4" />
-              <h3 className="font-semibold text-slate-100 mb-2">Marketers</h3>
-              <ul className="text-slate-400 text-sm space-y-1.5">
-                <li>Diagnose why a landing page underperforms</li>
-                <li>Export a client-ready PDF in one click</li>
-                <li>Spot metadata gaps hurting click-through</li>
-              </ul>
-            </div>
-            <div className="rounded-2xl p-6 border border-slate-800/80 bg-slate-900/30">
-              <Building2 className="w-5 h-5 text-emerald-400 mb-4" />
-              <h3 className="font-semibold text-slate-100 mb-2">Agencies & freelancers</h3>
-              <ul className="text-slate-400 text-sm space-y-1.5">
-                <li>Run audits across every client site in minutes</li>
-                <li>Hand off a CLI patch script your devs can run</li>
-                <li>White-label reports for client delivery</li>
-              </ul>
-            </div>
-          </div>
         </section>
-
-        {/* ================= PRICING / COMPARISON ================= */}
-        <section id="pricing" className="max-w-6xl mx-auto px-6 md:px-10 py-20 border-t border-slate-900">
-          <div className="max-w-2xl mb-12">
-            <h2 className="text-2xl md:text-3xl font-bold text-slate-100">Free vs. paid</h2>
-            <p className="text-slate-400 text-sm mt-3">
-              Start free. Upgrade only once you need more audits or history.
-            </p>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-slate-800/80">
-            <table className="w-full text-sm min-w-[560px]">
-              <thead>
-                <tr className="border-b border-slate-800/80 bg-slate-900/40">
-                  <th className="text-left font-medium text-slate-400 px-5 py-4">Feature</th>
-                  <th className="text-center font-semibold text-slate-200 px-5 py-4">Free</th>
-                  <th className="text-center font-semibold text-cyan-400 px-5 py-4">Standard</th>
-                  <th className="text-center font-semibold text-emerald-400 px-5 py-4">Pro</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60">
-                {[
-                  { label: "Audits per day", free: "2", std: "50", pro: "Unlimited" },
-                  { label: `${TOTAL_CHECKS}-point full audit`, free: true, std: true, pro: true },
-                  { label: "PDF export", free: true, std: true, pro: true },
-                  { label: "CLI patch generation", free: false, std: true, pro: true },
-                  { label: "Score history & trends", free: false, std: true, pro: true },
-                  { label: "Competitor comparison", free: false, std: false, pro: true },
-                  { label: "White-label reports", free: false, std: false, pro: true },
-                  { label: "Team seats", free: "1", std: "3", pro: "Unlimited" },
-                ].map((row, i) => (
-                  <tr key={i} className="hover:bg-slate-900/30 transition-colors">
-                    <td className="px-5 py-4 text-slate-300">{row.label}</td>
-                    {[row.free, row.std, row.pro].map((val, j) => (
-                      <td key={j} className="px-5 py-4 text-center">
-                        {typeof val === "boolean" ? (
-                          val ? (
-                            <Check className="w-4 h-4 text-emerald-400 inline" />
-                          ) : (
-                            <X className="w-4 h-4 text-slate-700 inline" />
-                          )
-                        ) : (
-                          <span className="text-slate-300 font-mono text-xs">{val}</span>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* ================= SEO CONTENT DROP ================= */}
-        <section className="max-w-6xl mx-auto px-6 md:px-10 py-20 border-t border-slate-900">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-            <div>
-              <h3 className="font-semibold text-slate-100 mb-2">Technical SEO checks</h3>
-              <p className="text-slate-400 text-sm leading-relaxed">
-                Vexora inspects crawlability signals directly from your live HTML —
-                title tags, meta descriptions, canonical tags, structured data,
-                robots.txt and sitemap.xml — flagging anything that would keep
-                search engines from indexing or understanding your page correctly.
-              </p>
-            </div>
-            <div>
-              <h3 className="font-semibold text-slate-100 mb-2">Website performance</h3>
-              <p className="text-slate-400 text-sm leading-relaxed">
-                Response time, compression, image weight and render-blocking
-                scripts are measured against the same page a real visitor loads —
-                so the fixes you get actually move the needle on load speed, not
-                a synthetic lab score.
-              </p>
-            </div>
-            <div>
-              <h3 className="font-semibold text-slate-100 mb-2">Accessibility checks</h3>
-              <p className="text-slate-400 text-sm leading-relaxed">
-                Keyboard navigation, alt attributes, ARIA landmarks and color
-                contrast are checked against real markup, helping you catch
-                barriers that block screen-reader and keyboard-only users before
-                they ship to production.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* ================= FOOTER ================= */}
-        <footer className="border-t border-slate-900">
-          <div className="max-w-6xl mx-auto px-6 md:px-10 py-14">
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
-              <div className="col-span-2">
-                <span className="text-lg font-bold bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-                  Vexora
-                </span>
-                <p className="text-slate-500 text-sm mt-3 max-w-xs">
-                  A {TOTAL_CHECKS}-point website audit engine for security,
-                  performance, SEO and accessibility.
-                </p>
-              </div>
-
-              <div>
-                <h4 className="text-slate-300 text-sm font-medium mb-3">Product</h4>
-                <ul className="space-y-2 text-sm text-slate-500">
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Features</a></li>
-                  <li><a href="#pricing" className="hover:text-slate-300 transition-colors">Pricing</a></li>
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Sample report</a></li>
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Methodology</a></li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-slate-300 text-sm font-medium mb-3">Company</h4>
-                <ul className="space-y-2 text-sm text-slate-500">
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">About</a></li>
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Blog</a></li>
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Contact</a></li>
-                </ul>
-              </div>
-
-              <div>
-                <h4 className="text-slate-300 text-sm font-medium mb-3">Legal</h4>
-                <ul className="space-y-2 text-sm text-slate-500">
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Privacy policy</a></li>
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Terms of service</a></li>
-                  <li><a href="#" className="hover:text-slate-300 transition-colors">Trust center</a></li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-3 border-t border-slate-900 mt-10 pt-6">
-              <span className="text-xs text-slate-600">© 2026 Vexora. All rights reserved.</span>
-              <span className="text-xs text-slate-600 flex items-center gap-1">
-                <Minus className="w-3 h-3" /> Built by the Vexora team
-              </span>
-            </div>
-          </div>
-        </footer>
       </div>
     </main>
   );
