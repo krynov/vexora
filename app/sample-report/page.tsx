@@ -1,44 +1,69 @@
 import Link from "next/link";
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
+import { CheckCircle2, AlertTriangle, ShieldCheck, Zap } from "lucide-react";
 
 export default function SampleReport() {
-  const mockData = [
-    { subject: "Security", A: 90 }, { subject: "SEO", A: 85 },
-    { subject: "Performance", A: 70 }, { subject: "UX", A: 95 },
-    { subject: "Speed", A: 65 }, { subject: "Accessibility", A: 100 },
-  ];
-
   return (
     <main className="min-h-screen bg-[#07090e] text-slate-100 py-20 px-6">
-      <div className="max-w-5xl mx-auto">
-        <h1 className="text-3xl md:text-4xl font-bold mb-4 text-center">Interactive Sample Report</h1>
-        <p className="text-slate-400 text-center mb-12">See exactly what a Vexora audit looks like before you scan.</p>
-        
-        {/* Mock Report UI */}
-        <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 backdrop-blur-sm pointer-events-none opacity-80">
-          <div className="flex justify-between items-center mb-8 border-b border-slate-800 pb-4">
-            <div>
-              <span className="text-cyan-400 font-mono text-sm">Target: example.com</span>
-              <h2 className="text-2xl font-bold mt-1">Audit Score Rating</h2>
-            </div>
-            <div className="text-3xl font-black text-cyan-400">8.5 <span className="text-slate-500 text-xl font-normal">/ 10</span></div>
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 border-b border-slate-800 pb-6 gap-4">
+          <div>
+            <span className="text-cyan-400 font-mono text-xs uppercase tracking-wider bg-cyan-950/60 px-3 py-1 rounded-full border border-cyan-800/50">
+              Sample Audit Report
+            </span>
+            <h1 className="text-3xl font-black mt-2">example-store.com</h1>
+            <p className="text-slate-400 text-sm mt-1">Scanned on live HTTP/2 connection • 22 checks evaluated</p>
           </div>
-
-          <div className="h-[300px] w-full flex justify-center items-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="70%" data={mockData}>
-                <PolarGrid stroke="#1e293b" />
-                <PolarAngleAxis dataKey="subject" stroke="#94a3b8" tick={{ fontSize: 12 }} />
-                <PolarRadiusAxis angle={30} domain={[0, 100]} stroke="#334155" tick={false} />
-                <Radar name="Score" dataKey="A" stroke="#06b6d4" fill="#06b6d4" fillOpacity={0.35} />
-              </RadarChart>
-            </ResponsiveContainer>
+          <div className="bg-slate-900/80 border border-slate-800 px-6 py-4 rounded-2xl text-center">
+            <span className="text-xs text-slate-400 block uppercase tracking-wider">Overall Score</span>
+            <span className="text-3xl font-black text-emerald-400">9.2<span className="text-slate-500 text-lg">/10</span></span>
           </div>
         </div>
 
-        <div className="mt-12 text-center">
-          <Link href="/" className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-8 py-3 rounded-xl transition">
-            Generate Your Own Report
+        {/* Metrics Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-2xl">
+            <div className="flex items-center gap-3 mb-3 text-cyan-400">
+              <ShieldCheck className="w-5 h-5" />
+              <h3 className="font-bold text-slate-200">Security Headers</h3>
+            </div>
+            <p className="text-2xl font-black text-white mb-1">100%</p>
+            <p className="text-xs text-emerald-400 flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" /> CORS, CSP, HSTS Configured
+            </p>
+          </div>
+
+          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-2xl">
+            <div className="flex items-center gap-3 mb-3 text-cyan-400">
+              <Zap className="w-5 h-5" />
+              <h3 className="font-bold text-slate-200">Performance</h3>
+            </div>
+            <p className="text-2xl font-black text-white mb-1">84%</p>
+            <p className="text-xs text-amber-400 flex items-center gap-1">
+              <AlertTriangle className="w-3.5 h-3.5" /> 2 uncompressed images found
+            </p>
+          </div>
+
+          <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-2xl">
+            <div className="flex items-center gap-3 mb-3 text-cyan-400">
+              <CheckCircle2 className="w-5 h-5" />
+              <h3 className="font-bold text-slate-200">SEO & Meta</h3>
+            </div>
+            <p className="text-2xl font-black text-white mb-1">95%</p>
+            <p className="text-xs text-emerald-400 flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" /> OpenGraph tags active
+            </p>
+          </div>
+        </div>
+
+        {/* Action Button */}
+        <div className="text-center bg-gradient-to-r from-cyan-950/40 to-slate-900/40 border border-cyan-800/40 p-8 rounded-3xl">
+          <h3 className="text-xl font-bold mb-2">Want to see your own website's breakdown?</h3>
+          <p className="text-slate-400 text-sm mb-6 max-w-lg mx-auto">
+            Run a live, deep programmatic check on your web application in seconds.
+          </p>
+          <Link href="/" className="inline-block bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-8 py-3 rounded-xl transition shadow-[0_0_20px_rgba(6,182,212,0.25)]">
+            Run Live Audit Now
           </Link>
         </div>
       </div>
