@@ -1,11 +1,16 @@
+"use client";
+
 import Link from "next/link";
-import { Shield, Zap, Search, Lock, ArrowRight, CheckCircle2, BarChart3, Terminal, Cpu, RefreshCw, Layers } from "lucide-react";
+import { useState } from "react";
+import { Shield, Zap, Search, Lock, ArrowRight, CheckCircle2, BarChart3, Terminal, Cpu, RefreshCw, Layers, Menu, X, ArrowLeft, Mail, Phone, MapPin } from "lucide-react";
 
 export default function Home() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
     <main className="min-h-screen bg-[#07090e] text-slate-100 selection:bg-cyan-500 selection:text-slate-950">
-      {/* Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#07090e]/80 backdrop-blur-md border-b border-slate-800/80 px-6 py-4">
+      {/* Navbar with Mobile Hamburger */}
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#07090e]/90 backdrop-blur-md border-b border-slate-800/80 px-6 py-4">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-8">
             <Link href="/" className="text-xl font-black tracking-tighter text-white flex items-center gap-2">
@@ -19,12 +24,65 @@ export default function Home() {
               <Link href="/sample-report" className="hover:text-cyan-400 transition">Sample Report</Link>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          
+          <div className="hidden md:flex items-center gap-4">
             <Link href="/login" className="text-xs font-mono bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl text-cyan-400 hover:border-cyan-500/50 transition">
               Dashboard Access
             </Link>
           </div>
+
+          {/* Mobile Hamburger Button */}
+          <button 
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)} 
+            className="md:hidden text-slate-300 hover:text-cyan-400 focus:outline-none p-1"
+            aria-label="Toggle Menu"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
         </div>
+
+        {/* Mobile Dropdown Menu */}
+        {mobileMenuOpen && (
+          <div className="md:hidden absolute top-full left-0 right-0 bg-[#07090e] border-b border-slate-800 px-6 py-6 space-y-4 shadow-2xl animate-in slide-in-from-top-2">
+            <Link 
+              href="/features" 
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-base text-slate-300 hover:text-cyan-400 transition"
+            >
+              Features
+            </Link>
+            <Link 
+              href="/methodology" 
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-base text-slate-300 hover:text-cyan-400 transition"
+            >
+              Methodology
+            </Link>
+            <Link 
+              href="/pricing" 
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-base text-slate-300 hover:text-cyan-400 transition"
+            >
+              Pricing
+            </Link>
+            <Link 
+              href="/sample-report" 
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-base text-slate-300 hover:text-cyan-400 transition"
+            >
+              Sample Report
+            </Link>
+            <div className="pt-4 border-t border-slate-800">
+              <Link 
+                href="/login" 
+                onClick={() => setMobileMenuOpen(false)}
+                className="block text-center text-xs font-mono bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl text-cyan-400"
+              >
+                Dashboard Access
+              </Link>
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* Hero Section */}
@@ -54,6 +112,91 @@ export default function Home() {
         </div>
         <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500">
           <Shield className="w-3.5 h-3.5 text-cyan-500" /> Secure live HTTP/2 connection test • Instant breakdown
+        </div>
+      </section>
+
+      {/* Original Heavy Live Audit Program & Graphs Section */}
+      <section className="py-16 px-6 max-w-7xl mx-auto border-t border-slate-800/60">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+          <div>
+            <span className="text-cyan-400 font-mono text-xs uppercase tracking-wider bg-cyan-950/60 px-3 py-1 rounded-full border border-cyan-800/50">
+              Live Telemetry & Metrics
+            </span>
+            <h2 className="text-2xl md:text-3xl font-black text-white mt-2">Real-Time Performance Matrix</h2>
+          </div>
+          <div className="flex items-center gap-3 bg-slate-900/80 border border-slate-800 px-4 py-2 rounded-xl text-xs font-mono text-slate-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            Engine Status: Operational (Latency: 24ms)
+          </div>
+        </div>
+
+        {/* Advanced Metrics Grid with Graphs UI */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          {/* Security Header Score Card */}
+          <div className="bg-slate-900/50 border border-slate-800 p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between">
+            <div>
+              <div className="flex justify-between items-center mb-4">
+                <span className="text-xs font-mono text-slate-400">SECURITY PROTOCOL</span>
+                <Shield className="w-5 h-5 text-cyan-400" />
+              </div>
+              <div className="text-3xl font-black text-white mb-1">98.4%</div>
+              <p className="text-xs text-slate-400 mb-6">SSL Handshake, HSTS & CSP Compliance</p>
+            </div>
+            {/* Visual Bar Graph Simulation */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-mono text-slate-500">
+                <span>Cipher Strength</span>
+                <span className="text-cyan-400">256-bit</span>
+              </div>
+              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div className="bg-gradient-to-r from-cyan-500 to-teal-400 h-full w-[98%]"></div>
+              </div>
+            </div>
+          </div>
+
+          {/* Performance Payload Card */}
+          <div className="bg-slate-900/50 border border-slate-800 p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between">
+            <div>
+              <div className="flex justify-between items-center mb-4">
+                <span className="text-xs font-mono text-slate-400">PAYLOAD & ASSETS</span>
+                <Zap className="w-5 h-5 text-amber-400" />
+              </div>
+              <div className="text-3xl font-black text-white mb-1">1.24 MB</div>
+              <p className="text-xs text-slate-400 mb-6">DOM Tree & Uncompressed Scripts</p>
+            </div>
+            {/* Visual Bar Graph Simulation */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-mono text-slate-500">
+                <span>Compression Ratio</span>
+                <span className="text-amber-400">74% Optimal</span>
+              </div>
+              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div className="bg-gradient-to-r from-amber-500 to-yellow-300 h-full w-[74%]"></div>
+              </div>
+            </div>
+          </div>
+
+          {/* SEO & Meta Structure Card */}
+          <div className="bg-slate-900/50 border border-slate-800 p-6 rounded-3xl relative overflow-hidden flex flex-col justify-between">
+            <div>
+              <div className="flex justify-between items-center mb-4">
+                <span className="text-xs font-mono text-slate-400">SEO & CRAWLABILITY</span>
+                <BarChart3 className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div className="text-3xl font-black text-white mb-1">100 / 100</div>
+              <p className="text-xs text-slate-400 mb-6">OpenGraph, Schema & Robots Indexing</p>
+            </div>
+            {/* Visual Bar Graph Simulation */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs font-mono text-slate-500">
+                <span>Meta Validation</span>
+                <span className="text-emerald-400">Passed</span>
+              </div>
+              <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-full"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -91,55 +234,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Deep Engine Inspection Section */}
-      <section className="py-20 px-6 max-w-7xl mx-auto border-t border-slate-800/60">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <span className="text-cyan-400 font-mono text-xs uppercase tracking-wider bg-cyan-950/60 px-3 py-1 rounded-full border border-cyan-800/50">
-              Deep Engine Inspection
-            </span>
-            <h2 className="text-3xl md:text-4xl font-black text-white mt-4 mb-6">
-              Advanced diagnostics designed for modern deployment pipelines.
-            </h2>
-            <p className="text-slate-400 text-sm leading-relaxed mb-6">
-              Whether you are shipping high-traffic e-commerce apps or SaaS platforms, Vexora tests critical endpoints, SSL handshakes, and response latencies instantly.
-            </p>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 text-slate-300 text-sm">
-                <CheckCircle2 className="w-5 h-5 text-cyan-400 flex-shrink-0" />
-                <span>Automated header security checks (CORS, HSTS, X-Frame)</span>
-              </div>
-              <div className="flex items-center gap-3 text-slate-300 text-sm">
-                <CheckCircle2 className="w-5 h-5 text-cyan-400 flex-shrink-0" />
-                <span>Asset compression & payload tracking</span>
-              </div>
-              <div className="flex items-center gap-3 text-slate-300 text-sm">
-                <CheckCircle2 className="w-5 h-5 text-cyan-400 flex-shrink-0" />
-                <span>Instant action items with exact code snippets</span>
-              </div>
-            </div>
-          </div>
-          <div className="bg-slate-900/60 border border-slate-800 p-8 rounded-3xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 bg-cyan-500/10 w-40 h-40 rounded-full blur-3xl pointer-events-none"></div>
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
-                <span className="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>
-                <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
-              </div>
-              <span className="text-xs font-mono text-slate-500">vexora-audit-worker.ts</span>
-            </div>
-            <div className="space-y-3 font-mono text-xs text-slate-300">
-              <p className="text-cyan-400">&gt; initiating tcp handshake...</p>
-              <p className="text-slate-400">&gt; evaluating http/2 protocol support... [OK]</p>
-              <p className="text-slate-400">&gt; scanning security headers... [22 passed, 2 warnings]</p>
-              <p className="text-emerald-400">&gt; audit score generated successfully: 9.2 / 10</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* New Benchmark Comparison Section */}
+      {/* Benchmark Comparison Section */}
       <section className="py-20 px-6 max-w-7xl mx-auto border-t border-slate-800/60">
         <div className="text-center max-w-2xl mx-auto mb-16">
           <h2 className="text-3xl font-bold text-white mb-3">How Vexora compares</h2>
@@ -168,7 +263,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Footer */}
+      {/* Footer with Contact Info */}
       <footer className="border-t border-slate-800/80 bg-[#040609] py-16 px-6 mt-20">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
           <div>
@@ -176,9 +271,13 @@ export default function Home() {
               <span className="w-3 h-3 bg-cyan-400 rounded-full inline-block"></span>
               Vexora
             </div>
-            <p className="text-slate-400 text-sm leading-relaxed">
+            <p className="text-slate-400 text-sm leading-relaxed mb-4">
               Programmatic web auditing engine for developers who care about production health.
             </p>
+            <div className="space-y-2 text-xs text-slate-400">
+              <p className="flex items-center gap-2"><Mail className="w-3.5 h-3.5 text-cyan-400" /> support@vexora.io</p>
+              <p className="flex items-center gap-2"><MapPin className="w-3.5 h-3.5 text-cyan-400" /> Lahore, Pakistan</p>
+            </div>
           </div>
           <div>
             <h4 className="text-white font-bold mb-4 text-sm tracking-wider uppercase">Product</h4>
