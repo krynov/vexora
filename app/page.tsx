@@ -1,246 +1,490 @@
 "use client";
 
+/**
+ * Vexora — marketing homepage
+ *
+ * Font setup (do this once in app/layout.tsx, not here):
+ *   import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+ *   const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-sans" });
+ *   const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400","500"], variable: "--font-mono" });
+ *   // then on <body className={`${plexSans.variable} ${plexMono.variable}`}>
+ * This file falls back to system fonts if that's not wired up yet, so it still renders correctly either way.
+ */
+
 import { useState } from "react";
 import Link from "next/link";
 import {
   Menu,
   X,
   Search,
-  ShieldCheck,
-  Gauge,
-  FileSearch2,
-  Lock,
   ArrowRight,
-  MapPin,
   Mail,
-  Zap,
+  MapPin,
+  CheckCircle2,
+  XCircle,
+  Minus,
+  Loader2,
 } from "lucide-react";
 
 const NAV_LINKS = [
   { label: "Features", href: "#features" },
-  { label: "Sample Report", href: "/sample-report" },
+  { label: "How it works", href: "#how-it-works" },
+  { label: "Compare", href: "#compare" },
   { label: "Pricing", href: "#pricing" },
-  { label: "Contact", href: "#contact" },
 ];
 
-const METRICS = [
+const SCAN_ROWS = [
+  { label: "Largest Contentful Paint", value: "1.8s", status: "pass" },
+  { label: "Cumulative Layout Shift", value: "0.04", status: "pass" },
+  { label: "HSTS header", value: "present", status: "pass" },
+  { label: "Content-Security-Policy", value: "missing", status: "fail" },
+  { label: "Meta description", value: "1 page missing", status: "warn" },
+  { label: "Sitemap.xml", value: "found", status: "pass" },
+];
+
+const STEPS = [
   {
-    icon: Gauge,
-    title: "Overall Score",
-    value: "9.2/10",
-    detail: "Aggregated across performance, SEO, security & accessibility.",
+    n: "01",
+    title: "Paste a URL",
+    body: "No install, no account. Drop in any public URL and Vexora queues the scan immediately.",
   },
   {
-    icon: ShieldCheck,
-    title: "Security Headers",
-    value: "100%",
-    detail: "CSP, HSTS, X-Frame-Options & more fully validated.",
+    n: "02",
+    title: "We run five engines in parallel",
+    body: "Performance, security headers, SEO structure, accessibility, and crawlability checks run at once, not in sequence.",
   },
   {
-    icon: Zap,
-    title: "Performance",
-    value: "94/100",
-    detail: "Core Web Vitals: LCP, CLS and INP all in the green.",
-  },
-  {
-    icon: FileSearch2,
-    title: "SEO & Meta Structure",
-    value: "98/100",
-    detail: "Meta tags, structured data & sitemap fully audited.",
+    n: "03",
+    title: "Get a fix list, not just a score",
+    body: "Every issue is ranked by impact and paired with the exact change to make — the score is a summary, not the deliverable.",
   },
 ];
 
 const FEATURES = [
   {
-    icon: Gauge,
-    title: "Performance Engine",
+    title: "Performance engine",
     description:
-      "Deep Core Web Vitals analysis with actionable, prioritized fixes for real-world speed gains.",
+      "Field and lab Core Web Vitals — LCP, CLS, INP — traced back to the specific request, script, or image causing the slowdown.",
   },
   {
-    icon: Lock,
-    title: "Security Scanning",
+    title: "Security scanning",
     description:
-      "Full header, SSL/TLS and vulnerability checks so nothing slips through unnoticed.",
+      "Response headers, TLS configuration, and mixed-content checks, so a missing CSP or expired cert doesn't slip past a demo.",
   },
   {
-    icon: FileSearch2,
-    title: "SEO Intelligence",
+    title: "SEO intelligence",
     description:
-      "Meta structure, schema markup and crawlability scoring built for modern search engines.",
+      "Meta structure, structured data, canonical tags, and crawlability scored against what search engines actually index.",
+  },
+  {
+    title: "Accessibility audit",
+    description:
+      "Contrast ratios, landmark structure, and label coverage checked against WCAG 2.2 AA — the bar most audits quietly skip.",
+  },
+  {
+    title: "Shareable reports",
+    description:
+      "A clean, branded report link for every scan — send it to a client or teammate without exporting or formatting anything.",
+  },
+  {
+    title: "Re-scan on change",
+    description:
+      "Track a site over time and see whether last week's fix actually moved the score, instead of guessing.",
   },
 ];
+
+const COMPARE_ROWS = [
+  { label: "Core Web Vitals (field + lab data)", vexora: true, legacy: true },
+  { label: "Security header & TLS analysis", vexora: true, legacy: "partial" },
+  { label: "Fixes ranked by impact, not just listed", vexora: true, legacy: false },
+  { label: "Accessibility (WCAG 2.2) scoring", vexora: true, legacy: false },
+  { label: "Re-scan history & trend tracking", vexora: true, legacy: "partial" },
+  { label: "Shareable client-ready report link", vexora: true, legacy: false },
+  { label: "Free tier with no card required", vexora: true, legacy: false },
+];
+
+const PLANS = [
+  {
+    name: "Free",
+    price: "$0",
+    cadence: "forever",
+    description: "For a one-off check before you ship.",
+    features: ["3 scans / month", "Full performance + SEO report", "Email delivery"],
+  },
+  {
+    name: "Pro",
+    price: "$19",
+    cadence: "/ month",
+    description: "For freelancers auditing client sites.",
+    features: [
+      "Unlimited scans",
+      "Security + accessibility audits",
+      "Branded, shareable reports",
+      "Re-scan history",
+    ],
+    highlighted: true,
+  },
+  {
+    name: "Team",
+    price: "$49",
+    cadence: "/ month",
+    description: "For agencies tracking many sites at once.",
+    features: [
+      "Everything in Pro",
+      "Unlimited team seats",
+      "Scheduled weekly re-scans",
+      "Priority support",
+    ],
+  },
+];
+
+function Logo({ className = "h-8 w-8" }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <path
+        d="M4 6 L16 26 L28 6"
+        fill="none"
+        stroke="url(#vexora-mark)"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11 6 L16 14.5 L21 6"
+        fill="none"
+        stroke="currentColor"
+        className="text-amber-400/40"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <defs>
+        <linearGradient id="vexora-mark" x1="4" y1="6" x2="28" y2="26">
+          <stop offset="0" stopColor="#F0B429" />
+          <stop offset="1" stopColor="#F0B429" stopOpacity="0.55" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+function StatusIcon({ status }: { status: string }) {
+  if (status === "pass")
+    return <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />;
+  if (status === "fail")
+    return <XCircle size={15} className="shrink-0 text-rose-400" />;
+  return <Minus size={15} className="shrink-0 text-amber-400" />;
+}
+
+function CompareMark({ value, accent }: { value: boolean | string; accent?: boolean }) {
+  if (value === true)
+    return (
+      <CheckCircle2
+        size={17}
+        className={`mx-auto ${accent ? "text-amber-400" : "text-emerald-400"}`}
+      />
+    );
+  if (value === "partial") return <Minus size={17} className="mx-auto text-[#8B93A7]" />;
+  return <XCircle size={17} className="mx-auto text-[#42485A]" />;
+}
 
 export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [url, setUrl] = useState("");
+  const [scanning, setScanning] = useState(false);
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!url) return;
+    setScanning(true);
+    window.setTimeout(() => setScanning(false), 1400);
+  }
 
   return (
-    <div className="min-h-screen bg-[#07090e] text-slate-100 antialiased">
+    <div
+      className="min-h-screen bg-[#0A0E14] text-[#E7E9EE] antialiased"
+      style={{ fontFamily: "var(--font-sans, 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif)" }}
+    >
       {/* NAVBAR */}
-      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#07090e]/90 backdrop-blur">
+      <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#0A0E14]/90 backdrop-blur">
         <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-teal-500 font-bold text-slate-950">
-              V
-            </span>
-            <span className="text-lg font-semibold tracking-tight text-white">
-              Vexora
-            </span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <Logo />
+            <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
           </Link>
 
           <div className="hidden items-center gap-8 md:flex">
             {NAV_LINKS.map((link) => (
-              <Link
+              <a
                 key={link.label}
                 href={link.href}
-                className="text-sm font-medium text-slate-300 transition-colors hover:text-cyan-400"
+                className="text-sm text-[#8B93A7] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 rounded-sm"
               >
                 {link.label}
-              </Link>
+              </a>
             ))}
+            <Link
+              href="/sample-report"
+              className="text-sm text-[#8B93A7] transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 rounded-sm"
+            >
+              Sample report
+            </Link>
           </div>
 
           <div className="hidden md:block">
-            <Link
+            <a
               href="#audit"
-              className="rounded-lg bg-gradient-to-r from-cyan-400 to-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-opacity hover:opacity-90"
+              className="rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
-              Run Free Audit
-            </Link>
+              Run a free audit
+            </a>
           </div>
 
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-slate-800/60 md:hidden"
+            className="inline-flex items-center justify-center rounded-md p-2 text-[#8B93A7] hover:bg-white/5 md:hidden"
             aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </nav>
 
         {menuOpen && (
-          <div className="border-t border-slate-800/80 bg-[#07090e] px-4 py-4 md:hidden">
-            <div className="flex flex-col gap-3">
-              {NAV_LINKS.map((link) => (
-                <Link
+          <div className="border-t border-white/[0.06] bg-[#0A0E14] px-4 py-4 md:hidden">
+            <div className="flex flex-col gap-1">
+              {[...NAV_LINKS, { label: "Sample report", href: "/sample-report" }].map((link) => (
+                <a
                   key={link.label}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800/60 hover:text-cyan-400"
+                  className="rounded-md px-3 py-2.5 text-sm text-[#8B93A7] hover:bg-white/5 hover:text-white"
                 >
                   {link.label}
-                </Link>
+                </a>
               ))}
-              <Link
+              <a
                 href="#audit"
                 onClick={() => setMenuOpen(false)}
-                className="mt-1 rounded-lg bg-gradient-to-r from-cyan-400 to-teal-500 px-4 py-2 text-center text-sm font-semibold text-slate-950"
+                className="mt-2 rounded-md bg-amber-400 px-4 py-2.5 text-center text-sm font-semibold text-[#0A0E14]"
               >
-                Run Free Audit
-              </Link>
+                Run a free audit
+              </a>
             </div>
           </div>
         )}
       </header>
 
       {/* HERO */}
-      <section id="audit" className="relative overflow-hidden px-4 pb-16 pt-16 sm:px-6 sm:pb-24 sm:pt-24 lg:px-8">
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-[radial-gradient(ellipse_at_top,_rgba(45,212,191,0.15),_transparent_60%)]"
-          aria-hidden="true"
-        />
-        <div className="mx-auto max-w-4xl text-center">
-          <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/60 px-4 py-1.5 text-xs font-medium text-cyan-400">
-            <ShieldCheck size={14} />
-            Security &amp; Performance Engine
-          </span>
-          <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
-            Audit any website in{" "}
-            <span className="bg-gradient-to-r from-cyan-400 to-teal-400 bg-clip-text text-transparent">
-              seconds
-            </span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base text-slate-400 sm:text-lg">
-            Vexora scans performance, security headers, SEO structure and accessibility,
-            then hands you a prioritized fix list — no guesswork required.
-          </p>
+      <section id="audit" className="px-4 pb-20 pt-16 sm:px-6 sm:pt-20 lg:px-8">
+        <div className="mx-auto grid max-w-6xl gap-14 lg:grid-cols-[1.05fr_1fr] lg:items-center">
+          {/* Left: copy + input */}
+          <div>
+            <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl">
+              Find out what's actually wrong with your site.
+            </h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-[#8B93A7] sm:text-lg">
+              Vexora scans performance, security headers, SEO structure, and
+              accessibility in one pass, then ranks every issue by how much
+              it's costing you — not just how it scores.
+            </p>
 
-          <form
-            onSubmit={(e) => e.preventDefault()}
-            className="mx-auto mt-10 flex max-w-xl flex-col gap-3 sm:flex-row"
-          >
-            <div className="relative flex-1">
-              <Search
-                size={18}
-                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
-              />
-              <input
-                type="url"
-                required
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://yourwebsite.com"
-                className="w-full rounded-xl border border-slate-800 bg-slate-900/60 py-3.5 pl-11 pr-4 text-sm text-slate-100 placeholder:text-slate-500 outline-none ring-cyan-400/40 transition focus:border-cyan-400/60 focus:ring-2"
-              />
-            </div>
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-cyan-400 to-teal-500 px-6 py-3.5 text-sm font-semibold text-slate-950 transition-opacity hover:opacity-90"
-            >
-              Analyze Now
-              <ArrowRight size={16} />
-            </button>
-          </form>
-          <p className="mt-3 text-xs text-slate-500">
-            Free scan · No signup required ·{" "}
-            <Link href="/sample-report" className="text-cyan-400 hover:underline">
-              View a sample report
-            </Link>
-          </p>
-        </div>
-
-        {/* METRICS */}
-        <div className="mx-auto mt-16 grid max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {METRICS.map(({ icon: Icon, title, value, detail }) => (
-            <div
-              key={title}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 transition-colors hover:border-slate-700"
-            >
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400">
-                <Icon size={20} />
+            <form onSubmit={handleSubmit} className="mt-9 flex max-w-lg flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <Search
+                  size={17}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                />
+                <input
+                  type="url"
+                  required
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="yourwebsite.com"
+                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-3 pl-10 pr-4 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                />
               </div>
-              <p className="text-2xl font-bold text-white">{value}</p>
-              <p className="mt-1 text-sm font-medium text-slate-300">{title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">{detail}</p>
+              <button
+                type="submit"
+                disabled={scanning}
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md bg-amber-400 px-5 py-3 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
+              >
+                {scanning ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Scanning
+                  </>
+                ) : (
+                  <>
+                    Run audit
+                    <ArrowRight size={16} />
+                  </>
+                )}
+              </button>
+            </form>
+            <p className="mt-3 text-xs text-[#5B6274]">
+              No signup required. Results in under a minute.
+            </p>
+          </div>
+
+          {/* Right: live scan console */}
+          <div className="rounded-lg border border-white/10 bg-white/[0.02] p-5">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <span
+                className="text-xs text-[#5B6274]"
+                style={{ fontFamily: "var(--font-mono, 'IBM Plex Mono', ui-monospace, monospace)" }}
+              >
+                scan · yourwebsite.com
+              </span>
+              <span className="rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
+                4 passed · 1 failed · 1 warning
+              </span>
             </div>
-          ))}
+            <ul className="mt-3 divide-y divide-white/[0.06]">
+              {SCAN_ROWS.map((row) => (
+                <li key={row.label} className="flex items-center justify-between gap-4 py-2.5">
+                  <span className="flex items-center gap-2.5 text-sm text-[#C6CAD6]">
+                    <StatusIcon status={row.status} />
+                    {row.label}
+                  </span>
+                  <span
+                    className="shrink-0 text-xs text-[#8B93A7]"
+                    style={{ fontFamily: "var(--font-mono, 'IBM Plex Mono', ui-monospace, monospace)" }}
+                  >
+                    {row.value}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section id="how-it-works" className="border-t border-white/[0.06] px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="text-2xl font-semibold text-white sm:text-3xl">How a scan runs</h2>
+          <div className="mt-10 grid gap-8 sm:grid-cols-3">
+            {STEPS.map((step) => (
+              <div key={step.n}>
+                <span
+                  className="text-sm text-amber-400"
+                  style={{ fontFamily: "var(--font-mono, 'IBM Plex Mono', ui-monospace, monospace)" }}
+                >
+                  {step.n}
+                </span>
+                <h3 className="mt-2 text-lg font-medium text-white">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#8B93A7]">{step.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* FEATURES */}
-      <section id="features" className="border-t border-slate-800/80 px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+      <section id="features" className="border-t border-white/[0.06] px-4 py-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-3xl font-bold text-white sm:text-4xl">
-              Everything your audit needs
-            </h2>
-            <p className="mt-3 text-slate-400">
-              Built to go further than legacy tools — clear scoring, real fixes, no fluff.
-            </p>
+          <h2 className="text-2xl font-semibold text-white sm:text-3xl">
+            Everything a real audit needs
+          </h2>
+          <p className="mt-2 max-w-xl text-sm text-[#8B93A7]">
+            No module is bolted on. Every score below comes from the same scan
+            and points back to a specific fix.
+          </p>
+          <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <div key={f.title}>
+                <h3 className="text-base font-medium text-white">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#8B93A7]">{f.description}</p>
+              </div>
+            ))}
           </div>
-          <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, description }) => (
+        </div>
+      </section>
+
+      {/* COMPARISON */}
+      <section id="compare" className="border-t border-white/[0.06] px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="text-2xl font-semibold text-white sm:text-3xl">
+            Vexora vs. a typical audit tool
+          </h2>
+          <p className="mt-2 text-sm text-[#8B93A7]">
+            Most tools stop at a score. Vexora tells you what to change.
+          </p>
+
+          <div className="mt-8 overflow-x-auto">
+            <table className="w-full min-w-[560px] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-left text-[#8B93A7]">
+                  <th className="py-3 pr-4 font-normal">Capability</th>
+                  <th className="py-3 px-4 text-center font-medium text-white">Vexora</th>
+                  <th className="py-3 pl-4 text-center font-normal">Typical tool</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARE_ROWS.map((row) => (
+                  <tr key={row.label} className="border-b border-white/[0.06]">
+                    <td className="py-3.5 pr-4 text-[#C6CAD6]">{row.label}</td>
+                    <td className="py-3.5 px-4 text-center">
+                      <CompareMark value={row.vexora} accent />
+                    </td>
+                    <td className="py-3.5 pl-4 text-center">
+                      <CompareMark value={row.legacy} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* PRICING */}
+      <section id="pricing" className="border-t border-white/[0.06] px-4 py-20 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl">
+          <h2 className="text-2xl font-semibold text-white sm:text-3xl">Pricing</h2>
+          <p className="mt-2 text-sm text-[#8B93A7]">
+            Start free. Upgrade only once scans become part of how you work.
+          </p>
+
+          <div className="mt-10 grid gap-6 sm:grid-cols-3">
+            {PLANS.map((plan) => (
               <div
-                key={title}
-                className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 transition-colors hover:border-cyan-400/40"
+                key={plan.name}
+                className={`rounded-lg border p-6 ${
+                  plan.highlighted
+                    ? "border-amber-400/40 bg-amber-400/[0.04]"
+                    : "border-white/10 bg-white/[0.02]"
+                }`}
               >
-                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400">
-                  <Icon size={22} />
-                </div>
-                <h3 className="text-lg font-semibold text-white">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">{description}</p>
+                {plan.highlighted && (
+                  <span className="text-xs font-medium text-amber-400">Most teams start here</span>
+                )}
+                <h3 className="mt-1 text-lg font-medium text-white">{plan.name}</h3>
+                <p className="mt-1 flex items-baseline gap-1">
+                  <span className="text-3xl font-semibold text-white">{plan.price}</span>
+                  <span className="text-sm text-[#8B93A7]">{plan.cadence}</span>
+                </p>
+                <p className="mt-3 text-sm text-[#8B93A7]">{plan.description}</p>
+                <ul className="mt-5 flex flex-col gap-2.5">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-2 text-sm text-[#C6CAD6]">
+                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  href="#audit"
+                  className={`mt-6 block rounded-md px-4 py-2.5 text-center text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14] ${
+                    plan.highlighted
+                      ? "bg-amber-400 text-[#0A0E14] hover:bg-amber-300"
+                      : "border border-white/15 text-white hover:bg-white/5"
+                  }`}
+                >
+                  {plan.name === "Free" ? "Start scanning" : `Choose ${plan.name}`}
+                </a>
               </div>
             ))}
           </div>
@@ -248,24 +492,22 @@ export default function HomePage() {
       </section>
 
       {/* FOOTER */}
-      <footer id="contact" className="border-t border-slate-800/80 px-4 py-12 sm:px-6 lg:px-8">
+      <footer id="contact" className="border-t border-white/[0.06] px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 sm:flex-row sm:items-center">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-cyan-400 to-teal-500 text-sm font-bold text-slate-950">
-                V
-              </span>
+            <div className="flex items-center gap-2.5">
+              <Logo className="h-7 w-7" />
               <span className="text-base font-semibold text-white">Vexora</span>
             </div>
-            <p className="mt-3 max-w-xs text-sm text-slate-500">
-              Security &amp; performance auditing, built for teams that ship fast.
+            <p className="mt-3 max-w-xs text-sm text-[#5B6274]">
+              Security and performance auditing for teams that ship fast.
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 text-sm text-slate-400">
+          <div className="flex flex-col gap-2 text-sm text-[#8B93A7]">
             <a
               href="mailto:fahadkhanhereok@gmail.com"
-              className="inline-flex items-center gap-2 transition-colors hover:text-cyan-400"
+              className="inline-flex items-center gap-2 transition-colors hover:text-white"
             >
               <Mail size={16} />
               fahadkhanhereok@gmail.com
@@ -277,7 +519,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="mx-auto mt-10 max-w-6xl border-t border-slate-800/80 pt-6 text-center text-xs text-slate-600">
+        <div className="mx-auto mt-10 max-w-6xl border-t border-white/[0.06] pt-6 text-center text-xs text-[#42485A]">
           © {new Date().getFullYear()} Vexora. All rights reserved.
         </div>
       </footer>
