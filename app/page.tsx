@@ -138,7 +138,7 @@ const PLANS = [
   },
 ];
 
-function Logo({ className = "h-8 w-8" }) {
+function Logo({ className = "h-8 w-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
       <path
@@ -168,7 +168,7 @@ function Logo({ className = "h-8 w-8" }) {
   );
 }
 
-function StatusIcon({ status }) {
+function StatusIcon({ status }: { status: string }) {
   if (status === "pass")
     return <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />;
   if (status === "fail")
@@ -181,7 +181,7 @@ export default function HomePage() {
   const [url, setUrl] = useState("");
   const [scanning, setScanning] = useState(false);
 
-  function handleSubmit(e) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!url) return;
     setScanning(true);
@@ -528,7 +528,7 @@ export default function HomePage() {
   );
 }
 
-function CompareMark({ value, accent }) {
+function CompareMark({ value, accent }: { value: boolean | string; accent?: boolean }) {
   if (value === true)
     return (
       <CheckCircle2
