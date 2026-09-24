@@ -1,8 +1,18 @@
 "use client";
 
+/**
+ * Sign-in page
+ *
+ * Font setup (once, in app/layout.tsx) to match the rest of the site:
+ *   import { IBM_Plex_Sans } from "next/font/google";
+ *   const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-sans" });
+ *   // then on <body className={plexSans.variable}>
+ * Falls back to system sans if that isn't wired up yet.
+ */
+
 import { useState, FormEvent } from "react";
 import Link from "next/link";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, Github } from "lucide-react";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -27,24 +37,24 @@ function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-function GithubIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
-      />
-    </svg>
-  );
-}
-
 export default function SignInPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [socialNotice, setSocialNotice] = useState("");
+
+  function handleSocialClick(provider: "google" | "github") {
+    // Wire this up to your real provider, e.g. with NextAuth:
+    //   import { signIn } from "next-auth/react";
+    //   signIn(provider);
+    // Until a provider is configured, this just surfaces a clear message
+    // instead of navigating anywhere (which is what was causing the 404s).
+    setSocialNotice(
+      `${provider === "google" ? "Google" : "GitHub"} sign-in isn't connected yet — hook up an auth provider (e.g. NextAuth or Clerk) to enable it.`
+    );
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,6 +67,8 @@ export default function SignInPage() {
 
     setLoading(true);
     try {
+      // Replace with your actual auth call, e.g.:
+      // await signIn(email, password);
       await new Promise((resolve) => setTimeout(resolve, 1200));
     } catch {
       setError("Couldn't sign you in. Check your details and try again.");
@@ -187,7 +199,7 @@ export default function SignInPage() {
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => {}}
+              onClick={() => handleSocialClick("google")}
               className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
               <GoogleIcon />
@@ -195,13 +207,17 @@ export default function SignInPage() {
             </button>
             <button
               type="button"
-              onClick={() => {}}
+              onClick={() => handleSocialClick("github")}
               className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
-              <GithubIcon className="h-4 w-4" />
+              <Github size={16} />
               GitHub
             </button>
           </div>
+
+          {socialNotice && (
+            <p className="mt-4 text-center text-xs text-[#8B93A7]">{socialNotice}</p>
+          )}
         </div>
 
         <p className="mt-6 text-center text-sm text-[#8B93A7]">

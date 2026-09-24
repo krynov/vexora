@@ -168,7 +168,7 @@ function Logo({ className = "h-8 w-8" }) {
   );
 }
 
-function StatusIcon({ status }: { status: string }) {
+function StatusIcon({ status }) {
   if (status === "pass")
     return <CheckCircle2 size={15} className="shrink-0 text-emerald-400" />;
   if (status === "fail")
@@ -176,24 +176,12 @@ function StatusIcon({ status }: { status: string }) {
   return <Minus size={15} className="shrink-0 text-amber-400" />;
 }
 
-function CompareMark({ value, accent }: { value: boolean | string; accent?: boolean }) {
-  if (value === true)
-    return (
-      <CheckCircle2
-        size={17}
-        className={`mx-auto ${accent ? "text-amber-400" : "text-emerald-400"}`}
-      />
-    );
-  if (value === "partial") return <Minus size={17} className="mx-auto text-[#8B93A7]" />;
-  return <XCircle size={17} className="mx-auto text-[#42485A]" />;
-}
-
 export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [scanning, setScanning] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e) {
     e.preventDefault();
     if (!url) return;
     setScanning(true);
@@ -231,13 +219,19 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="hidden md:block">
-            <a
-              href="#audit"
+          <div className="hidden items-center gap-3 md:flex">
+            <Link
+              href="/sign-in"
+              className="rounded-md border border-white/15 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/sign-up"
               className="rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
-              Run a free audit
-            </a>
+              Get started
+            </Link>
           </div>
 
           <button
@@ -264,13 +258,20 @@ export default function HomePage() {
                   {link.label}
                 </a>
               ))}
-              <a
-                href="#audit"
+              <Link
+                href="/sign-in"
                 onClick={() => setMenuOpen(false)}
-                className="mt-2 rounded-md bg-amber-400 px-4 py-2.5 text-center text-sm font-semibold text-[#0A0E14]"
+                className="mt-2 rounded-md border border-white/15 px-4 py-2.5 text-center text-sm font-medium text-white"
               >
-                Run a free audit
-              </a>
+                Sign in
+              </Link>
+              <Link
+                href="/sign-up"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-md bg-amber-400 px-4 py-2.5 text-center text-sm font-semibold text-[#0A0E14]"
+              >
+                Get started
+              </Link>
             </div>
           </div>
         )}
@@ -525,4 +526,16 @@ export default function HomePage() {
       </footer>
     </div>
   );
+}
+
+function CompareMark({ value, accent }) {
+  if (value === true)
+    return (
+      <CheckCircle2
+        size={17}
+        className={`mx-auto ${accent ? "text-amber-400" : "text-emerald-400"}`}
+      />
+    );
+  if (value === "partial") return <Minus size={17} className="mx-auto text-[#8B93A7]" />;
+  return <XCircle size={17} className="mx-auto text-[#42485A]" />;
 }
