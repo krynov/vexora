@@ -71,11 +71,15 @@ function getCertInfo(
           resolve({ ok: false, error: "No certificate returned" });
           return;
         }
+        
+        const issuerObj = cert.issuer as Record<string, any>;
+        const issuerName = issuerObj?.O || issuerObj?.CN || "unknown";
+
         resolve({
           ok: authorized,
           validTo: cert.valid_to,
-          issuer: cert.issuer?.O || cert.issuer?.CN || "unknown",
-          error: authorized ? undefined : socket.authorizationError?.toString(),
+          issuer: typeof issuerName === "string" ? issuerName : "unknown",
+          error: authorized ? undefined : (socket as any).authorizationError?.toString(),
         });
       }
     );
@@ -204,7 +208,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     ])
   );
 
-  // --- Performance (measured, not simulated) ---
+  // --- Performance ---
   const scriptCount = $("script[src]").length;
   const stylesheetCount = $('link[rel="stylesheet"]').length;
   const imgCount = $("img").length;
@@ -454,7 +458,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     ])
   );
 
-  // --- Accessibility (lite, honest) ---
+  // --- Accessibility ---
   const imgsMissingAlt = $("img").filter((_, el) => !$(el).attr("alt")).length;
   categories.push(
     category(
@@ -473,7 +477,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
         {
           label: "Document language",
           status: langAttr ? "pass" : "fail",
-          detail: langAttr ? `Declared as "${langAttr}".` : "Missing lang attribute.",
+          detail: langAttr ? `Declared as "${langAttr}"` : "Missing lang attribute.",
         },
       ]
     )
@@ -518,9 +522,9 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
 
   // --- Image optimization ---
   const imgsMissingDims = $("img").filter(
-    (_, el) => !$(el).attr("width") || !$(el).attr("height")
-  ).length;
-  const imgsLazy = $("img[loading='lazy']").length;
+  (_, el) => !$(el).attr("width") || !$(el).attr("height")
+).length;
+const imgsLazy = $("img[loading='lazy']").length;
   categories.push(
     category("image-optimization", "Image Optimization", "Sizing and lazy-loading attributes.", [
       {
@@ -539,7 +543,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     ])
   );
 
-  // --- Broken links (bounded) ---
+  // --- Broken links ---
   const links = Array.from(
     new Set(
       $("a[href]")
@@ -599,7 +603,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
         {
           label: "Favicon",
           status: faviconLinked ? "pass" : "warn",
-          detail: faviconLinked ? "Linked in <head>." : "No <link rel=\"icon\"> found.",
+          detail: faviconLinked ? "Linked in <head>." : 'No <link rel="icon"> found.',
         },
         {
           label: "Web app manifest",
@@ -610,7 +614,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     )
   );
 
-  // --- AI crawler readiness (GEO) ---
+  // --- AI crawler readiness ---
   const robotsLower = (robotsRes || "").toLowerCase();
   const mentionsAiCrawlers = ["gptbot", "google-extended", "ccbot", "anthropic-ai", "claudebot"].some(
     (bot) => robotsLower.includes(bot)

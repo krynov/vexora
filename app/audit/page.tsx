@@ -13,7 +13,7 @@
 import { Suspense, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, Github } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
 import { setSignedIn } from "@/lib/auth/session";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -39,6 +39,15 @@ function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
+function GithubIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+      <path d="M9 18c-4.51 2-5-2-7-2" />
+    </svg>
+  );
+}
+
 function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -50,11 +59,6 @@ function SignInForm() {
   const [socialNotice, setSocialNotice] = useState("");
 
   function handleSocialClick(provider: "google" | "github") {
-    // Wire this up to your real provider, e.g. with NextAuth:
-    //   import { signIn } from "next-auth/react";
-    //   signIn(provider);
-    // Until a provider is configured, this just surfaces a clear message
-    // instead of navigating anywhere (which is what was causing the 404s).
     setSocialNotice(
       `${provider === "google" ? "Google" : "GitHub"} sign-in isn't connected yet — hook up an auth provider (e.g. NextAuth or Clerk) to enable it.`
     );
@@ -71,8 +75,6 @@ function SignInForm() {
 
     setLoading(true);
     try {
-      // Replace with your actual auth call, e.g.:
-      // await signIn(email, password);
       await new Promise((resolve) => setTimeout(resolve, 1200));
       setSignedIn(email);
 
@@ -221,7 +223,7 @@ function SignInForm() {
               onClick={() => handleSocialClick("github")}
               className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
-              <Github size={16} />
+              <GithubIcon className="h-4 w-4" />
               GitHub
             </button>
           </div>
