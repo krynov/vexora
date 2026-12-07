@@ -1,40 +1,28 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  Menu,
-  X,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  FileSearch2,
   Gauge,
   ShieldCheck,
   Zap,
-  FileSearch2,
-  CheckCircle2,
-  AlertTriangle,
-  Mail,
-  MapPin,
 } from "lucide-react";
-
-const NAV_LINKS = [
-  { label: "Features", href: "/#features" },
-  { label: "Sample Report", href: "/sample-report" },
-  { label: "Pricing", href: "/#pricing" },
-  { label: "Contact", href: "/#contact" },
-];
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
 
 const METRICS = [
   {
     icon: Gauge,
-    title: "Overall Score",
+    title: "Overall score",
     value: "9.2/10",
-    detail: "Aggregated across performance, SEO, security & accessibility.",
+    detail: "Aggregated across performance, SEO, security and accessibility.",
   },
   {
     icon: ShieldCheck,
-    title: "Security Headers",
+    title: "Security headers",
     value: "100%",
-    detail: "CSP, HSTS, X-Frame-Options & more fully validated.",
+    detail: "CSP, HSTS, X-Frame-Options and more fully validated.",
   },
   {
     icon: Zap,
@@ -44,9 +32,9 @@ const METRICS = [
   },
   {
     icon: FileSearch2,
-    title: "SEO & Meta Structure",
+    title: "SEO & meta",
     value: "98/100",
-    detail: "Meta tags, structured data & sitemap fully audited.",
+    detail: "Meta tags, structured data and sitemap fully audited.",
   },
 ];
 
@@ -82,10 +70,10 @@ function StatusRow({
 }) {
   const isGood = status === "good";
   return (
-    <div className="flex items-center justify-between border-b border-slate-800/70 py-3 last:border-0">
+    <div className="flex items-center justify-between border-b border-white/[0.06] py-3 last:border-0">
       <div className="flex items-center gap-2.5">
         {isGood ? (
-          <CheckCircle2 size={16} className="shrink-0 text-teal-400" />
+          <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />
         ) : (
           <AlertTriangle size={16} className="shrink-0 text-amber-400" />
         )}
@@ -97,99 +85,18 @@ function StatusRow({
 }
 
 export default function SampleReportPage() {
-  const [menuOpen, setMenuOpen] = useState(false);
-
   return (
-    <div className="min-h-screen bg-[#07090e] text-slate-100 antialiased">
-      {/* NAVBAR */}
-      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-[#07090e]/90 backdrop-blur">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-teal-500 font-bold text-slate-950">
-              V
-            </span>
-            <span className="text-lg font-semibold tracking-tight text-white">
-              Vexora
-            </span>
-          </Link>
-
-          <div className="hidden items-center gap-8 md:flex">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.label}
-                href={link.href}
-                className="text-sm font-medium text-slate-300 transition-colors hover:text-cyan-400"
-              >
-                {link.label}
-              </Link>
-            ))}
-          </div>
-
-          <div className="hidden md:block">
-            <Link
-              href="/"
-              className="rounded-lg bg-gradient-to-r from-cyan-400 to-teal-500 px-4 py-2 text-sm font-semibold text-slate-950 transition-opacity hover:opacity-90"
-            >
-              Run Free Audit
-            </Link>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-slate-800/60 md:hidden"
-            aria-label="Toggle navigation menu"
-          >
-            {menuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
-        </nav>
-
-        {menuOpen && (
-          <div className="border-t border-slate-800/80 bg-[#07090e] px-4 py-4 md:hidden">
-            <div className="flex flex-col gap-3">
-              {NAV_LINKS.map((link) => (
-                <Link
-                  key={link.label}
-                  href={link.href}
-                  onClick={() => setMenuOpen(false)}
-                  className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800/60 hover:text-cyan-400"
-                >
-                  {link.label}
-                </Link>
-              ))}
-              <Link
-                href="/"
-                onClick={() => setMenuOpen(false)}
-                className="mt-1 rounded-lg bg-gradient-to-r from-cyan-400 to-teal-500 px-4 py-2 text-center text-sm font-semibold text-slate-950"
-              >
-                Run Free Audit
-              </Link>
-            </div>
-          </div>
-        )}
-      </header>
+    <div className="min-h-screen bg-[#07090e] text-slate-100">
+      <SiteNav />
 
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        {/* BACK NAVIGATION */}
-        <Link
-          href="/"
-          className="group mb-8 inline-flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/50 px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-cyan-400/50 hover:text-cyan-400"
-        >
-          <ArrowLeft
-            size={16}
-            className="transition-transform group-hover:-translate-x-0.5"
-          />
-          Back to Home
-        </Link>
-
-        {/* HEADER */}
         <div className="mb-10">
-          <span className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/60 px-4 py-1.5 text-xs font-medium text-cyan-400">
-            Sample Report
+          <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-4 py-1.5 text-xs font-medium text-amber-300">
+            Sample report
           </span>
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Audit results for{" "}
-            <span className="bg-gradient-to-r from-cyan-400 to-teal-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-amber-200 to-amber-400 bg-clip-text text-transparent">
               example.com
             </span>
           </h1>
@@ -198,14 +105,13 @@ export default function SampleReportPage() {
           </p>
         </div>
 
-        {/* METRICS */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {METRICS.map(({ icon: Icon, title, value, detail }) => (
             <div
               key={title}
-              className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 transition-colors hover:border-slate-700"
+              className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 transition-colors hover:border-white/20"
             >
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-400/10 text-cyan-400">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-amber-400/10 text-amber-400">
                 <Icon size={20} />
               </div>
               <p className="text-2xl font-bold text-white">{value}</p>
@@ -215,11 +121,26 @@ export default function SampleReportPage() {
           ))}
         </div>
 
-        {/* DETAILED BREAKDOWN */}
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+        <div className="mt-6 rounded-2xl border border-amber-400/20 bg-amber-400/[0.05] p-6">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-400" />
+            <div>
+              <h2 className="text-sm font-semibold text-white">Priority fix</h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-300">
+                Add explicit <code className="text-amber-200">canonical</code> tags to every page.
+                Two URLs currently resolve to the same content, which can split ranking signals.
+              </p>
+              <pre className="mt-3 overflow-x-auto rounded-lg border border-white/10 bg-black/40 p-3 text-xs text-slate-300">
+                <code>{`<link rel="canonical" href="https://example.com/page" />`}</code>
+              </pre>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <div className="mb-4 flex items-center gap-2.5">
-              <Zap size={18} className="text-cyan-400" />
+              <Zap size={18} className="text-amber-400" />
               <h2 className="text-sm font-semibold text-white">Performance</h2>
             </div>
             {PERFORMANCE_ROWS.map((row) => (
@@ -227,62 +148,45 @@ export default function SampleReportPage() {
             ))}
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <div className="mb-4 flex items-center gap-2.5">
-              <ShieldCheck size={18} className="text-cyan-400" />
-              <h2 className="text-sm font-semibold text-white">Security Headers</h2>
+              <ShieldCheck size={18} className="text-amber-400" />
+              <h2 className="text-sm font-semibold text-white">Security headers</h2>
             </div>
             {SECURITY_ROWS.map((row) => (
               <StatusRow key={row.label} {...row} />
             ))}
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <div className="mb-4 flex items-center gap-2.5">
-              <FileSearch2 size={18} className="text-cyan-400" />
-              <h2 className="text-sm font-semibold text-white">SEO &amp; Meta Structure</h2>
+              <FileSearch2 size={18} className="text-amber-400" />
+              <h2 className="text-sm font-semibold text-white">SEO &amp; meta structure</h2>
             </div>
             {SEO_ROWS.map((row) => (
               <StatusRow key={row.label} {...row} />
             ))}
           </div>
         </div>
-      </main>
 
-      {/* FOOTER */}
-      <footer className="border-t border-slate-800/80 px-4 py-12 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#080b11] p-6 sm:flex-row">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-cyan-400 to-teal-500 text-sm font-bold text-slate-950">
-                V
-              </span>
-              <span className="text-base font-semibold text-white">Vexora</span>
-            </div>
-            <p className="mt-3 max-w-xs text-sm text-slate-500">
-              Security &amp; performance auditing, built for teams that ship fast.
+            <h2 className="text-base font-semibold text-white">This is a sample, not a mock-up.</h2>
+            <p className="mt-1 text-sm text-slate-400">
+              Run the same engine against your own URL and get the real findings.
             </p>
           </div>
-
-          <div className="flex flex-col gap-2 text-sm text-slate-400">
-            <a
-              href="mailto:fahadkhanhereok@gmail.com"
-              className="inline-flex items-center gap-2 transition-colors hover:text-cyan-400"
-            >
-              <Mail size={16} />
-              fahadkhanhereok@gmail.com
-            </a>
-            <span className="inline-flex items-center gap-2">
-              <MapPin size={16} />
-              Lahore, Pakistan
-            </span>
-          </div>
+          <Link
+            href="/#audit"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+          >
+            Audit my site
+            <ArrowRight size={16} />
+          </Link>
         </div>
+      </main>
 
-        <div className="mx-auto mt-10 max-w-6xl border-t border-slate-800/80 pt-6 text-center text-xs text-slate-600">
-          © {new Date().getFullYear()} Vexora. All rights reserved.
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

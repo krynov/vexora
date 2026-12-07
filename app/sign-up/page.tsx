@@ -3,8 +3,9 @@
 import { Suspense, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn } from "@/lib/auth/session";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -54,7 +55,7 @@ function SignUpForm() {
 
   function handleSocialClick(provider: "google" | "github") {
     setSocialNotice(
-      `${provider === "google" ? "Google" : "GitHub"} sign-up isn't connected yet — hook up an auth provider (e.g. NextAuth or Clerk) to enable it.`
+      `${provider === "google" ? "Google" : "GitHub"} single sign-on is coming soon. Use your email and password for now.`
     );
   }
 
@@ -73,10 +74,11 @@ function SignUpForm() {
 
     setLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      setSignedIn(email);
+      // Preview build: session is stored on this device (see lib/auth/session.ts).
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setSignedIn(email, name);
 
-      const next = params.get("next") || "/";
+      const next = safeNextPath(params.get("next"));
       const targetUrl = params.get("url");
       const destination =
         next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next;
@@ -242,11 +244,18 @@ function SignUpForm() {
           </div>
 
           {socialNotice && (
-            <p className="mt-4 text-center text-xs text-[#8B93A7]">{socialNotice}</p>
+            <p role="status" className="mt-4 text-center text-xs text-[#8B93A7]">
+              {socialNotice}
+            </p>
           )}
         </div>
 
-        <p className="mt-6 text-center text-sm text-[#8B93A7]">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#5B6274]">
+          <ShieldCheck size={13} />
+          Preview build — your session stays on this device.
+        </p>
+
+        <p className="mt-5 text-center text-sm text-[#8B93A7]">
           Already have an account?{" "}
           <Link href="/sign-in" className="font-medium text-amber-400 hover:text-amber-300">
             Sign in

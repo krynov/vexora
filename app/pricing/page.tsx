@@ -1,62 +1,253 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
 
-export default function Pricing() {
+export const metadata: Metadata = {
+  title: "Pricing",
+  description:
+    "Simple, transparent pricing for Vexora. Start free with 10 audits a month, upgrade for unlimited scans, PDF exports and CLI patches.",
+  alternates: { canonical: "/pricing" },
+};
+
+const PLANS = [
+  {
+    name: "Community",
+    price: "$0",
+    cadence: "forever",
+    blurb: "Everything you need to fix your first site.",
+    features: [
+      "10 audits per month",
+      "All 11 audit categories",
+      "Priority fixes with diffs",
+      "JSON export",
+      "Community support",
+    ],
+    missing: ["PDF report export", "CLI patch generation"],
+    cta: "Start for free",
+    href: "/sign-up",
+    highlight: false,
+  },
+  {
+    name: "Pro",
+    price: "$19",
+    cadence: "per month",
+    blurb: "For teams shipping to production every week.",
+    features: [
+      "Unlimited audits",
+      "All 11 audit categories",
+      "Priority fixes with diffs",
+      "PDF report export",
+      "CLI patch generation",
+      "Shareable report links",
+      "Priority scan queue",
+    ],
+    missing: [],
+    cta: "Go Pro",
+    href: "/sign-up",
+    highlight: true,
+  },
+];
+
+const COMPARISON = [
+  { feature: "Live security, DNS & TLS checks", community: true, pro: true },
+  { feature: "SEO, performance & accessibility", community: true, pro: true },
+  { feature: "Copy-ready fix diffs", community: true, pro: true },
+  { feature: "Audits per month", community: "10", pro: "Unlimited" },
+  { feature: "PDF report export", community: false, pro: true },
+  { feature: "CLI patch generation", community: false, pro: true },
+  { feature: "Shareable report links", community: false, pro: true },
+  { feature: "Priority scan queue", community: false, pro: true },
+];
+
+const FAQ = [
+  {
+    q: "Is the free plan really free?",
+    a: "Yes. Community is free forever and includes ten audits a month plus the full audit engine. No card required.",
+  },
+  {
+    q: "Can I cancel any time?",
+    a: "Yes. Pro is month-to-month and you can cancel from your account at any time. You keep access until the end of the billing period.",
+  },
+  {
+    q: "Do you offer team or open-source pricing?",
+    a: "We do. Open-source projects get Pro free, and teams of five or more get custom pricing. Email us and we'll sort it out.",
+  },
+];
+
+function Cell({ value }: { value: boolean | string }) {
+  if (typeof value === "string") {
+    return <span className="text-sm text-slate-300">{value}</span>;
+  }
+  return value ? (
+    <Check size={17} className="mx-auto text-emerald-400" />
+  ) : (
+    <X size={17} className="mx-auto text-slate-600" />
+  );
+}
+
+export default function PricingPage() {
   return (
-    <main className="min-h-screen bg-[#07090e] text-slate-100 py-20 px-6 relative overflow-hidden">
-      <div className="max-w-5xl mx-auto relative z-10">
-        <div className="text-center mb-16">
-          <h1 className="text-4xl md:text-5xl font-black mb-4 bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-            Transparent Pricing
-          </h1>
-          <p className="text-slate-400 max-w-xl mx-auto">
-            Zero hidden fees. Start for free, upgrade when you need automated CLI patches and PDF exports.
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#07090e] text-slate-100">
+      <SiteNav />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-          {/* Free Tier */}
-          <div className="bg-slate-900/30 border border-slate-800 p-8 rounded-3xl">
-            <h3 className="text-2xl font-bold text-slate-200">Community</h3>
-            <div className="mt-4 mb-6">
-              <span className="text-4xl font-black text-white">$0</span>
-              <span className="text-slate-400 text-sm">/ forever</span>
+      <main>
+        <section className="relative overflow-hidden border-b border-white/5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-[-10rem] h-[24rem] w-[40rem] -translate-x-1/2 rounded-full bg-amber-400/[0.08] blur-[110px]"
+          />
+          <div className="relative mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 sm:py-24 lg:px-8">
+            <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
+              <Sparkles size={14} />
+              Simple, transparent pricing
+            </span>
+            <h1 className="mt-6 text-balance text-4xl font-black tracking-tight text-white sm:text-5xl">
+              Pay for the scans you ship.
+            </h1>
+            <p className="mx-auto mt-4 max-w-xl text-balance text-base leading-relaxed text-slate-400">
+              Every plan runs the same audit engine. No per-seat pricing, no hidden fees, no
+              surprises on the invoice.
+            </p>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="grid gap-5 md:grid-cols-2">
+            {PLANS.map((plan) => (
+              <div
+                key={plan.name}
+                className={`relative flex flex-col rounded-2xl border p-7 sm:p-8 ${
+                  plan.highlight
+                    ? "border-amber-400/40 bg-gradient-to-b from-amber-400/[0.09] to-transparent"
+                    : "border-white/10 bg-white/[0.02]"
+                }`}
+              >
+                {plan.highlight && (
+                  <span className="absolute -top-3 right-7 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0A0E14]">
+                    Most popular
+                  </span>
+                )}
+                <h2 className="text-lg font-semibold text-white">{plan.name}</h2>
+                <p className="mt-1 text-sm text-slate-400">{plan.blurb}</p>
+                <div className="mt-5 flex items-baseline gap-1.5">
+                  <span className="text-4xl font-black text-white">{plan.price}</span>
+                  <span className="text-sm text-slate-500">/ {plan.cadence}</span>
+                </div>
+
+                <ul className="mt-6 flex-1 space-y-2.5">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2.5 text-sm text-slate-300">
+                      <Check size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                      {feature}
+                    </li>
+                  ))}
+                  {plan.missing.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2.5 text-sm text-slate-600">
+                      <X size={16} className="mt-0.5 shrink-0" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+
+                <Link
+                  href={plan.href}
+                  className={`mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+                    plan.highlight
+                      ? "bg-amber-400 text-[#0A0E14] hover:bg-amber-300"
+                      : "border border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]"
+                  }`}
+                >
+                  {plan.cta}
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
+            ))}
+          </div>
+
+          <p className="mt-6 text-center text-xs text-slate-500">
+            Prices in USD. Cancel any time. Open-source projects get Pro free.
+          </p>
+        </section>
+
+        <section className="border-t border-white/5 bg-[#080b11] py-16 sm:py-20">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Compare plans
+            </h2>
+            <div className="mt-8 overflow-x-auto rounded-2xl border border-white/10">
+              <table className="w-full min-w-[520px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-white/[0.03]">
+                    <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      Feature
+                    </th>
+                    <th className="w-32 px-5 py-4 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Community
+                    </th>
+                    <th className="w-32 px-5 py-4 text-center text-xs font-semibold uppercase tracking-wider text-amber-400">
+                      Pro
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON.map((row) => (
+                    <tr key={row.feature} className="border-t border-white/5">
+                      <td className="px-5 py-3.5 text-sm text-slate-300">{row.feature}</td>
+                      <td className="px-5 py-3.5 text-center">
+                        <Cell value={row.community} />
+                      </td>
+                      <td className="bg-amber-400/[0.03] px-5 py-3.5 text-center">
+                        <Cell value={row.pro} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <ul className="space-y-4 mb-8 text-sm text-slate-300">
-              {["22-point standard audits", "Live site fetching", "Security & SEO checks", "Basic manual fixes"].map((item, i) => (
-                <li key={i} className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-emerald-400" /> {item}
-                </li>
-              ))}
-            </ul>
-            <Link href="/" className="block text-center w-full bg-slate-800 hover:bg-slate-700 text-cyan-400 font-bold py-3 rounded-xl border border-slate-700 transition">
-              Run Free Scan
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+          <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            Pricing questions
+          </h2>
+          <div className="mt-6 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
+            {FAQ.map((item) => (
+              <details key={item.q} className="group px-6 py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white">
+                  {item.q}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 pr-8 text-sm leading-relaxed text-slate-400">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-t border-white/5 bg-[#080b11] py-16">
+          <div className="mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
+            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Try it before you pay a cent.
+            </h2>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-400">
+              Run a free audit now. Upgrade only when you need unlimited scans and exports.
+            </p>
+            <Link
+              href="/#audit"
+              className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+            >
+              Run a free audit
+              <ArrowRight size={16} />
             </Link>
           </div>
+        </section>
+      </main>
 
-          {/* Pro Tier */}
-          <div className="bg-gradient-to-b from-cyan-950/40 to-[#07090e] border border-cyan-800/60 p-8 rounded-3xl relative shadow-[0_0_30px_rgba(6,182,212,0.1)]">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-cyan-500 text-slate-950 text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-widest">
-              Most Popular
-            </div>
-            <h3 className="text-2xl font-bold text-cyan-400">Pro Developer</h3>
-            <div className="mt-4 mb-6">
-              <span className="text-4xl font-black text-white">$15</span>
-              <span className="text-slate-400 text-sm">/ month</span>
-            </div>
-            <ul className="space-y-4 mb-8 text-sm text-slate-300">
-              {["Everything in Community", "Auto-generated CLI Bash scripts", "White-label PDF exports", "API Access for CI/CD pipelines", "Priority Node fetching"].map((item, i) => (
-                <li key={i} className="flex items-center gap-3">
-                  <Check className="w-4 h-4 text-cyan-400" /> {item}
-                </li>
-              ))}
-            </ul>
-            <button className="block w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold py-3 rounded-xl transition">
-              Upgrade to Pro
-            </button>
-          </div>
-        </div>
-      </div>
-    </main>
+      <SiteFooter />
+    </div>
   );
 }

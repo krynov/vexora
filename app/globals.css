@@ -2,23 +2,66 @@
 
 :root {
   --background: #07090e;
-  --foreground: #ededed;
+  --foreground: #e7e9ee;
+  --brand: #f0b429;
+  --brand-soft: #f5d061;
+  --surface: #0b0f17;
+  --muted: #8b93a7;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-brand: var(--brand);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
+      "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  ::selection {
+    background: rgba(240, 180, 41, 0.28);
+    color: #ffffff;
+  }
 }
 
-/* Fix for html2canvas lab()/oklch() error */
-* {
-  border-color: rgba(255, 255, 255, 0.1);
+/* Subtle grid used behind the hero. */
+.bg-grid {
+  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Native <details> accordions: hide the default marker. */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Keep focus rings visible and consistent for keyboard users. */
+:focus-visible {
+  outline: 2px solid rgba(240, 180, 41, 0.7);
+  outline-offset: 2px;
 }
