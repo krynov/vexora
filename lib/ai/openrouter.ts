@@ -1,4 +1,4 @@
-export async function getAiInsights(scanResults: any) {
+export async function getAiInsights(scanResults: unknown) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return "API Key not configured in .env.local";
   try {

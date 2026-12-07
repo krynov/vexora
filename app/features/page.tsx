@@ -1,46 +1,194 @@
-import { Shield, Zap, Search, Layout, Cpu, Lock } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
+import {
+  Accessibility,
+  ArrowRight,
+  Check,
+  FileCode2,
+  Gauge,
+  Lock,
+  Radar,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
 
-export default function Features() {
-  const features = [
-    { icon: <Shield />, title: "Security Architecture", desc: "Deep checks for CORS, CSP headers, and vulnerabilities." },
-    { icon: <Search />, title: "SEO & Metadata", desc: "Ensures your meta tags and robots.txt are perfectly configured." },
-    { icon: <Zap />, title: "Speed & Performance", desc: "Analyzes asset sizes, caching headers, and TTFB metrics." },
-    { icon: <Layout />, title: "UX & Accessibility", desc: "Validates contrast, ARIA labels, and viewport scaling." },
-    { icon: <Cpu />, title: "AI-Powered Fixes", desc: "Get instant CLI scripts and code snippets to patch issues." },
-    { icon: <Lock />, title: "SSL Verification", desc: "Checks handshake integrity and certificate expiration." },
-  ];
+export const metadata: Metadata = {
+  title: "Features",
+  description:
+    "Every audit category Vexora checks live: security headers, DNS and TLS, SEO metadata, performance, accessibility and copy-ready fixes.",
+  alternates: { canonical: "/features" },
+};
 
+const FEATURES = [
+  {
+    icon: ShieldCheck,
+    title: "Security architecture",
+    body: "Deep checks for CSP, HSTS, X-Frame-Options, referrer policy, permissions policy and common CORS misconfigurations.",
+    points: ["Content-Security-Policy", "Strict-Transport-Security", "Frame & MIME protections"],
+  },
+  {
+    icon: Search,
+    title: "SEO & metadata",
+    body: "Makes sure search engines and social platforms can read, index and preview every page correctly.",
+    points: ["Title & meta description", "Canonicals & robots", "Open Graph & structured data"],
+  },
+  {
+    icon: Gauge,
+    title: "Speed & performance",
+    body: "Measures what actually affects load time on a real request, not a synthetic lab score.",
+    points: ["Time to first byte", "Compression & caching", "Render-blocking assets"],
+  },
+  {
+    icon: Accessibility,
+    title: "UX & accessibility",
+    body: "Catches the structural issues that lock real users out and hurt your search ranking.",
+    points: ["Language & viewport", "Image alt coverage", "Heading order & contrast"],
+  },
+  {
+    icon: Lock,
+    title: "DNS & TLS verification",
+    body: "Resolves DNS live and inspects the certificate chain, expiry window and redirect behaviour from the wire.",
+    points: ["Certificate validity", "Expiry warnings", "Redirect chains"],
+  },
+  {
+    icon: FileCode2,
+    title: "AI-assisted fixes",
+    body: "Every finding comes with evidence and a concrete patch — a diff, a header, or a CLI command.",
+    points: ["Copy-ready diffs", "CLI patch generation", "Re-scan to verify"],
+  },
+];
+
+const CHECKS = [
+  "HTTPS redirect from HTTP",
+  "Certificate expiry under 30 days",
+  "Missing or weak CSP",
+  "HSTS preload readiness",
+  "X-Content-Type-Options",
+  "Canonical tag presence",
+  "Meta description length",
+  "Open Graph image",
+  "Structured data validity",
+  "XML sitemap reachable",
+  "Robots.txt directives",
+  "Compression enabled",
+  "Cache-Control policy",
+  "Image alt coverage",
+  "Document language",
+  "Viewport scaling",
+];
+
+export default function FeaturesPage() {
   return (
-    <main className="min-h-screen bg-[#07090e] text-slate-100 py-20 px-6">
-      <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-16">
-          <h1 className="text-4xl md:text-5xl font-black mb-4 bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-            Unmatched Audit Capabilities
-          </h1>
-          <p className="text-slate-400 max-w-2xl mx-auto text-lg">
-            Vexora doesn't just guess. It performs deep, live deterministic analysis across multiple vectors.
-          </p>
-        </div>
+    <div className="min-h-screen bg-[#07090e] text-slate-100">
+      <SiteNav />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((f, i) => (
-            <div key={i} className="bg-slate-900/40 border border-slate-800 p-8 rounded-2xl hover:border-cyan-500/50 transition">
-              <div className="text-cyan-400 mb-4 bg-cyan-950/50 w-12 h-12 flex items-center justify-center rounded-xl border border-cyan-800/50">
-                {f.icon}
+      <main>
+        <section className="relative overflow-hidden border-b border-white/5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-[-10rem] h-[24rem] w-[42rem] -translate-x-1/2 rounded-full bg-amber-400/[0.08] blur-[110px]"
+          />
+          <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
+                <Radar size={14} />
+                What Vexora checks
+              </span>
+              <h1 className="mt-6 text-balance text-4xl font-black tracking-tight text-white sm:text-5xl">
+                The whole surface area, in one scan.
+              </h1>
+              <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-slate-400">
+                Most audits stop at a score. Vexora grades eighteen categories, explains every finding
+                with live evidence, and gives you the exact change to ship.
+              </p>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                <Link
+                  href="/#audit"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+                >
+                  Run a free audit
+                  <ArrowRight size={16} />
+                </Link>
+                <Link
+                  href="/methodology"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.07]"
+                >
+                  Read the methodology
+                </Link>
               </div>
-              <h3 className="text-xl font-bold mb-2">{f.title}</h3>
-              <p className="text-slate-400 text-sm leading-relaxed">{f.desc}</p>
             </div>
-          ))}
-        </div>
+          </div>
+        </section>
 
-        <div className="mt-16 text-center">
-          <Link href="/" className="inline-block bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold px-8 py-3 rounded-xl transition shadow-[0_0_20px_rgba(6,182,212,0.25)]">
-            Start Free Audit
+        <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, body, points }) => (
+              <div
+                key={title}
+                className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 transition-colors hover:border-amber-400/30"
+              >
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400">
+                  <Icon size={20} />
+                </div>
+                <h2 className="mt-4 text-base font-semibold text-white">{title}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-400">{body}</p>
+                <ul className="mt-4 space-y-2">
+                  {points.map((point) => (
+                    <li key={point} className="flex items-start gap-2 text-xs text-slate-400">
+                      <Check size={14} className="mt-0.5 shrink-0 text-emerald-400" />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-t border-white/5 bg-[#080b11] py-16 sm:py-20">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <div className="text-center">
+              <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                A sample of the checks that run
+              </h2>
+              <p className="mx-auto mt-2 max-w-lg text-sm text-slate-400">
+                Each one is evaluated against the live response — pass, warn or fail.
+              </p>
+            </div>
+            <div className="mt-8 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {CHECKS.map((check) => (
+                <div
+                  key={check}
+                  className="flex items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2.5 text-xs text-slate-300"
+                >
+                  <Check size={14} className="shrink-0 text-emerald-400" />
+                  {check}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 lg:px-8">
+          <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            See it on your own site.
+          </h2>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-400">
+            Paste a URL and get the full breakdown in about fifteen seconds.
+          </p>
+          <Link
+            href="/#audit"
+            className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+          >
+            Run a free audit
+            <ArrowRight size={16} />
           </Link>
-        </div>
-      </div>
-    </main>
+        </section>
+      </main>
+
+      <SiteFooter />
+    </div>
   );
 }

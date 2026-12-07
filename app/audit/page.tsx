@@ -1,283 +1,343 @@
 "use client";
 
-/**
- * Sign-in page
- *
- * Font setup (once, in app/layout.tsx) to match the rest of the site:
- *   import { IBM_Plex_Sans } from "next/font/google";
- *   const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-sans" });
- *   // then on <body className={plexSans.variable}>
- * Falls back to system sans if that isn't wired up yet.
- */
-
-import { Suspense, useState, FormEvent } from "react";
-import Link from "next/link";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
-import { setSignedIn } from "@/lib/auth/session";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  XCircle,
+  Minus,
+  ChevronDown,
+  Loader2,
+  Copy,
+  Check,
+  ArrowLeft,
+  ArrowRight,
+  LogOut,
+} from "lucide-react";
+import type { AuditResult, CheckStatus } from "@/lib/audit/types";
+import { isSignedIn, signOut } from "@/lib/auth/session";
+import { LogoMark } from "@/components/logo";
 
-function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path
-        d="M23.5 12.27c0-.82-.07-1.6-.2-2.36H12v4.47h6.47c-.28 1.5-1.13 2.78-2.4 3.64v3.02h3.89c2.28-2.1 3.54-5.2 3.54-8.77Z"
-        fill="#4285F4"
-      />
-      <path
-        d="M12 24c3.24 0 5.96-1.07 7.95-2.9l-3.89-3.02c-1.08.73-2.46 1.15-4.06 1.15-3.12 0-5.77-2.1-6.71-4.93H1.28v3.11C3.26 21.3 7.31 24 12 24Z"
-        fill="#34A853"
-      />
-      <path
-        d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.59H1.28a12 12 0 0 0 0 10.82l4.01-3.11Z"
-        fill="#FBBC05"
-      />
-      <path
-        d="M12 4.77c1.76 0 3.34.61 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.28 6.59l4.01 3.11C6.23 6.87 8.88 4.77 12 4.77Z"
-        fill="#EA4335"
-      />
-    </svg>
-  );
+function StatusIcon({ status }: { status: CheckStatus }) {
+  if (status === "pass") return <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />;
+  if (status === "fail") return <XCircle size={16} className="shrink-0 text-rose-400" />;
+  if (status === "warn") return <Minus size={16} className="shrink-0 text-amber-400" />;
+  return <Minus size={16} className="shrink-0 text-[#8B93A7]" />;
 }
 
-function GithubIcon({ className = "h-4 w-4" }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
-      <path d="M9 18c-4.51 2-5-2-7-2" />
-    </svg>
-  );
-}
-
-function SignInForm() {
-  const router = useRouter();
-  const params = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [socialNotice, setSocialNotice] = useState("");
-
-  function handleSocialClick(provider: "google" | "github") {
-    setSocialNotice(
-      `${provider === "google" ? "Google" : "GitHub"} sign-in isn't connected yet — hook up an auth provider (e.g. NextAuth or Clerk) to enable it.`
-    );
-  }
-
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-
-    if (!email || !password) {
-      setError("Enter your email and password to continue.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      setSignedIn(email);
-
-      const next = params.get("next") || "/";
-      const targetUrl = params.get("url");
-      const destination =
-        next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next;
-      router.push(destination);
-    } catch {
-      setError("Couldn't sign you in. Check your details and try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
+function ScoreRing({ score }: { score: number }) {
+  const pct = Math.max(0, Math.min(10, score)) / 10;
+  const circumference = 2 * Math.PI * 42;
+  const offset = circumference * (1 - pct);
+  const color = score >= 8 ? "#34D399" : score >= 5 ? "#F0B429" : "#FB7185";
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] antialiased sm:px-6"
-      style={{ fontFamily: "var(--font-sans, 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif)" }}
-    >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
-      />
-
-      <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <Logo />
-            <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-          </Link>
-        </div>
-
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
-          <h1 className="text-xl font-semibold text-white">Sign in</h1>
-          <p className="mt-1.5 text-sm text-[#8B93A7]">
-            Welcome back — enter your details to continue.
-          </p>
-
-          <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
-            <div>
-              <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#C6CAD6]">
-                Email
-              </label>
-              <div className="relative">
-                <Mail
-                  size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
-                />
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@company.com"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="password" className="block text-sm font-medium text-[#C6CAD6]">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-[#8B93A7] transition-colors hover:text-amber-400"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <div className="relative">
-                <Lock
-                  size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
-                />
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-11 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6274] transition-colors hover:text-[#C6CAD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 rounded-sm"
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
-            </div>
-
-            {error && (
-              <p role="alert" className="text-sm text-rose-400">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  Signing in
-                </>
-              ) : (
-                <>
-                  Sign in
-                  <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="my-6 flex items-center gap-3">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs text-[#5B6274]">or continue with</span>
-            <div className="h-px flex-1 bg-white/10" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => handleSocialClick("google")}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
-            >
-              <GoogleIcon />
-              Google
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSocialClick("github")}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
-            >
-              <GithubIcon className="h-4 w-4" />
-              GitHub
-            </button>
-          </div>
-
-          {socialNotice && (
-            <p className="mt-4 text-center text-xs text-[#8B93A7]">{socialNotice}</p>
-          )}
-        </div>
-
-        <p className="mt-6 text-center text-sm text-[#8B93A7]">
-          Don&apos;t have an account?{" "}
-          <Link href="/sign-up" className="font-medium text-amber-400 hover:text-amber-300">
-            Sign up
-          </Link>
-        </p>
+    <div className="relative flex h-28 w-28 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90">
+        <circle cx="50" cy="50" r="42" fill="none" stroke="#232935" strokeWidth="8" />
+        <circle
+          cx="50"
+          cy="50"
+          r="42"
+          fill="none"
+          stroke={color}
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <div className="absolute flex flex-col items-center">
+        <span className="text-2xl font-semibold text-white">{score.toFixed(1)}</span>
+        <span className="text-[10px] uppercase tracking-wide text-[#8B93A7]">/ 10</span>
       </div>
     </div>
   );
 }
 
-export default function SignInPage() {
+function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
+  const [open, setOpen] = useState(false);
+  const skipped = cat.score < 0;
+
   return (
-    <Suspense fallback={null}>
-      <SignInForm />
-    </Suspense>
+    <div className="rounded-lg border border-white/10 bg-white/[0.02]">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-start justify-between gap-4 p-5 text-left"
+      >
+        <div>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-medium text-white">{cat.title}</h3>
+            {!skipped && (
+              <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-[#8B93A7]">
+                {cat.passed}/{cat.total} passed
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-[#8B93A7]">{cat.description}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            className="text-lg font-semibold"
+            style={{
+              color: skipped
+                ? "#8B93A7"
+                : cat.score >= 8
+                  ? "#34D399"
+                  : cat.score >= 5
+                    ? "#F0B429"
+                    : "#FB7185",
+            }}
+          >
+            {skipped ? "—" : cat.score.toFixed(1)}
+          </span>
+          <ChevronDown
+            size={16}
+            className={`text-[#8B93A7] transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </div>
+      </button>
+
+      {!skipped && (
+        <div className="h-1 w-full bg-white/5">
+          <div
+            className="h-1 rounded-r"
+            style={{
+              width: `${(cat.passed / Math.max(1, cat.total)) * 100}%`,
+              backgroundColor: cat.score >= 8 ? "#34D399" : cat.score >= 5 ? "#F0B429" : "#FB7185",
+            }}
+          />
+        </div>
+      )}
+
+      {open && (
+        <ul className="divide-y divide-white/[0.06] border-t border-white/[0.06] px-5">
+          {cat.items.map((item) => (
+            <li key={item.label} className="flex items-start gap-2.5 py-3">
+              <StatusIcon status={item.status} />
+              <div>
+                <p className="text-sm text-[#C6CAD6]">{item.label}</p>
+                <p className="mt-0.5 text-xs text-[#8B93A7]">{item.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
-function Logo({ className = "h-8 w-8" }: { className?: string }) {
+function FixCard({ fix }: { fix: AuditResult["fixes"][number] }) {
+  const [copied, setCopied] = useState(false);
+
+  function copyDiff() {
+    if (!fix.diff) return;
+    navigator.clipboard.writeText(fix.diff).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path
-        d="M4 6 L16 26 L28 6"
-        fill="none"
-        stroke="url(#vexora-mark-signin)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M11 6 L16 14.5 L21 6"
-        fill="none"
-        stroke="currentColor"
-        className="text-amber-400/40"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <defs>
-        <linearGradient id="vexora-mark-signin" x1="4" y1="6" x2="28" y2="26">
-          <stop offset="0" stopColor="#F0B429" />
-          <stop offset="1" stopColor="#F0B429" stopOpacity="0.55" />
-        </linearGradient>
-      </defs>
-    </svg>
+    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-5">
+      <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-xs font-medium text-amber-400">
+        {fix.categoryLabel}
+      </span>
+      <h3 className="mt-3 text-base font-medium text-white">{fix.title}</h3>
+      <p className="mt-2 text-sm leading-relaxed text-[#8B93A7]">{fix.evidence}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[#C6CAD6]">{fix.recommendation}</p>
+
+      {fix.diff && (
+        <div className="mt-4 overflow-hidden rounded-md border border-white/10 bg-black/40">
+          <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
+            <span className="text-[11px] uppercase tracking-wide text-[#8B93A7]">Diff</span>
+            <button
+              type="button"
+              onClick={copyDiff}
+              className="inline-flex items-center gap-1 text-xs text-[#8B93A7] hover:text-white"
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />}
+              {copied ? "Copied" : "Copy code"}
+            </button>
+          </div>
+          <pre className="overflow-x-auto p-3 text-xs leading-relaxed text-[#C6CAD6]">
+            <code>{fix.diff}</code>
+          </pre>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuditContent() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const url = params.get("url") || "";
+
+  const [result, setResult] = useState<AuditResult | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isSignedIn()) {
+      router.replace(`/sign-in?next=/audit&url=${encodeURIComponent(url)}`);
+      return;
+    }
+    if (!url) {
+      router.replace("/");
+      return;
+    }
+
+    let cancelled = false;
+
+    fetch("/api/audit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Audit failed.");
+        return data as AuditResult;
+      })
+      .then((data) => {
+        if (!cancelled) setResult(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || "Something went wrong.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [url, router]);
+
+  function handleSignOut() {
+    signOut();
+    router.push("/");
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0A0E14] text-[#E7E9EE]">
+      <header className="border-b border-white/10 bg-[#07090e]/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="inline-flex items-center gap-2.5">
+            <LogoMark className="h-7 w-7" />
+            <span className="text-base font-semibold tracking-tight text-white">Vexora</span>
+          </Link>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
+            >
+              <LogOut size={13} />
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-5xl">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm text-[#8B93A7] transition-colors hover:text-white"
+          >
+            <ArrowLeft size={15} />
+            Back to home
+          </Link>
+
+          {loading && (
+            <div className="mt-24 flex flex-col items-center gap-3 text-center">
+              <Loader2 size={28} className="animate-spin text-amber-400" />
+              <p className="max-w-lg text-sm text-[#8B93A7]">
+                Running a live scan of <span className="text-white">{url}</span> — real headers,
+                real DNS, real TLS. This can take up to 15 seconds.
+              </p>
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="mx-auto mt-16 max-w-xl rounded-xl border border-rose-400/20 bg-rose-400/5 p-6 text-center">
+              <p className="text-sm text-rose-300">{error}</p>
+              <Link
+                href="/#audit"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
+              >
+                Try another URL
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+          )}
+
+          {!loading && result && (
+            <>
+              <div className="mt-8 flex flex-col items-start gap-6 rounded-xl border border-white/10 bg-white/[0.02] p-6 sm:flex-row sm:items-center">
+                <ScoreRing score={result.overallScore} />
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-[#8B93A7]">Audit result for</p>
+                  <h1 className="mt-1 text-xl font-semibold text-white">{result.hostname}</h1>
+                  <p className="mt-2 text-sm text-[#8B93A7]">
+                    Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked
+                    live against this URL.
+                  </p>
+                </div>
+              </div>
+
+              {result.fixes.length > 0 && (
+                <section className="mt-12">
+                  <h2 className="text-xl font-semibold text-white">Fix this first</h2>
+                  <p className="mt-1 text-sm text-[#8B93A7]">
+                    Your lowest-scoring, highest-impact items — with evidence and the exact change
+                    to ship.
+                  </p>
+                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                    {result.fixes.map((fix) => (
+                      <FixCard key={fix.title} fix={fix} />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="mt-12">
+                <h2 className="text-xl font-semibold text-white">Full audit</h2>
+                <p className="mt-1 text-sm text-[#8B93A7]">
+                  Every finding below comes from a real fetch against {result.finalUrl}, not a guess.
+                </p>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {result.categories.map((cat) => (
+                    <CategoryCard key={cat.id} cat={cat} />
+                  ))}
+                </div>
+              </section>
+
+              <div className="mt-12 flex justify-center">
+                <Link
+                  href="/#audit"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.06]"
+                >
+                  Run another audit
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export default function AuditPage() {
+  return (
+    <Suspense fallback={null}>
+      <AuditContent />
+    </Suspense>
   );
 }

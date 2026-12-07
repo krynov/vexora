@@ -3,8 +3,9 @@
 import { Suspense, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn } from "@/lib/auth/session";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -54,7 +55,7 @@ function SignUpForm() {
 
   function handleSocialClick(provider: "google" | "github") {
     setSocialNotice(
-      `${provider === "google" ? "Google" : "GitHub"} sign-up isn't connected yet — hook up an auth provider (e.g. NextAuth or Clerk) to enable it.`
+      `${provider === "google" ? "Google" : "GitHub"} single sign-on is coming soon. Use your email and password for now.`
     );
   }
 
@@ -73,10 +74,11 @@ function SignUpForm() {
 
     setLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      setSignedIn(email);
+      // Preview build: session is stored on this device (see lib/auth/session.ts).
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setSignedIn(email, name);
 
-      const next = params.get("next") || "/";
+      const next = safeNextPath(params.get("next"));
       const targetUrl = params.get("url");
       const destination =
         next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next;
@@ -89,10 +91,7 @@ function SignUpForm() {
   }
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] antialiased sm:px-6"
-      style={{ fontFamily: "var(--font-sans, 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif)" }}
-    >
+    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
@@ -120,7 +119,7 @@ function SignUpForm() {
               <div className="relative">
                 <User
                   size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B93A7]"
                 />
                 <input
                   id="name"
@@ -131,7 +130,7 @@ function SignUpForm() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Jane Doe"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                 />
               </div>
             </div>
@@ -143,7 +142,7 @@ function SignUpForm() {
               <div className="relative">
                 <Mail
                   size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B93A7]"
                 />
                 <input
                   id="email"
@@ -154,7 +153,7 @@ function SignUpForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                 />
               </div>
             </div>
@@ -166,7 +165,7 @@ function SignUpForm() {
               <div className="relative">
                 <Lock
                   size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B93A7]"
                 />
                 <input
                   id="password"
@@ -177,14 +176,14 @@ function SignUpForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-11 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-11 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6274] transition-colors hover:text-[#C6CAD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 rounded-sm"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1.5 text-[#8B93A7] transition-colors hover:text-[#C6CAD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 rounded-sm"
                 >
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
@@ -218,7 +217,7 @@ function SignUpForm() {
 
           <div className="my-6 flex items-center gap-3">
             <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs text-[#5B6274]">or continue with</span>
+            <span className="text-xs text-[#8B93A7]">or continue with</span>
             <div className="h-px flex-1 bg-white/10" />
           </div>
 
@@ -242,18 +241,25 @@ function SignUpForm() {
           </div>
 
           {socialNotice && (
-            <p className="mt-4 text-center text-xs text-[#8B93A7]">{socialNotice}</p>
+            <p role="status" className="mt-4 text-center text-xs text-[#8B93A7]">
+              {socialNotice}
+            </p>
           )}
         </div>
 
-        <p className="mt-6 text-center text-sm text-[#8B93A7]">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#8B93A7]">
+          <ShieldCheck size={13} />
+          Your session stays on this device.
+        </p>
+
+        <p className="mt-5 text-center text-sm text-[#8B93A7]">
           Already have an account?{" "}
           <Link href="/sign-in" className="font-medium text-amber-400 hover:text-amber-300">
             Sign in
           </Link>
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 

@@ -1,18 +1,12 @@
 "use client";
 
-/**
- * Sign-in page
- *
- * Font setup (once, in app/layout.tsx) to match the rest of the site:
- *   import { IBM_Plex_Sans } from "next/font/google";
- *   const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-sans" });
- *   // then on <body className={plexSans.variable}>
- * Falls back to system sans if that isn't wired up yet.
- */
-
-import { useState, FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
+import { setSignedIn } from "@/lib/auth/session";
+import { safeNextPath } from "@/lib/safe-redirect";
+import { LogoMark } from "@/components/logo";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -45,7 +39,9 @@ function GithubIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-export default function SignInPage() {
+function SignInForm() {
+  const router = useRouter();
+  const params = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -55,22 +51,36 @@ export default function SignInPage() {
 
   function handleSocialClick(provider: "google" | "github") {
     setSocialNotice(
-      `${provider === "google" ? "Google" : "GitHub"} sign-in isn't connected yet — hook up an auth provider (e.g. NextAuth or Clerk) to enable it.`
+      `${provider === "google" ? "Google" : "GitHub"} single sign-on is coming soon. Use your email and password for now.`
     );
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setSocialNotice("");
 
-    if (!email || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
       setError("Enter your email and password to continue.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Enter a valid email address.");
       return;
     }
 
     setLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      // Preview build: session is stored on this device (see lib/auth/session.ts).
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      setSignedIn(trimmedEmail);
+
+      const next = safeNextPath(params.get("next"));
+      const targetUrl = params.get("url");
+      const destination =
+        next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next;
+      router.push(destination);
     } catch {
       setError("Couldn't sign you in. Check your details and try again.");
     } finally {
@@ -79,27 +89,31 @@ export default function SignInPage() {
   }
 
   return (
-    <div
-      className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] antialiased sm:px-6"
-      style={{ fontFamily: "var(--font-sans, 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif)" }}
-    >
+    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
       />
 
       <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
+        <div className="mb-8 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <Logo />
+            <LogoMark className="h-8 w-8" />
             <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-[#8B93A7] transition-colors hover:text-white"
+          >
+            <ArrowLeft size={14} />
+            Home
           </Link>
         </div>
 
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           <h1 className="text-xl font-semibold text-white">Sign in</h1>
           <p className="mt-1.5 text-sm text-[#8B93A7]">
-            Welcome back — enter your details to continue.
+            Welcome back â€” enter your details to continue.
           </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
@@ -110,7 +124,7 @@ export default function SignInPage() {
               <div className="relative">
                 <Mail
                   size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B93A7]"
                 />
                 <input
                   id="email"
@@ -121,7 +135,7 @@ export default function SignInPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                 />
               </div>
             </div>
@@ -141,7 +155,7 @@ export default function SignInPage() {
               <div className="relative">
                 <Lock
                   size={17}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B93A7]"
                 />
                 <input
                   id="password"
@@ -151,15 +165,15 @@ export default function SignInPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-11 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                  placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                  className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-11 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   aria-pressed={showPassword}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#5B6274] transition-colors hover:text-[#C6CAD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 rounded-sm"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-1.5 text-[#8B93A7] transition-colors hover:text-[#C6CAD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
                 >
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
@@ -175,7 +189,7 @@ export default function SignInPage() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
+              className="mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -193,7 +207,7 @@ export default function SignInPage() {
 
           <div className="my-6 flex items-center gap-3">
             <div className="h-px flex-1 bg-white/10" />
-            <span className="text-xs text-[#5B6274]">or continue with</span>
+            <span className="text-xs text-[#8B93A7]">or continue with</span>
             <div className="h-px flex-1 bg-white/10" />
           </div>
 
@@ -201,7 +215,7 @@ export default function SignInPage() {
             <button
               type="button"
               onClick={() => handleSocialClick("google")}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
             >
               <GoogleIcon className="h-4 w-4" />
               Google
@@ -209,7 +223,7 @@ export default function SignInPage() {
             <button
               type="button"
               onClick={() => handleSocialClick("github")}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
             >
               <GithubIcon className="h-4 w-4" />
               GitHub
@@ -217,47 +231,32 @@ export default function SignInPage() {
           </div>
 
           {socialNotice && (
-            <p className="mt-4 text-center text-xs text-[#8B93A7]">{socialNotice}</p>
+            <p role="status" className="mt-4 text-center text-xs text-[#8B93A7]">
+              {socialNotice}
+            </p>
           )}
         </div>
 
-        <p className="mt-6 text-center text-sm text-[#8B93A7]">
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#8B93A7]">
+          <ShieldCheck size={13} />
+          Your session stays on this device.
+        </p>
+
+        <p className="mt-5 text-center text-sm text-[#8B93A7]">
           Don&apos;t have an account?{" "}
           <Link href="/sign-up" className="font-medium text-amber-400 hover:text-amber-300">
             Sign up
           </Link>
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 
-function Logo({ className = "h-8 w-8" }: { className?: string }) {
+export default function SignInPage() {
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path
-        d="M4 6 L16 26 L28 6"
-        fill="none"
-        stroke="url(#vexora-mark-signin)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M11 6 L16 14.5 L21 6"
-        fill="none"
-        stroke="currentColor"
-        className="text-amber-400/40"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <defs>
-        <linearGradient id="vexora-mark-signin" x1="4" y1="6" x2="28" y2="26">
-          <stop offset="0" stopColor="#F0B429" />
-          <stop offset="1" stopColor="#F0B429" stopOpacity="0.55" />
-        </linearGradient>
-      </defs>
-    </svg>
+    <Suspense fallback={null}>
+      <SignInForm />
+    </Suspense>
   );
 }
