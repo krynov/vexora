@@ -16,14 +16,14 @@ import {
   LogOut,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
-import { getSession, isSignedIn, signOut } from "@/lib/auth/session";
+import { isSignedIn, signOut } from "@/lib/auth/session";
 import { LogoMark } from "@/components/logo";
 
 function StatusIcon({ status }: { status: CheckStatus }) {
   if (status === "pass") return <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />;
   if (status === "fail") return <XCircle size={16} className="shrink-0 text-rose-400" />;
   if (status === "warn") return <Minus size={16} className="shrink-0 text-amber-400" />;
-  return <Minus size={16} className="shrink-0 text-[#42485A]" />;
+  return <Minus size={16} className="shrink-0 text-[#8B93A7]" />;
 }
 
 function ScoreRing({ score }: { score: number }) {
@@ -50,7 +50,7 @@ function ScoreRing({ score }: { score: number }) {
       </svg>
       <div className="absolute flex flex-col items-center">
         <span className="text-2xl font-semibold text-white">{score.toFixed(1)}</span>
-        <span className="text-[10px] uppercase tracking-wide text-[#5B6274]">/ 10</span>
+        <span className="text-[10px] uppercase tracking-wide text-[#8B93A7]">/ 10</span>
       </div>
     </div>
   );
@@ -83,7 +83,7 @@ function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
             className="text-lg font-semibold"
             style={{
               color: skipped
-                ? "#5B6274"
+                ? "#8B93A7"
                 : cat.score >= 8
                   ? "#34D399"
                   : cat.score >= 5
@@ -95,7 +95,7 @@ function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
           </span>
           <ChevronDown
             size={16}
-            className={`text-[#5B6274] transition-transform ${open ? "rotate-180" : ""}`}
+            className={`text-[#8B93A7] transition-transform ${open ? "rotate-180" : ""}`}
           />
         </div>
       </button>
@@ -119,7 +119,7 @@ function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
               <StatusIcon status={item.status} />
               <div>
                 <p className="text-sm text-[#C6CAD6]">{item.label}</p>
-                <p className="mt-0.5 text-xs text-[#5B6274]">{item.detail}</p>
+                <p className="mt-0.5 text-xs text-[#8B93A7]">{item.detail}</p>
               </div>
             </li>
           ))}
@@ -152,7 +152,7 @@ function FixCard({ fix }: { fix: AuditResult["fixes"][number] }) {
       {fix.diff && (
         <div className="mt-4 overflow-hidden rounded-md border border-white/10 bg-black/40">
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-            <span className="text-[11px] uppercase tracking-wide text-[#5B6274]">Diff</span>
+            <span className="text-[11px] uppercase tracking-wide text-[#8B93A7]">Diff</span>
             <button
               type="button"
               onClick={copyDiff}
@@ -179,11 +179,6 @@ function AuditContent() {
   const [result, setResult] = useState<AuditResult | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [email, setEmail] = useState<string | null>(null);
-
-  useEffect(() => {
-    setEmail(getSession()?.email ?? null);
-  }, []);
 
   useEffect(() => {
     if (!isSignedIn()) {
@@ -196,8 +191,6 @@ function AuditContent() {
     }
 
     let cancelled = false;
-    setLoading(true);
-    setError("");
 
     fetch("/api/audit", {
       method: "POST",
@@ -238,11 +231,6 @@ function AuditContent() {
             <span className="text-base font-semibold tracking-tight text-white">Vexora</span>
           </Link>
           <div className="flex items-center gap-3">
-            {email && (
-              <span className="hidden max-w-[16rem] truncate text-xs text-slate-400 sm:inline">
-                {email}
-              </span>
-            )}
             <button
               type="button"
               onClick={handleSignOut}
@@ -293,7 +281,7 @@ function AuditContent() {
               <div className="mt-8 flex flex-col items-start gap-6 rounded-xl border border-white/10 bg-white/[0.02] p-6 sm:flex-row sm:items-center">
                 <ScoreRing score={result.overallScore} />
                 <div>
-                  <p className="text-xs uppercase tracking-wide text-[#5B6274]">Audit result for</p>
+                  <p className="text-xs uppercase tracking-wide text-[#8B93A7]">Audit result for</p>
                   <h1 className="mt-1 text-xl font-semibold text-white">{result.hostname}</h1>
                   <p className="mt-2 text-sm text-[#8B93A7]">
                     Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked

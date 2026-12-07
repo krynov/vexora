@@ -36,7 +36,7 @@ export function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Product</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Product</h3>
             <ul className="mt-4 space-y-2.5">
               {PRODUCT_LINKS.map((link) => (
                 <li key={link.href}>
@@ -49,7 +49,7 @@ export function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Account</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Account</h3>
             <ul className="mt-4 space-y-2.5">
               {ACCOUNT_LINKS.map((link) => (
                 <li key={link.href}>
@@ -62,7 +62,7 @@ export function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Contact</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Contact</h3>
             <ul className="mt-4 space-y-2.5">
               <li>
                 <a
@@ -81,7 +81,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row">
+        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
           <p>© {new Date().getFullYear()} Vexora. All rights reserved.</p>
           <p>Built for the open web.</p>
         </div>

@@ -53,7 +53,7 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
         <div className="relative flex-1">
           <Globe
             size={17}
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
           />
           <input
             type="text"
@@ -62,7 +62,7 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
             onChange={(e) => setUrl(e.target.value)}
             placeholder="yourwebsite.com"
             aria-label="Website URL to audit"
-            className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-white placeholder:text-slate-500 outline-none"
+            className="w-full rounded-xl bg-transparent py-3 pl-10 pr-3 text-sm text-white placeholder:text-slate-400 outline-none"
           />
         </div>
         <button
@@ -88,7 +88,7 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
           {error}
         </p>
       ) : (
-        <p className="mt-2 pl-1 text-xs text-slate-500">
+        <p className="mt-2 pl-1 text-xs text-slate-400">
           No credit card. Real headers, DNS and TLS checks — results in about 15 seconds.
         </p>
       )}

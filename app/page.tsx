@@ -20,7 +20,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
 
 const STATS = [
-  { value: "11", label: "audit categories" },
+  { value: "18", label: "audit categories" },
   { value: "~15s", label: "per live scan" },
   { value: "100%", label: "live checks" },
   { value: "0", label: "cached results" },
@@ -87,7 +87,7 @@ const PLANS = [
     price: "$0",
     cadence: "forever",
     blurb: "For side projects and first launches.",
-    features: ["10 audits per month", "All 11 audit categories", "JSON export", "Copy-ready fix diffs"],
+    features: ["10 audits per month", "All 18 audit categories", "JSON export", "Copy-ready fix diffs"],
     cta: "Start for free",
     href: "/sign-up",
     highlight: false,
@@ -142,6 +142,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
 
+      <main>
       {/* HERO */}
       <section className="relative overflow-hidden">
         <div
@@ -177,7 +178,7 @@ export default function HomePage() {
               <AuditLauncher />
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-500">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-400">
               <span className="inline-flex items-center gap-1.5">
                 <Check size={14} className="text-emerald-400" /> No credit card
               </span>
@@ -195,7 +196,7 @@ export default function HomePage() {
             {STATS.map((stat) => (
               <div key={stat.label} className="bg-[#080b11] px-5 py-6 text-center">
                 <p className="text-2xl font-bold text-white sm:text-3xl">{stat.value}</p>
-                <p className="mt-1 text-xs text-slate-500">{stat.label}</p>
+                <p className="mt-1 text-xs text-slate-400">{stat.label}</p>
               </div>
             ))}
           </div>
@@ -213,7 +214,7 @@ export default function HomePage() {
               One scan. The whole picture.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-400">
-              Eleven categories, every one backed by a real request to your site. Findings are
+              Eighteen categories, every one backed by a real request to your site. Findings are
               graded, explained and paired with a fix.
             </p>
           </div>
@@ -287,9 +288,9 @@ export default function HomePage() {
               <div className="rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.05] to-transparent p-6 sm:p-8">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs uppercase tracking-wide text-slate-500">Overall score</p>
+                    <p className="text-xs uppercase tracking-wide text-slate-400">Overall score</p>
                     <p className="mt-1 text-4xl font-black text-white">
-                      9.2<span className="text-lg font-medium text-slate-500">/10</span>
+                      9.2<span className="text-lg font-medium text-slate-400">/10</span>
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300">
@@ -400,7 +401,7 @@ export default function HomePage() {
                 <p className="mt-1 text-sm text-slate-400">{plan.blurb}</p>
                 <div className="mt-5 flex items-baseline gap-1.5">
                   <span className="text-4xl font-black text-white">{plan.price}</span>
-                  <span className="text-sm text-slate-500">/ {plan.cadence}</span>
+                  <span className="text-sm text-slate-400">/ {plan.cadence}</span>
                 </div>
                 <ul className="mt-6 space-y-2.5">
                   {plan.features.map((feature) => (
@@ -485,9 +486,9 @@ export default function HomePage() {
               </a>
             </div>
 
-            <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-slate-500">
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-slate-400">
               <span className="inline-flex items-center gap-1.5">
-                <Layers size={14} /> 11 categories
+                <Layers size={14} /> 18 categories
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Terminal size={14} /> CLI patches
@@ -502,6 +503,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      </main>
 
       <SiteFooter />
     </div>

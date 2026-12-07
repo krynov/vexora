@@ -72,14 +72,14 @@ function getCertInfo(
           return;
         }
         
-        const issuerObj = cert.issuer as Record<string, any>;
+        const issuerObj = cert.issuer as Record<string, unknown>;
         const issuerName = issuerObj?.O || issuerObj?.CN || "unknown";
 
         resolve({
           ok: authorized,
           validTo: cert.valid_to,
           issuer: typeof issuerName === "string" ? issuerName : "unknown",
-          error: authorized ? undefined : (socket as any).authorizationError?.toString(),
+          error: authorized ? undefined : socket.authorizationError?.toString(),
         });
       }
     );

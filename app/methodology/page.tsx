@@ -126,7 +126,7 @@ export default function MethodologyPage() {
           <div className="mt-10 rounded-2xl border border-white/10 bg-[#080b11] p-6 sm:p-8">
             <h2 className="text-base font-semibold text-white">How the score is calculated</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Each of the eleven categories contains a fixed set of individual checks. A category
+              Each of the eighteen categories contains a fixed set of individual checks. A category
               score is the share of non-skipped checks that passed, scaled to ten. The overall
               score is the average across categories that could run.
             </p>
@@ -136,7 +136,7 @@ export default function MethodologyPage() {
 overallScore  = mean(categoryScores where score >= 0)`}</code>
               </pre>
             </div>
-            <p className="mt-4 text-xs text-slate-500">
+            <p className="mt-4 text-xs text-slate-400">
               A category that cannot be evaluated (for example, a TLS probe against a plain HTTP
               host) is marked skipped and excluded from the average rather than penalised.
             </p>

@@ -24,7 +24,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
+    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
@@ -55,7 +55,7 @@ export default function ForgotPasswordPage() {
             <div className="mt-6 rounded-lg border border-amber-400/20 bg-amber-400/5 p-4">
               <p className="flex items-center gap-2 text-sm font-medium text-amber-300">
                 <MessageSquare size={16} />
-                Email delivery is off in this preview
+                Email delivery is off for now
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#C6CAD6]">
                 Automated reset links aren&apos;t enabled yet. Email us from{" "}
@@ -81,7 +81,7 @@ export default function ForgotPasswordPage() {
                 <div className="relative">
                   <Mail
                     size={17}
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5B6274]"
+                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8B93A7]"
                   />
                   <input
                     id="email"
@@ -92,7 +92,7 @@ export default function ForgotPasswordPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@company.com"
-                    className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#5B6274] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
+                    className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                   />
                 </div>
               </div>
@@ -125,6 +125,6 @@ export default function ForgotPasswordPage() {
           </Link>
         </p>
       </div>
-    </div>
+    </main>
   );
 }

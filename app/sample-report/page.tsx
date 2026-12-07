@@ -116,7 +116,7 @@ export default function SampleReportPage() {
               </div>
               <p className="text-2xl font-bold text-white">{value}</p>
               <p className="mt-1 text-sm font-medium text-slate-300">{title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">{detail}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">{detail}</p>
             </div>
           ))}
         </div>

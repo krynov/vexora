@@ -19,7 +19,7 @@ const PLANS = [
     blurb: "Everything you need to fix your first site.",
     features: [
       "10 audits per month",
-      "All 11 audit categories",
+      "All 18 audit categories",
       "Priority fixes with diffs",
       "JSON export",
       "Community support",
@@ -36,7 +36,7 @@ const PLANS = [
     blurb: "For teams shipping to production every week.",
     features: [
       "Unlimited audits",
-      "All 11 audit categories",
+      "All 18 audit categories",
       "Priority fixes with diffs",
       "PDF report export",
       "CLI patch generation",
@@ -83,7 +83,7 @@ function Cell({ value }: { value: boolean | string }) {
   return value ? (
     <Check size={17} className="mx-auto text-emerald-400" />
   ) : (
-    <X size={17} className="mx-auto text-slate-600" />
+    <X size={17} className="mx-auto text-slate-500" />
   );
 }
 
@@ -133,7 +133,7 @@ export default function PricingPage() {
                 <p className="mt-1 text-sm text-slate-400">{plan.blurb}</p>
                 <div className="mt-5 flex items-baseline gap-1.5">
                   <span className="text-4xl font-black text-white">{plan.price}</span>
-                  <span className="text-sm text-slate-500">/ {plan.cadence}</span>
+                  <span className="text-sm text-slate-400">/ {plan.cadence}</span>
                 </div>
 
                 <ul className="mt-6 flex-1 space-y-2.5">
@@ -144,7 +144,7 @@ export default function PricingPage() {
                     </li>
                   ))}
                   {plan.missing.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5 text-sm text-slate-600">
+                    <li key={feature} className="flex items-start gap-2.5 text-sm text-slate-400">
                       <X size={16} className="mt-0.5 shrink-0" />
                       {feature}
                     </li>
@@ -166,7 +166,7 @@ export default function PricingPage() {
             ))}
           </div>
 
-          <p className="mt-6 text-center text-xs text-slate-500">
+          <p className="mt-6 text-center text-xs text-slate-400">
             Prices in USD. Cancel any time. Open-source projects get Pro free.
           </p>
         </section>
@@ -180,7 +180,7 @@ export default function PricingPage() {
               <table className="w-full min-w-[520px] border-collapse text-left">
                 <thead>
                   <tr className="bg-white/[0.03]">
-                    <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="px-5 py-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
                       Feature
                     </th>
                     <th className="w-32 px-5 py-4 text-center text-xs font-semibold uppercase tracking-wider text-slate-400">

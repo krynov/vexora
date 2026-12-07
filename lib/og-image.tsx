@@ -73,11 +73,11 @@ export function renderOgImage() {
             alignItems: "center",
             justifyContent: "space-between",
             fontSize: 22,
-            color: "#5B6274",
+            color: "#8B93A7",
           }}
         >
           <div style={{ display: "flex" }}>{siteUrl.replace(/^https?:\/\//, "")}</div>
-          <div style={{ display: "flex", color: "#F0B429" }}>11 categories · one live scan</div>
+          <div style={{ display: "flex", color: "#F0B429" }}>18 categories · one live scan</div>
         </div>
       </div>
     ),
