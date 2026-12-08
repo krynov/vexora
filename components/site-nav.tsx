@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, X, ArrowRight } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { AccountMenu } from "@/components/account-menu";
+import { useSession } from "@/components/use-session";
+import { signOut } from "@/lib/auth/session";
 
 const NAV_LINKS = [
   { label: "Features", href: "/features" },
@@ -13,6 +17,8 @@ const NAV_LINKS = [
 ];
 
 export function SiteNav() {
+  const pathname = usePathname();
+  const { status, session } = useSession();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -23,36 +29,66 @@ export function SiteNav() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  function handleLogoClick() {
+    setOpen(false);
+  }
+
+  function handleSignOut() {
+    signOut();
+    setOpen(false);
+  }
+
   return (
     <header
       className={`sticky top-0 z-50 border-b transition-colors duration-300 ${
-        scrolled
+        scrolled || open
           ? "border-white/10 bg-[#07090e]/90 backdrop-blur-xl"
           : "border-transparent bg-transparent"
       }`}
     >
-      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Logo />
+      <nav
+        aria-label="Main navigation"
+        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8"
+      >
+        <Logo onClick={handleLogoClick} />
 
         <div className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-white/[0.06] text-white"
+                    : "text-slate-300 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </div>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Link
-            href="/sign-in"
-            className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:text-white"
-          >
-            Sign in
-          </Link>
+          {status === "loading" && (
+            <span
+              aria-hidden="true"
+              className="h-9 w-24 animate-pulse rounded-full bg-white/[0.04]"
+            />
+          )}
+
+          {status === "ready" && !session && (
+            <Link
+              href="/sign-in"
+              className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:text-white"
+            >
+              Sign in
+            </Link>
+          )}
+
           <Link
             href="/#audit"
             className="group inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
@@ -60,13 +96,16 @@ export function SiteNav() {
             Run free audit
             <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
           </Link>
+
+          {status === "ready" && session && <AccountMenu session={session} />}
         </div>
 
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setOpen((value) => !value)}
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
+          aria-controls="mobile-menu"
           className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 md:hidden"
         >
           {open ? <X size={22} /> : <Menu size={22} />}
@@ -74,34 +113,73 @@ export function SiteNav() {
       </nav>
 
       {open && (
-        <div className="border-t border-white/10 bg-[#07090e]/95 px-4 py-4 backdrop-blur-xl md:hidden">
+        <div
+          id="mobile-menu"
+          className="border-t border-white/10 bg-[#07090e]/95 px-4 py-4 backdrop-blur-xl md:hidden"
+        >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setOpen(false)}
-                className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
-              >
-                {link.label}
-              </Link>
-            ))}
+            {NAV_LINKS.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setOpen(false)}
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                    active ? "bg-white/[0.06] text-white" : "text-slate-300 hover:bg-white/5"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+
             <div className="my-2 h-px bg-white/10" />
-            <Link
-              href="/sign-in"
-              onClick={() => setOpen(false)}
-              className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
-            >
-              Sign in
-            </Link>
-            <Link
-              href="/#audit"
-              onClick={() => setOpen(false)}
-              className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
-            >
-              Run free audit
-              <ArrowRight size={15} />
-            </Link>
+
+            {status === "ready" && session ? (
+              <>
+                <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                  <p className="truncate text-sm font-medium text-white">
+                    {session.name?.trim() || session.email.split("@")[0]}
+                  </p>
+                  <p className="truncate text-xs text-slate-400">{session.email}</p>
+                </div>
+                <Link
+                  href="/#audit"
+                  onClick={() => setOpen(false)}
+                  className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
+                >
+                  Run free audit
+                  <ArrowRight size={15} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="mt-1 inline-flex items-center justify-center rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+                >
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/sign-in"
+                  onClick={() => setOpen(false)}
+                  className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/#audit"
+                  onClick={() => setOpen(false)}
+                  className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
+                >
+                  Run free audit
+                  <ArrowRight size={15} />
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

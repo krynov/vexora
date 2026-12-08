@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { MouseEvent } from "react";
 
 export function LogoMark({ className = "h-8 w-8" }: { className?: string }) {
   return (
@@ -28,12 +32,29 @@ export function LogoMark({ className = "h-8 w-8" }: { className?: string }) {
 export function Logo({
   className = "",
   markClassName = "h-8 w-8",
+  onClick,
 }: {
   className?: string;
   markClassName?: string;
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const pathname = usePathname();
+
+  function handleClick(event: MouseEvent<HTMLAnchorElement>) {
+    onClick?.(event);
+    // Already home: Next won't re-scroll, so take the visitor back to the top.
+    if (pathname === "/") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   return (
-    <Link href="/" className={`inline-flex items-center gap-2.5 ${className}`}>
+    <Link
+      href="/"
+      onClick={handleClick}
+      className={`inline-flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 ${className}`}
+      aria-label="Vexora — home"
+    >
       <LogoMark className={markClassName} />
       <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
     </Link>

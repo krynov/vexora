@@ -4,9 +4,10 @@ import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
-import { setSignedIn } from "@/lib/auth/session";
+import { setSignedIn, signOut } from "@/lib/auth/session";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
+import { useSession } from "@/components/use-session";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -42,6 +43,7 @@ function GithubIcon({ className = "h-4 w-4" }: { className?: string }) {
 function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const { status: sessionStatus, session } = useSession();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -111,9 +113,36 @@ function SignInForm() {
         </div>
 
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
+          {sessionStatus === "ready" && session && (
+            <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
+              <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
+              <p className="mt-0.5 truncate text-sm text-slate-300">{session.email}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/#audit"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+                >
+                  Run an audit
+                  <ArrowRight size={13} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    signOut();
+                    setEmail("");
+                    setPassword("");
+                  }}
+                  className="rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+                >
+                  Use a different account
+                </button>
+              </div>
+            </div>
+          )}
+
           <h1 className="text-xl font-semibold text-white">Sign in</h1>
           <p className="mt-1.5 text-sm text-[#8B93A7]">
-            Welcome back â€” enter your details to continue.
+            Welcome back — enter your details to continue.
           </p>
 
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
@@ -165,7 +194,7 @@ function SignInForm() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                  placeholder="••••••••"
                   className="w-full rounded-md border border-white/10 bg-white/[0.03] py-2.5 pl-10 pr-11 text-sm text-white placeholder:text-[#8B93A7] outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20"
                 />
                 <button

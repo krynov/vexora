@@ -13,11 +13,12 @@ import {
   Check,
   ArrowLeft,
   ArrowRight,
-  LogOut,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
-import { isSignedIn, signOut } from "@/lib/auth/session";
+import { isSignedIn } from "@/lib/auth/session";
 import { LogoMark } from "@/components/logo";
+import { AccountMenu } from "@/components/account-menu";
+import { useSession } from "@/components/use-session";
 
 function StatusIcon({ status }: { status: CheckStatus }) {
   if (status === "pass") return <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />;
@@ -176,6 +177,7 @@ function AuditContent() {
   const params = useSearchParams();
   const url = params.get("url") || "";
 
+  const { status, session } = useSession();
   const [result, setResult] = useState<AuditResult | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -217,11 +219,6 @@ function AuditContent() {
     };
   }, [url, router]);
 
-  function handleSignOut() {
-    signOut();
-    router.push("/");
-  }
-
   return (
     <div className="min-h-screen bg-[#0A0E14] text-[#E7E9EE]">
       <header className="border-b border-white/10 bg-[#07090e]/80 backdrop-blur-xl">
@@ -231,14 +228,7 @@ function AuditContent() {
             <span className="text-base font-semibold tracking-tight text-white">Vexora</span>
           </Link>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
-            >
-              <LogOut size={13} />
-              Sign out
-            </button>
+            {status === "ready" && session && <AccountMenu session={session} />}
           </div>
         </div>
       </header>

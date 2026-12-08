@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Mail, MapPin } from "lucide-react";
-import { LogoMark } from "@/components/logo";
+import { Logo } from "@/components/logo";
+import { BackToTop } from "@/components/back-to-top";
+import { FooterAccountLinks } from "@/components/footer-account-links";
 import { supportEmail } from "@/lib/site";
 
 const PRODUCT_LINKS = [
@@ -10,22 +12,13 @@ const PRODUCT_LINKS = [
   { label: "Pricing", href: "/pricing" },
 ];
 
-const ACCOUNT_LINKS = [
-  { label: "Sign in", href: "/sign-in" },
-  { label: "Create account", href: "/sign-up" },
-  { label: "Run an audit", href: "/#audit" },
-];
-
 export function SiteFooter() {
   return (
     <footer className="border-t border-white/10 bg-[#07090e]">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
           <div>
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <LogoMark className="h-8 w-8" />
-              <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-            </Link>
+            <Logo />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
               Real-time security, SEO and performance audits for teams that ship fast.
             </p>
@@ -50,15 +43,7 @@ export function SiteFooter() {
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Account</h3>
-            <ul className="mt-4 space-y-2.5">
-              {ACCOUNT_LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="text-sm text-slate-400 transition-colors hover:text-white">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <FooterAccountLinks />
           </div>
 
           <div>
@@ -81,9 +66,12 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
+        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
           <p>© {new Date().getFullYear()} Vexora. All rights reserved.</p>
-          <p>Built for the open web.</p>
+          <div className="flex items-center gap-4">
+            <p>Built for the open web.</p>
+            <BackToTop />
+          </div>
         </div>
       </div>
     </footer>

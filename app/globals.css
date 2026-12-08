@@ -39,6 +39,12 @@
     background: rgba(240, 180, 41, 0.28);
     color: #ffffff;
   }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
 }
 
 /* Subtle grid used behind the hero. */
