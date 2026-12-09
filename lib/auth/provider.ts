@@ -153,6 +153,9 @@ export async function startSocialSignIn(
 
       if (provider === "google") {
         credential.setCustomParameters({ prompt: "select_account" });
+      } else {
+        // GitHub only returns the account email when this scope is requested.
+        credential.addScope("user:email");
       }
 
       const result = await authModule.signInWithPopup(auth, credential);
