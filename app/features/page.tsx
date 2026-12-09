@@ -54,9 +54,9 @@ const FEATURES = [
   },
   {
     icon: FileCode2,
-    title: "AI-assisted fixes",
-    body: "Every finding comes with evidence and a concrete patch — a diff, a header, or a CLI command.",
-    points: ["Copy-ready diffs", "CLI patch generation", "Re-scan to verify"],
+    title: "Actionable fixes",
+    body: "Every finding comes with evidence and a concrete patch — a diff, a header, or a config snippet.",
+    points: ["Copy-ready diffs", "Evidence for every finding", "Re-scan to verify"],
   },
 ];
 

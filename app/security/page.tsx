@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
+import { supportEmail } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "Security",
+  description:
+    "How Vexora protects the audit service: SSRF guards, rate limiting, security headers and a clear account-security posture.",
+  alternates: { canonical: "/security" },
+};
+
+const SECTIONS = [
+  {
+    title: "Audit target validation (SSRF protection)",
+    body: "Every submitted URL is resolved first and rejected if it points at localhost, cloud metadata endpoints, private IPv4 ranges, link-local addresses or internal-only hostnames. Only public http and https targets are fetched.",
+  },
+  {
+    title: "Abuse and rate limiting",
+    body: "The audit API allows 10 scans per minute and 100 per day per connection. In production this is backed by a shared Redis counter so the limit holds across serverless instances; without Redis it falls back to a per-instance limiter.",
+  },
+  {
+    title: "Injection and SQL safety",
+    body: "Vexora does not run raw SQL. Reports and accounts use typed data structures, and the production account path is Supabase's SDK, which uses parameterised queries under the hood. User input is validated before use; no input is concatenated into a query.",
+  },
+  {
+    title: "Account security posture",
+    body: "The current deployment uses a preview session stored in this browser. It is not a security boundary and does not claim to be. When Supabase credentials are configured, email/password and OAuth sessions are handled server-side by Supabase Auth with its standard password hashing and token rotation.",
+  },
+  {
+    title: "Response security headers",
+    body: "This site sends HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy and Permissions-Policy on every response. The audit engine reports the same headers for the sites you scan.",
+  },
+  {
+    title: "Data retention",
+    body: "Audit results are processed in memory to build the report. Saved reports and the preview session live in your browser's local storage and can be deleted at any time from the Saved reports page. We do not sell or share audit data.",
+  },
+];
+
+export default function SecurityPage() {
+  return (
+    <div className="min-h-screen bg-[#07090e] text-slate-100">
+      <SiteNav />
+      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm text-slate-400 transition-colors hover:text-white"
+        >
+          <ArrowLeft size={15} />
+          Back to home
+        </Link>
+
+        <span className="mt-8 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300">
+          <LockKeyhole size={13} />
+          Security posture
+        </span>
+        <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+          Security, without the hand-waving.
+        </h1>
+        <p className="mt-3 text-base leading-relaxed text-slate-400">
+          Vexora scans other people&apos;s websites, so the scanner itself has to be careful. Here is
+          exactly what is in place today — and what is deliberately still a preview.
+        </p>
+
+        <div className="mt-10 space-y-8">
+          {SECTIONS.map((section) => (
+            <section key={section.title}>
+              <h2 className="text-lg font-semibold text-white">{section.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">{section.body}</p>
+            </section>
+          ))}
+        </div>
+
+        <div className="mt-12 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-5">
+          <h2 className="text-sm font-semibold text-amber-200">Reporting a vulnerability</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            Found something? Email{" "}
+            <a href={`mailto:${supportEmail}`} className="font-medium text-amber-300 hover:text-amber-200">
+              {supportEmail}
+            </a>{" "}
+            with steps to reproduce. Please don&apos;t test against sites you don&apos;t own.
+          </p>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

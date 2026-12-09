@@ -2,29 +2,57 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { MouseEvent } from "react";
+import { useId, type MouseEvent } from "react";
 
 export function LogoMark({ className = "h-8 w-8" }: { className?: string }) {
+  const rawId = useId();
+  const gradientId = `vexora-mark-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
   return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <rect x="0.5" y="0.5" width="31" height="31" rx="8" fill="#0B0F17" stroke="rgba(240,180,41,0.25)" />
-      <path
-        d="M6.5 8.5 L16 25 L25.5 8.5"
+    <svg viewBox="0 0 40 40" className={className} aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient
+          id={gradientId}
+          x1="5"
+          y1="3"
+          x2="35"
+          y2="37"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop stopColor="#F9D873" />
+          <stop offset="0.55" stopColor="#F0B429" />
+          <stop offset="1" stopColor="#DB970A" />
+        </linearGradient>
+      </defs>
+      <rect width="40" height="40" rx="11" fill={`url(#${gradientId})`} />
+      <rect
+        x="0.75"
+        y="0.75"
+        width="38.5"
+        height="38.5"
+        rx="10.25"
         fill="none"
-        stroke="#F0B429"
-        strokeWidth="3.2"
+        stroke="#FFFFFF"
+        strokeOpacity="0.18"
+      />
+      <path
+        d="M10.5 12 L20 28.5 L29.5 12"
+        fill="none"
+        stroke="#0A0E14"
+        strokeWidth="3.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
-        d="M11.5 8.5 L16 16.5 L20.5 8.5"
+        d="M15.5 12 L20 19.25 L24.5 12"
         fill="none"
-        stroke="#F0B429"
-        strokeOpacity="0.45"
-        strokeWidth="3.2"
+        stroke="#0A0E14"
+        strokeOpacity="0.42"
+        strokeWidth="3.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx="30" cy="10" r="2.4" fill="#0A0E14" stroke="#F9D873" strokeWidth="1.2" />
     </svg>
   );
 }

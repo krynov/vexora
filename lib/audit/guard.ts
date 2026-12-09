@@ -1,5 +1,7 @@
 import dns from "node:dns/promises";
 import { isIP } from "node:net";
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 
 /**
  * The audit engine fetches whatever URL a visitor submits. Without a guard,
@@ -106,14 +108,60 @@ export async function assertPublicHttpUrl(input: string): Promise<string> {
   return url.toString();
 }
 
-/** Simple fixed-window limiter. Per-instance and best-effort only. */
+/** Fixed-window in-memory limiter (used when Upstash isn't configured). */
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
-export function rateLimit(
+let distributedLimiter: unknown = undefined;
+
+/**
+ * Optional distributed limiter. Vercel runs several serverless instances and
+ * each has its own memory, so a per-instance counter can be bypassed by
+ * landing on a cold instance. Set UPSTASH_REDIS_REST_URL/TOKEN in production
+ * to enforce one shared budget across every instance.
+ */
+function getDistributedLimiter(): {
+  limit: (key: string) => Promise<{ success: boolean; reset: number; remaining: number }>;
+} | null {
+  if (distributedLimiter !== undefined) {
+    return distributedLimiter as ReturnType<typeof getDistributedLimiter>;
+  }
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) {
+    distributedLimiter = null;
+    return null;
+  }
+  try {
+    distributedLimiter = new Ratelimit({
+      redis: new Redis({ url, token }),
+      limiter: Ratelimit.slidingWindow(10, "60 s"),
+      prefix: "vexora:audit",
+    });
+  } catch {
+    distributedLimiter = null;
+  }
+  return distributedLimiter as ReturnType<typeof getDistributedLimiter>;
+}
+
+export async function rateLimit(
   key: string,
   limit = 10,
   windowMs = 60_000
-): { allowed: boolean; retryAfter: number } {
+): Promise<{ allowed: boolean; retryAfter: number; remaining: number }> {
+  const distributed = getDistributedLimiter();
+  if (distributed) {
+    try {
+      const result = await distributed.limit(key);
+      return {
+        allowed: result.success,
+        retryAfter: Math.max(0, Math.ceil((result.reset - Date.now()) / 1000)),
+        remaining: result.remaining,
+      };
+    } catch {
+      // Redis hiccup: fall through to the local limiter rather than failing open.
+    }
+  }
+
   const now = Date.now();
   if (buckets.size > 5_000) {
     for (const [bucketKey, bucket] of buckets) {
@@ -124,11 +172,15 @@ export function rateLimit(
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {
     buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfter: 0 };
+    return { allowed: true, retryAfter: 0, remaining: limit - 1 };
   }
   if (bucket.count >= limit) {
-    return { allowed: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
+    return {
+      allowed: false,
+      retryAfter: Math.ceil((bucket.resetAt - now) / 1000),
+      remaining: 0,
+    };
   }
   bucket.count += 1;
-  return { allowed: true, retryAfter: 0 };
+  return { allowed: true, retryAfter: 0, remaining: limit - bucket.count };
 }

@@ -18,11 +18,12 @@ import {
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
+import { supportEmail, proWaitlistHref } from "@/lib/site";
 
 const STATS = [
-  { value: "18", label: "audit categories" },
-  { value: "~15s", label: "per live scan" },
-  { value: "100%", label: "live checks" },
+  { value: "18", label: "live check areas" },
+  { value: "~15s", label: "per scan" },
+  { value: "PDF", label: "export included" },
   { value: "0", label: "cached results" },
 ];
 
@@ -30,47 +31,47 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Security headers",
-    body: "CSP, HSTS, X-Frame-Options, referrer policy and CORS misconfigurations — graded against current best practice.",
+    body: "CSP, HSTS, frame and referrer policies graded against current best practice.",
   },
   {
     icon: Lock,
     title: "DNS & TLS",
-    body: "Real DNS resolution, certificate validity, expiry windows and full redirect chains, straight from the wire.",
+    body: "Real DNS, certificate validity and redirect chains, straight from the wire.",
   },
   {
     icon: Search,
     title: "SEO & metadata",
-    body: "Titles, descriptions, canonicals, robots directives, Open Graph, structured data and sitemap coverage.",
+    body: "Titles, descriptions, canonicals, robots.txt and structured data.",
   },
   {
     icon: Gauge,
     title: "Performance",
-    body: "TTFB, payload weight, compression, cache headers and render-blocking assets measured on every fetch.",
+    body: "Response time, page weight, compression and render-blocking assets.",
   },
   {
     icon: Accessibility,
     title: "Accessibility",
-    body: "Language attributes, viewport scaling, image alt coverage, heading order and colour-contrast signals.",
+    body: "Language, viewport, alt coverage and heading structure.",
   },
   {
     icon: FileCode2,
     title: "Actionable fixes",
-    body: "Every finding ships with evidence and the exact diff or CLI command to resolve it. No vague advice.",
+    body: "Every finding includes evidence and a copy-ready patch.",
   },
 ];
 
 const STEPS = [
   {
     title: "Paste a URL",
-    body: "Drop in any public website. No setup, no SDK, no tracking script to install.",
+    body: "Any public website. No setup or tracking script.",
   },
   {
     title: "We scan it live",
-    body: "Vexora fetches the page and probes headers, DNS and TLS in real time — not a stale dataset.",
+    body: "Fresh headers, DNS and TLS — no stale dataset.",
   },
   {
     title: "Ship the fix",
-    body: "Get a prioritised list of issues with copy-ready patches, then re-scan to confirm the win.",
+    body: "Prioritised issues, copy-ready patches, then re-scan.",
   },
 ];
 
@@ -87,7 +88,12 @@ const PLANS = [
     price: "$0",
     cadence: "forever",
     blurb: "For side projects and first launches.",
-    features: ["10 audits per month", "All 18 audit categories", "JSON export", "Copy-ready fix diffs"],
+    features: [
+      "10 audits per month",
+      "18 live checks",
+      "PDF, JSON & Markdown export",
+      "Saved reports on this device",
+    ],
     cta: "Start for free",
     href: "/sign-up",
     highlight: false,
@@ -95,17 +101,16 @@ const PLANS = [
   {
     name: "Pro",
     price: "$19",
-    cadence: "per month",
-    blurb: "For teams shipping to production every week.",
+    cadence: "at launch",
+    blurb: "For teams auditing every release.",
     features: [
       "Unlimited audits",
-      "PDF report export",
-      "CLI patch generation",
       "Priority scan queue",
       "Shareable report links",
+      "Team seats",
     ],
-    cta: "Go Pro",
-    href: "/pricing",
+    cta: "Join the waitlist",
+    href: proWaitlistHref,
     highlight: true,
   },
 ];
@@ -113,19 +118,19 @@ const PLANS = [
 const FAQ = [
   {
     q: "Does Vexora really scan my site live?",
-    a: "Yes. Every audit makes a fresh request to your URL and inspects the actual response headers, DNS records and TLS handshake. Nothing is mocked or cached between runs.",
+    a: "Yes. Every audit fetches your URL and inspects the real headers, DNS records and TLS handshake. Nothing is mocked or cached.",
   },
   {
-    q: "Will it make changes to my website?",
-    a: "Never. Vexora is read-only. It fetches your public page the same way a browser would, then gives you the code to fix issues yourself.",
+    q: "Will it change my website?",
+    a: "Never. Scans are read-only. You get the exact code to apply yourself.",
   },
   {
     q: "Do I need to install anything?",
-    a: "No. Paste a URL and you're done. The CLI is optional and only exists to apply generated patches faster.",
+    a: "No. Paste a URL and you're done — exports work straight from the browser.",
   },
   {
     q: "What does it cost?",
-    a: "The Community plan is free forever and includes ten audits a month. Pro unlocks unlimited scans, PDF exports and the CLI workflow.",
+    a: "Community is free forever with ten audits a month. Pro is a waitlist until billing opens, so nothing is charged today.",
   },
 ];
 
@@ -169,9 +174,9 @@ export default function HomePage() {
               .
             </h1>
 
-            <p className="mx-auto mt-5 max-w-2xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
-              Vexora audits security, SEO, performance and accessibility against your live site —
-              then hands you the exact fix to ship. No guesswork, no stale reports.
+            <p className="mx-auto mt-5 max-w-xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
+              Live security, SEO and performance audits — with the exact fix to ship. No guesswork,
+              no stale reports.
             </p>
 
             <div id="audit" className="mt-9 flex flex-col items-center">
@@ -213,9 +218,9 @@ export default function HomePage() {
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
               One scan. The whole picture.
             </h2>
-            <p className="mt-3 text-base leading-relaxed text-slate-400">
-              Eighteen categories, every one backed by a real request to your site. Findings are
-              graded, explained and paired with a fix.
+            <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-400">
+              18 areas, each backed by a real request. Findings are graded, explained and paired
+              with a fix.
             </p>
           </div>
 
@@ -248,8 +253,7 @@ export default function HomePage() {
                 From URL to patch in three steps.
               </h2>
               <p className="mt-3 max-w-md text-base leading-relaxed text-slate-400">
-                No dashboards to learn, no agent to deploy. Vexora does the measuring so you can do
-                the shipping.
+                No dashboards to learn, no agent to deploy. We measure; you ship.
               </p>
               <Link
                 href="/sample-report"
@@ -339,15 +343,15 @@ export default function HomePage() {
                 Reports that read like a to-do list.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-slate-400">
-                Every category is broken down into individual checks with pass, warn and fail
-                states. Priority fixes sit at the top, each with evidence and a copy-ready diff.
+                Every category breaks down into pass, warn and fail checks. Priority fixes sit on
+                top with evidence and a copy-ready diff.
               </p>
               <ul className="mt-6 space-y-3">
                 {[
                   "Graded findings, not raw logs",
-                  "Evidence pulled from the live response",
-                  "Copy-ready code and CLI patches",
-                  "Re-scan to verify the fix",
+                  "Evidence from the live response",
+                  "Copy-ready code patches",
+                  "Export as PDF, JSON or Markdown",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5 text-sm text-slate-300">
                     <Check size={16} className="mt-0.5 shrink-0 text-emerald-400" />
@@ -378,7 +382,7 @@ export default function HomePage() {
               Start free. Upgrade when you ship more.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-400">
-              Every plan includes the full audit engine. No per-seat pricing, no hidden fees.
+              Same audit engine on every plan. Pro billing opens soon — join the waitlist today.
             </p>
           </div>
 
@@ -394,7 +398,7 @@ export default function HomePage() {
               >
                 {plan.highlight && (
                   <span className="absolute -top-3 right-6 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0A0E14]">
-                    Popular
+                    Waitlist
                   </span>
                 )}
                 <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
@@ -467,8 +471,7 @@ export default function HomePage() {
               Find out what your site is hiding.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              Run one free audit and see the security, SEO and performance gaps that are costing you
-              traffic right now.
+              One free scan. Real findings, real fixes, exportable in a click.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
@@ -479,10 +482,10 @@ export default function HomePage() {
                 <ArrowRight size={16} />
               </Link>
               <a
-                href="mailto:fahadkhanhereok@gmail.com"
+                href={`mailto:${supportEmail}`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.07]"
               >
-                Talk to us
+                Contact support
               </a>
             </div>
 

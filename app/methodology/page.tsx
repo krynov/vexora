@@ -38,14 +38,14 @@ const DOES = [
   "Fetches your public page like a browser would",
   "Reads real headers, DNS records and TLS data",
   "Scores every category deterministically",
-  "Returns copy-ready diffs and CLI patches",
+  "Returns copy-ready diffs and evidence",
 ];
 
 const DOES_NOT = [
   "Never writes to your site or database",
-  "Never stores your page content",
-  "Never uses cached or purchased datasets",
-  "Never charges per seat or hides fees",
+  "Never stores your saved reports on our servers",
+  "Never uses cached or purchased scan datasets",
+  "Never charges before checkout is actually live",
 ];
 
 export default function MethodologyPage() {

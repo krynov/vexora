@@ -15,19 +15,37 @@ function clientKey(req: Request): string {
 }
 
 export async function POST(req: Request) {
-  // TODO: enforce real auth here once a provider is wired, e.g. with NextAuth:
-  //   const session = await getServerSession(authOptions);
-  //   if (!session) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  // Without this, the client-side sign-in gate on the homepage is just UX —
-  // anyone could still POST here directly. Don't ship to real users until
-  // this check is in.
+  // Access model: the audit endpoint is public and read-only, protected by
+  // URL validation (SSRF guard) and request rate limiting. It stores nothing,
+  // so there is no tenant data to authorize. When persistent accounts are
+  // enabled via Supabase, add a server-side session check here before billing
+  // or saving reports to a database.
 
-  // Best-effort abuse protection: 10 audits per minute per client.
-  const limit = rateLimit(`audit:${clientKey(req)}`, 10, 60_000);
-  if (!limit.allowed) {
+  // Abuse protection: 10 audits per minute and 100 per day per client. When
+  // Upstash is configured this is shared across every serverless instance.
+  const perMinute = await rateLimit(`audit:minute:${clientKey(req)}`, 10, 60_000);
+  if (!perMinute.allowed) {
     return NextResponse.json(
-      { error: "Too many audits in a short time. Please wait a moment and try again." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } }
+      {
+        error: `You're scanning too fast. Try again in ${perMinute.retryAfter}s — the limit is 10 audits per minute.`,
+      },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(perMinute.retryAfter),
+          "X-RateLimit-Remaining": "0",
+        },
+      }
+    );
+  }
+
+  const perDay = await rateLimit(`audit:day:${clientKey(req)}`, 100, 86_400_000);
+  if (!perDay.allowed) {
+    return NextResponse.json(
+      {
+        error: "You've reached the daily audit limit for this connection. Try again tomorrow.",
+      },
+      { status: 429, headers: { "Retry-After": String(perDay.retryAfter) } }
     );
   }
 

@@ -13,6 +13,9 @@ const ROUTES: Route[] = [
   { path: "/methodology", changeFrequency: "monthly", priority: 0.7 },
   { path: "/sample-report", changeFrequency: "monthly", priority: 0.7 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/security", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/privacy", changeFrequency: "yearly", priority: 0.3 },
+  { path: "/terms", changeFrequency: "yearly", priority: 0.3 },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -55,10 +55,30 @@ export function setSignedIn(email: string, name?: string): void {
   notify();
 }
 
-export function signOut(): void {
+/** Clear only the local mirror. Used by the Supabase auth-state listener. */
+export function clearLocalSession(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(SESSION_KEY);
   notify();
+}
+
+export function signOut(): void {
+  clearLocalSession();
+
+  // If real Supabase auth is configured, also clear the server-side session.
+  // Fire-and-forget so existing sync call sites keep working.
+  void (async () => {
+    if (typeof window === "undefined") return;
+    try {
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (!url || !key) return;
+      const { supabase } = await import("@/lib/supabase");
+      await supabase.auth.signOut();
+    } catch {
+      // Local session is already cleared; nothing else to do.
+    }
+  })();
 }
 
 /** Subscribe to same-tab and cross-tab session changes. */

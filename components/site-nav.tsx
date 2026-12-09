@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
@@ -21,6 +21,7 @@ export function SiteNav() {
   const { status, session } = useSession();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -28,6 +29,33 @@ export function SiteNav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  // The mobile drawer is a real overlay: close it when the route changes and
+  // stop the page behind it from scrolling. Route changes reset during render
+  // (the React-recommended pattern) instead of in an effect.
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname);
+    if (open) setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    menuRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   function handleLogoClick() {
     setOpen(false);
@@ -113,75 +141,97 @@ export function SiteNav() {
       </nav>
 
       {open && (
-        <div
-          id="mobile-menu"
-          className="border-t border-white/10 bg-[#07090e]/95 px-4 py-4 backdrop-blur-xl md:hidden"
-        >
-          <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setOpen(false)}
-                  aria-current={active ? "page" : undefined}
-                  className={`rounded-md px-3 py-2.5 text-sm font-medium ${
-                    active ? "bg-white/[0.06] text-white" : "text-slate-300 hover:bg-white/5"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
+        <>
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setOpen(false)}
+            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 backdrop-blur-sm md:hidden"
+          />
+          <div
+            ref={menuRef}
+            id="mobile-menu"
+            aria-label="Mobile navigation"
+            className="fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl md:hidden"
+          >
+            <div className="flex flex-col gap-1">
+              {NAV_LINKS.map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                      active ? "bg-white/[0.06] text-white" : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
 
-            <div className="my-2 h-px bg-white/10" />
+              <Link
+                href="/reports"
+                onClick={() => setOpen(false)}
+                className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                  pathname === "/reports"
+                    ? "bg-white/[0.06] text-white"
+                    : "text-slate-300 hover:bg-white/5"
+                }`}
+              >
+                Saved reports
+              </Link>
 
-            {status === "ready" && session ? (
-              <>
-                <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
-                  <p className="truncate text-sm font-medium text-white">
-                    {session.name?.trim() || session.email.split("@")[0]}
-                  </p>
-                  <p className="truncate text-xs text-slate-400">{session.email}</p>
-                </div>
-                <Link
-                  href="/#audit"
-                  onClick={() => setOpen(false)}
-                  className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
-                >
-                  Run free audit
-                  <ArrowRight size={15} />
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="mt-1 inline-flex items-center justify-center rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/sign-in"
-                  onClick={() => setOpen(false)}
-                  className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href="/#audit"
-                  onClick={() => setOpen(false)}
-                  className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
-                >
-                  Run free audit
-                  <ArrowRight size={15} />
-                </Link>
-              </>
-            )}
+              <div className="my-2 h-px bg-white/10" />
+
+              {status === "ready" && session ? (
+                <>
+                  <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                    <p className="truncate text-sm font-medium text-white">
+                      {session.name?.trim() || session.email.split("@")[0]}
+                    </p>
+                    <p className="truncate text-xs text-slate-400">{session.email}</p>
+                  </div>
+                  <Link
+                    href="/#audit"
+                    onClick={() => setOpen(false)}
+                    className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
+                  >
+                    Run free audit
+                    <ArrowRight size={15} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="mt-1 inline-flex items-center justify-center rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/sign-in"
+                    onClick={() => setOpen(false)}
+                    className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/#audit"
+                    onClick={() => setOpen(false)}
+                    className="mt-1 inline-flex items-center justify-center gap-1.5 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14]"
+                  >
+                    Run free audit
+                    <ArrowRight size={15} />
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </header>
   );

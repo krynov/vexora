@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -13,12 +13,25 @@ import {
   Check,
   ArrowLeft,
   ArrowRight,
+  Bookmark,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
 import { isSignedIn } from "@/lib/auth/session";
+import {
+  getSavedReportsSnapshot,
+  getServerSavedReportsSnapshot,
+  listSavedReportsFrom,
+  subscribeSavedReports,
+} from "@/lib/report/store";
 import { LogoMark } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
+import { ReportActions } from "@/components/report-actions";
 import { useSession } from "@/components/use-session";
+
+// Stable snapshots so useSyncExternalStore doesn't resubscribe on every render.
+const subscribeNothing = () => () => {};
+const getHydrated = () => true;
+const getServerHydrated = () => false;
 
 function StatusIcon({ status }: { status: CheckStatus }) {
   if (status === "pass") return <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />;
@@ -60,20 +73,28 @@ function ScoreRing({ score }: { score: number }) {
 function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
   const [open, setOpen] = useState(false);
   const skipped = cat.score < 0;
+  const warnings = cat.items.filter((item) => item.status === "warn").length;
 
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.02]">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         className="flex w-full items-start justify-between gap-4 p-5 text-left"
       >
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-medium text-white">{cat.title}</h3>
             {!skipped && (
               <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-[#8B93A7]">
                 {cat.passed}/{cat.total} passed
+                {warnings > 0 ? ` · ${warnings} warning${warnings === 1 ? "" : "s"}` : ""}
+              </span>
+            )}
+            {skipped && (
+              <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-[#8B93A7]">
+                Not applicable
               </span>
             )}
           </div>
@@ -106,7 +127,7 @@ function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
           <div
             className="h-1 rounded-r"
             style={{
-              width: `${(cat.passed / Math.max(1, cat.total)) * 100}%`,
+              width: `${Math.max(0, Math.min(100, cat.score * 10))}%`,
               backgroundColor: cat.score >= 8 ? "#34D399" : cat.score >= 5 ? "#F0B429" : "#FB7185",
             }}
           />
@@ -176,28 +197,70 @@ function AuditContent() {
   const router = useRouter();
   const params = useSearchParams();
   const url = params.get("url") || "";
+  const savedId = params.get("saved") || "";
 
   const { status, session } = useSession();
-  const [result, setResult] = useState<AuditResult | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+
+  // Saved reports live in localStorage, which only exists in the browser.
+  // useSyncExternalStore keeps the server snapshot empty and re-renders after
+  // hydration rather than setting state from an effect.
+  const rawReports = useSyncExternalStore(
+    subscribeSavedReports,
+    getSavedReportsSnapshot,
+    getServerSavedReportsSnapshot
+  );
+  const hydrated = useSyncExternalStore(subscribeNothing, getHydrated, getServerHydrated);
+  const savedReport = useMemo(
+    () =>
+      savedId
+        ? listSavedReportsFrom(rawReports).find((report) => report.id === savedId) ?? null
+        : null,
+    [rawReports, savedId]
+  );
+
+  const [fetched, setFetched] = useState<AuditResult | null>(null);
+  const [fetchError, setFetchError] = useState("");
+  const [doneKey, setDoneKey] = useState("");
+
+  const usingSaved = Boolean(savedId);
+  const fetchKey = !usingSaved && url ? url : "";
+  const fetching = Boolean(fetchKey) && doneKey !== fetchKey;
+
+  const result = usingSaved
+    ? savedReport?.result ?? null
+    : doneKey === fetchKey && fetched
+      ? fetched
+      : null;
+  const error = usingSaved
+    ? hydrated && !savedReport
+      ? "That saved report isn't stored in this browser. Run a new audit to create one."
+      : ""
+    : doneKey === fetchKey
+      ? fetchError
+      : "";
+  const loading = usingSaved ? !hydrated : fetching;
 
   useEffect(() => {
     if (!isSignedIn()) {
-      router.replace(`/sign-in?next=/audit&url=${encodeURIComponent(url)}`);
+      const next = savedId ? `/audit?saved=${encodeURIComponent(savedId)}` : "/audit";
+      router.replace(`/sign-in?next=${encodeURIComponent(next)}&url=${encodeURIComponent(url)}`);
       return;
     }
+
+    if (savedId) return;
     if (!url) {
       router.replace("/");
       return;
     }
 
     let cancelled = false;
+    const controller = new AbortController();
 
     fetch("/api/audit", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url }),
+      signal: controller.signal,
     })
       .then(async (res) => {
         const data = await res.json();
@@ -205,19 +268,23 @@ function AuditContent() {
         return data as AuditResult;
       })
       .then((data) => {
-        if (!cancelled) setResult(data);
+        if (cancelled) return;
+        setFetched(data);
+        setFetchError("");
+        setDoneKey(url);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message || "Something went wrong.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        const aborted = err instanceof DOMException && err.name === "AbortError";
+        if (cancelled || aborted) return;
+        setFetchError(err instanceof Error ? err.message : "Something went wrong.");
+        setDoneKey(url);
       });
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [url, router]);
+  }, [url, savedId, router]);
 
   return (
     <div className="min-h-screen bg-[#0A0E14] text-[#E7E9EE]">
@@ -228,6 +295,13 @@ function AuditContent() {
             <span className="text-base font-semibold tracking-tight text-white">Vexora</span>
           </Link>
           <div className="flex items-center gap-3">
+            <Link
+              href="/reports"
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+            >
+              <Bookmark size={13} />
+              <span className="hidden sm:inline">Saved reports</span>
+            </Link>
             {status === "ready" && session && <AccountMenu session={session} />}
           </div>
         </div>
@@ -247,8 +321,14 @@ function AuditContent() {
             <div className="mt-24 flex flex-col items-center gap-3 text-center">
               <Loader2 size={28} className="animate-spin text-amber-400" />
               <p className="max-w-lg text-sm text-[#8B93A7]">
-                Running a live scan of <span className="text-white">{url}</span> — real headers,
-                real DNS, real TLS. This can take up to 15 seconds.
+                {savedId ? (
+                  "Opening your saved report…"
+                ) : (
+                  <>
+                    Running a live scan of <span className="text-white">{url}</span> — real headers,
+                    real DNS, real TLS. This can take up to 15 seconds.
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -268,15 +348,22 @@ function AuditContent() {
 
           {!loading && result && (
             <>
-              <div className="mt-8 flex flex-col items-start gap-6 rounded-xl border border-white/10 bg-white/[0.02] p-6 sm:flex-row sm:items-center">
-                <ScoreRing score={result.overallScore} />
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-[#8B93A7]">Audit result for</p>
-                  <h1 className="mt-1 text-xl font-semibold text-white">{result.hostname}</h1>
-                  <p className="mt-2 text-sm text-[#8B93A7]">
-                    Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked
-                    live against this URL.
-                  </p>
+              <div className="mt-8 rounded-xl border border-white/10 bg-white/[0.02] p-6">
+                <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+                  <ScoreRing score={result.overallScore} />
+                  <div className="min-w-0">
+                    <p className="text-xs uppercase tracking-wide text-[#8B93A7]">
+                      {savedId ? "Saved audit for" : "Audit result for"}
+                    </p>
+                    <h1 className="mt-1 truncate text-xl font-semibold text-white">
+                      {result.hostname}
+                    </h1>
+                    <p className="mt-2 text-sm text-[#8B93A7]">
+                      Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked
+                      live against this URL.
+                    </p>
+                    <ReportActions result={result} />
+                  </div>
                 </div>
               </div>
 

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LogOut, Radar, UserRound } from "lucide-react";
+import { Bookmark, ChevronDown, LogOut, Radar, UserRound } from "lucide-react";
 import { signOut, type SessionInfo } from "@/lib/auth/session";
+import { isSupabaseConfigured } from "@/lib/auth/provider";
 
 function initials(session: SessionInfo): string {
   const source = session.name?.trim() || session.email;
@@ -100,6 +101,15 @@ export function AccountMenu({ session }: { session: SessionInfo }) {
               <Radar size={15} className="text-slate-400" />
               Run a new audit
             </Link>
+            <Link
+              href="/reports"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+            >
+              <Bookmark size={15} className="text-slate-400" />
+              Saved reports
+            </Link>
             <button
               type="button"
               role="menuitem"
@@ -112,7 +122,9 @@ export function AccountMenu({ session }: { session: SessionInfo }) {
           </div>
 
           <p className="border-t border-white/10 px-4 py-2 text-[11px] leading-relaxed text-slate-500">
-            Preview session — stored on this device only.
+            {isSupabaseConfigured()
+              ? "Signed in securely via Supabase Auth."
+              : "Preview session — stored on this device only."}
           </p>
         </div>
       )}

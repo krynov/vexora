@@ -3,11 +3,12 @@ import Link from "next/link";
 import { ArrowRight, Check, Sparkles, X } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { proCheckoutUrl, proWaitlistHref } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Simple, transparent pricing for Vexora. Start free with 10 audits a month, upgrade for unlimited scans, PDF exports and CLI patches.",
+    "Simple, transparent pricing for Vexora. Start free with 10 audits a month. Pro is a waitlist until billing opens.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -19,12 +20,13 @@ const PLANS = [
     blurb: "Everything you need to fix your first site.",
     features: [
       "10 audits per month",
-      "All 18 audit categories",
+      "All 18 live checks",
       "Priority fixes with diffs",
-      "JSON export",
+      "PDF, JSON & Markdown export",
+      "Saved reports on this device",
       "Community support",
     ],
-    missing: ["PDF report export", "CLI patch generation"],
+    missing: [],
     cta: "Start for free",
     href: "/sign-up",
     highlight: false,
@@ -32,20 +34,19 @@ const PLANS = [
   {
     name: "Pro",
     price: "$19",
-    cadence: "per month",
-    blurb: "For teams shipping to production every week.",
+    cadence: "at launch",
+    blurb: "For teams auditing every release.",
     features: [
+      "Everything in Community",
       "Unlimited audits",
-      "All 18 audit categories",
-      "Priority fixes with diffs",
-      "PDF report export",
-      "CLI patch generation",
-      "Shareable report links",
       "Priority scan queue",
+      "Shareable report links",
+      "Team seats",
+      "Priority support",
     ],
     missing: [],
-    cta: "Go Pro",
-    href: "/sign-up",
+    cta: proCheckoutUrl ? "Subscribe to Pro" : "Join the waitlist",
+    href: proCheckoutUrl || proWaitlistHref,
     highlight: true,
   },
 ];
@@ -54,11 +55,12 @@ const COMPARISON = [
   { feature: "Live security, DNS & TLS checks", community: true, pro: true },
   { feature: "SEO, performance & accessibility", community: true, pro: true },
   { feature: "Copy-ready fix diffs", community: true, pro: true },
+  { feature: "PDF, JSON & Markdown export", community: true, pro: true },
+  { feature: "Saved reports (this device)", community: true, pro: true },
   { feature: "Audits per month", community: "10", pro: "Unlimited" },
-  { feature: "PDF report export", community: false, pro: true },
-  { feature: "CLI patch generation", community: false, pro: true },
-  { feature: "Shareable report links", community: false, pro: true },
   { feature: "Priority scan queue", community: false, pro: true },
+  { feature: "Shareable report links", community: false, pro: "At launch" },
+  { feature: "Team seats", community: false, pro: true },
 ];
 
 const FAQ = [
@@ -67,12 +69,12 @@ const FAQ = [
     a: "Yes. Community is free forever and includes ten audits a month plus the full audit engine. No card required.",
   },
   {
-    q: "Can I cancel any time?",
-    a: "Yes. Pro is month-to-month and you can cancel from your account at any time. You keep access until the end of the billing period.",
+    q: "Can I buy Pro today?",
+    a: "Not yet. Checkout is not live, so the Pro button joins a waitlist instead of taking a payment. You'll be able to subscribe and cancel monthly once billing opens.",
   },
   {
     q: "Do you offer team or open-source pricing?",
-    a: "We do. Open-source projects get Pro free, and teams of five or more get custom pricing. Email us and we'll sort it out.",
+    a: "Open-source projects get Pro free at launch, and teams of five or more get custom pricing. Email us and we'll sort it out.",
   },
 ];
 
@@ -126,7 +128,7 @@ export default function PricingPage() {
               >
                 {plan.highlight && (
                   <span className="absolute -top-3 right-7 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0A0E14]">
-                    Most popular
+                    {proCheckoutUrl ? "Pro" : "Waitlist"}
                   </span>
                 )}
                 <h2 className="text-lg font-semibold text-white">{plan.name}</h2>
@@ -167,7 +169,8 @@ export default function PricingPage() {
           </div>
 
           <p className="mt-6 text-center text-xs text-slate-400">
-            Prices in USD. Cancel any time. Open-source projects get Pro free.
+            Prices in USD. Nothing is charged today — Pro opens as a paid plan at launch.
+            Open-source projects get Pro free.
           </p>
         </section>
 

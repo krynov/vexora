@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { AuthSync } from "@/components/auth-sync";
 import { siteDescription, siteName, siteUrl, supportEmail } from "@/lib/site";
 
 const geistSans = Geist({
@@ -86,6 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth`}
     >
       <body className="min-h-full bg-[#07090e] font-sans text-[#E7E9EE] antialiased">
+        <AuthSync />
         {children}
         <script
           type="application/ld+json"

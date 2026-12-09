@@ -16,9 +16,15 @@ function normalizeUrl(input: string): string {
   return trimmed;
 }
 
-function scoreFrom(passed: number, total: number): number {
-  if (total === 0) return 0;
-  return Math.round((passed / total) * 100) / 10;
+/**
+ * A warning is half a point rather than a zero. Previously a single minor
+ * warning could drag a whole category to 0.0, which read as a false negative
+ * to anyone whose site was actually fine apart from optional hardening.
+ */
+function statusPoints(status: CheckStatus): number {
+  if (status === "pass") return 1;
+  if (status === "warn") return 0.5;
+  return 0;
 }
 
 function category(
@@ -27,23 +33,31 @@ function category(
   description: string,
   items: CheckItem[]
 ): AuditCategory {
-  const passed = items.filter((i) => i.status === "pass").length;
-  const total = items.filter((i) => i.status !== "skipped").length;
+  const scored = items.filter((i) => i.status !== "skipped");
+  const passed = scored.filter((i) => i.status === "pass").length;
+  const total = scored.length;
+  const points = scored.reduce((sum, item) => sum + statusPoints(item.status), 0);
   return {
     id,
     title,
     description,
-    score: total === 0 ? -1 : scoreFrom(passed, total),
+    score: total === 0 ? -1 : Math.round((points / total) * 100) / 10,
     passed,
     total,
     items,
   };
 }
 
-async function probe(
+interface ProbeResult {
+  ok: boolean;
+  status: number;
+  headers: Headers | null;
+}
+
+async function probeAttempt(
   url: string,
-  method: "GET" | "HEAD" | "OPTIONS" = "HEAD"
-): Promise<{ ok: boolean; status: number; headers: Headers | null }> {
+  method: "GET" | "HEAD" | "OPTIONS"
+): Promise<ProbeResult> {
   try {
     const res = await fetch(url, {
       method,
@@ -54,6 +68,33 @@ async function probe(
     return { ok: res.ok, status: res.status, headers: res.headers };
   } catch {
     return { ok: false, status: 0, headers: null };
+  }
+}
+
+async function probe(
+  url: string,
+  method: "GET" | "HEAD" | "OPTIONS" = "HEAD"
+): Promise<ProbeResult> {
+  const first = await probeAttempt(url, method);
+  // Some servers reject HEAD but serve the resource fine over GET. Retrying
+  // avoids reporting healthy links as broken.
+  if (method === "HEAD" && [403, 405, 501].includes(first.status)) {
+    return probeAttempt(url, "GET");
+  }
+  return first;
+}
+
+async function fetchText(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      headers: { "User-Agent": USER_AGENT },
+    });
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
   }
 }
 
@@ -115,23 +156,25 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   const html = await res.text();
   const responseTimeMs = Date.now() - start;
   const finalUrl = res.url || targetUrl;
+  const finalHostname = new URL(finalUrl).hostname || hostname;
+  const auditHost = finalHostname;
+  const origin = new URL(finalUrl).origin;
+  const isHttps = new URL(finalUrl).protocol === "https:";
   const $ = cheerio.load(html);
 
   const [robotsRes, sitemapRes, adsRes, dnsResult] = await Promise.all([
-    probe(`https://${hostname}/robots.txt`, "GET").then(async (r) =>
-      r.ok ? await (await fetch(`https://${hostname}/robots.txt`)).text() : null
-    ),
-    probe(`https://${hostname}/sitemap.xml`),
-    probe(`https://${hostname}/ads.txt`),
+    fetchText(`${origin}/robots.txt`),
+    probe(`${origin}/sitemap.xml`),
+    probe(`${origin}/ads.txt`),
     Promise.allSettled([
-      dns.resolveTxt(hostname),
-      dns.resolveTxt(`_dmarc.${hostname}`),
-      dns.resolveCaa(hostname),
+      dns.resolveTxt(auditHost),
+      dns.resolveTxt(`_dmarc.${auditHost}`),
+      dns.resolveCaa(auditHost),
     ]),
   ]);
 
   const [spfSettled, dmarcSettled, caaSettled] = dnsResult;
-  const tlsInfo = targetUrl.startsWith("https://") ? await getCertInfo(hostname) : null;
+  const tlsInfo = isHttps ? await getCertInfo(auditHost) : null;
   const optionsProbe = await probe(finalUrl, "OPTIONS");
 
   const categories: AuditCategory[] = [];
@@ -213,6 +256,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   const stylesheetCount = $('link[rel="stylesheet"]').length;
   const imgCount = $("img").length;
   const pageSizeKb = Math.round(Buffer.byteLength(html, "utf8") / 1024);
+  const contentEncoding = res.headers.get("content-encoding") || "";
 
   categories.push(
     category(
@@ -222,18 +266,30 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
       [
         {
           label: "Server response time",
-          status: responseTimeMs < 600 ? "pass" : responseTimeMs < 1500 ? "warn" : "fail",
+          status: responseTimeMs < 800 ? "pass" : responseTimeMs < 2000 ? "warn" : "fail",
           detail: `${responseTimeMs}ms for the initial HTML document.`,
         },
         {
           label: "HTML document weight",
-          status: pageSizeKb < 100 ? "pass" : pageSizeKb < 300 ? "warn" : "fail",
+          status: pageSizeKb < 150 ? "pass" : pageSizeKb < 400 ? "warn" : "fail",
           detail: `${pageSizeKb}KB of HTML (not counting images/scripts loaded after).`,
         },
         {
-          label: "Render-blocking resources",
-          status: stylesheetCount + scriptCount < 15 ? "pass" : "warn",
-          detail: `${scriptCount} script tag(s) and ${stylesheetCount} stylesheet(s) referenced in the document.`,
+          label: "Compression",
+          status: contentEncoding ? "pass" : "warn",
+          detail: contentEncoding
+            ? `The HTML response is compressed with ${contentEncoding}.`
+            : "No Content-Encoding header — text is being sent uncompressed.",
+        },
+        {
+          label: "Referenced scripts & stylesheets",
+          status:
+            scriptCount + stylesheetCount < 15
+              ? "pass"
+              : scriptCount + stylesheetCount < 30
+                ? "warn"
+                : "fail",
+          detail: `${scriptCount} external script(s) and ${stylesheetCount} stylesheet(s) referenced in the document.`,
         },
         {
           label: "Real-User Experience (CrUX)",
@@ -250,8 +306,14 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     category("security-headers", "Security Headers", "Real HTTP response headers that protect visitors.", [
       {
         label: "Strict-Transport-Security (HSTS)",
-        status: h.get("strict-transport-security") ? "pass" : "fail",
-        detail: h.get("strict-transport-security") || "Header not present.",
+        status: !isHttps
+          ? "skipped"
+          : h.get("strict-transport-security")
+            ? "pass"
+            : "fail",
+        detail: !isHttps
+          ? "Skipped — the page is not served over HTTPS."
+          : h.get("strict-transport-security") || "Header not present.",
       },
       {
         label: "Content-Security-Policy",
@@ -286,8 +348,8 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     category("tls", "SSL / TLS Certificate", "Live TLS handshake and certificate inspection.", [
       {
         label: "Served over HTTPS",
-        status: targetUrl.startsWith("https://") ? "pass" : "fail",
-        detail: targetUrl.startsWith("https://") ? "Confirmed." : "Site is not served over HTTPS.",
+        status: isHttps ? "pass" : "fail",
+        detail: isHttps ? "Confirmed." : "Site is not served over HTTPS.",
       },
       {
         label: "Certificate trusted",
@@ -312,18 +374,22 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   categories.push(
     category(
       "email-auth",
-      "Email Authentication (SPF/DKIM/DMARC)",
+      "Email Authentication (SPF/DMARC)",
       "Live DNS TXT record checks for domain email spoofing protection.",
       [
         {
           label: "SPF record",
-          status: spf ? "pass" : "fail",
-          detail: spf || "No v=spf1 TXT record found on the root domain.",
+          status: spf ? "pass" : "warn",
+          detail: spf
+            ? spf
+            : `No v=spf1 TXT record on ${auditHost}. Only a problem if this domain sends email.`,
         },
         {
           label: "DMARC record",
-          status: dmarc ? "pass" : "fail",
-          detail: dmarc || `No v=DMARC1 TXT record found at _dmarc.${hostname}.`,
+          status: dmarc ? "pass" : "warn",
+          detail: dmarc
+            ? dmarc
+            : `No v=DMARC1 TXT record at _dmarc.${auditHost}. Only a problem if this domain sends email.`,
         },
         {
           label: "DKIM",
@@ -364,6 +430,9 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   const riskyMethods = ["PUT", "DELETE", "TRACE", "CONNECT"].filter((m) =>
     allowHeader.toUpperCase().includes(m)
   );
+  const serverHeader = h.get("server") || "";
+  const poweredByHeader = h.get("x-powered-by") || "";
+  const leaksVersion = /\d+\.\d+/.test(serverHeader) || /\d+\.\d+/.test(poweredByHeader) || Boolean(poweredByHeader);
   categories.push(
     category("server-hardening", "Server Hardening", "Safe, read-only probes for risky HTTP methods.", [
       {
@@ -377,9 +446,13 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
             : `Allow header exposes: ${riskyMethods.join(", ")}.`,
       },
       {
-        label: "Server/X-Powered-By header",
-        status: h.get("server") || h.get("x-powered-by") ? "warn" : "pass",
-        detail: [h.get("server"), h.get("x-powered-by")].filter(Boolean).join(", ") || "Not disclosed.",
+        label: "Server version disclosure",
+        status: leaksVersion ? "warn" : "pass",
+        detail: leaksVersion
+          ? [serverHeader, poweredByHeader].filter(Boolean).join(" · ")
+          : serverHeader
+            ? `Server: ${serverHeader} (no version disclosed).`
+            : "No version banner disclosed.",
       },
     ])
   );
@@ -459,7 +532,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   );
 
   // --- Accessibility ---
-  const imgsMissingAlt = $("img").filter((_, el) => !$(el).attr("alt")).length;
+  const imgsMissingAlt = $("img").filter((_, el) => $(el).attr("alt") === undefined).length;
   categories.push(
     category(
       "accessibility",
@@ -499,7 +572,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
             return null;
           }
         })
-        .filter((d): d is string => Boolean(d) && d !== hostname)
+        .filter((d): d is string => Boolean(d) && d !== auditHost)
     )
   );
   categories.push(
@@ -522,9 +595,9 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
 
   // --- Image optimization ---
   const imgsMissingDims = $("img").filter(
-  (_, el) => !$(el).attr("width") || !$(el).attr("height")
-).length;
-const imgsLazy = $("img[loading='lazy']").length;
+    (_, el) => !$(el).attr("width") || !$(el).attr("height")
+  ).length;
+  const imgsLazy = $("img[loading='lazy']").length;
   categories.push(
     category("image-optimization", "Image Optimization", "Sizing and lazy-loading attributes.", [
       {
@@ -562,31 +635,54 @@ const imgsLazy = $("img[loading='lazy']").length;
   ).slice(0, MAX_LINKS_TO_CHECK);
 
   const linkChecks = await Promise.all(links.map((link) => probe(link, "HEAD")));
-  const brokenLinks = links.filter((_, i) => !linkChecks[i].ok || linkChecks[i].status >= 400);
+  // 401/403/405/429 usually means "blocked a bot", not "broken". Keep those
+  // separate so a firewall doesn't tank the site's score.
+  const blockedStatuses = new Set([401, 403, 405, 429]);
+  const blockedLinks = links.filter((_, i) => blockedStatuses.has(linkChecks[i].status));
+  const brokenLinks = links.filter((_, i) => {
+    const { ok, status } = linkChecks[i];
+    return !ok && status !== 0 ? status >= 400 && !blockedStatuses.has(status) : status === 0;
+  });
+
+  const linkItems: CheckItem[] = [];
+  if (links.length === 0) {
+    linkItems.push({
+      label: "Links found",
+      status: "skipped",
+      detail: "No checkable links found on the page.",
+    });
+  } else if (brokenLinks.length > 0) {
+    linkItems.push({
+      label: "Links returning an error",
+      status: "fail",
+      detail: `${brokenLinks.length}/${links.length} link(s) failed: ${brokenLinks.slice(0, 3).join(", ")}`,
+    });
+  } else if (blockedLinks.length > 0) {
+    linkItems.push({
+      label: "Links checked",
+      status: "warn",
+      detail: `${blockedLinks.length}/${links.length} link(s) blocked automated checks (401/403/429), which is common for bot protection — verify those manually.`,
+    });
+  } else {
+    linkItems.push({
+      label: "Links checked",
+      status: "pass",
+      detail: `All ${links.length} checked link(s) responded normally.`,
+    });
+  }
 
   categories.push(
     category(
       "broken-links",
       "Broken Links",
       `Live-checked ${links.length} link(s) found on the page (first ${MAX_LINKS_TO_CHECK}).`,
-      links.length === 0
-        ? [{ label: "Links found", status: "skipped", detail: "No checkable links found on the page." }]
-        : [
-            {
-              label: "Links returning an error",
-              status: brokenLinks.length === 0 ? "pass" : "fail",
-              detail:
-                brokenLinks.length === 0
-                  ? `All ${links.length} checked link(s) responded normally.`
-                  : `${brokenLinks.length}/${links.length} link(s) failed: ${brokenLinks.slice(0, 3).join(", ")}`,
-            },
-          ]
+      linkItems
     )
   );
 
   // --- Trust signals ---
   const [securityTxt, faviconLinked] = await Promise.all([
-    probe(`https://${hostname}/.well-known/security.txt`),
+    probe(`${origin}/.well-known/security.txt`),
     Promise.resolve($('link[rel*="icon"]').length > 0),
   ]);
   categories.push(
@@ -597,8 +693,10 @@ const imgsLazy = $("img[loading='lazy']").length;
       [
         {
           label: "security.txt",
-          status: securityTxt.ok ? "pass" : "warn",
-          detail: securityTxt.ok ? "Found at /.well-known/security.txt." : "Not found.",
+          status: securityTxt.ok ? "pass" : "skipped",
+          detail: securityTxt.ok
+            ? "Found at /.well-known/security.txt."
+            : "Not found — an optional disclosure policy for security researchers.",
         },
         {
           label: "Favicon",
@@ -619,24 +717,28 @@ const imgsLazy = $("img[loading='lazy']").length;
   const mentionsAiCrawlers = ["gptbot", "google-extended", "ccbot", "anthropic-ai", "claudebot"].some(
     (bot) => robotsLower.includes(bot)
   );
-  const llmsTxt = await probe(`https://${hostname}/llms.txt`);
+  const llmsTxt = await probe(`${origin}/llms.txt`);
   categories.push(
     category(
       "ai-crawler",
       "AI Crawler Readiness",
-      "Whether robots.txt and llms.txt speak to AI answer-engine crawlers.",
+      "Optional signals for AI answer-engine crawlers. Missing ones are informational, not failures.",
       [
         {
           label: "AI crawler rules in robots.txt",
-          status: mentionsAiCrawlers ? "pass" : "warn",
+          status: mentionsAiCrawlers ? "pass" : "skipped",
           detail: mentionsAiCrawlers
             ? "robots.txt has explicit rules for AI crawlers."
-            : "No GPTBot/Google-Extended/ClaudeBot rules found — default access applies.",
+            : robotsRes
+              ? "No GPTBot/Google-Extended/ClaudeBot rules — the default (allow) applies."
+              : "No robots.txt found, so there are no AI-specific rules.",
         },
         {
           label: "llms.txt",
-          status: llmsTxt.ok ? "pass" : "warn",
-          detail: llmsTxt.ok ? "Found at /llms.txt." : "Not found.",
+          status: llmsTxt.ok ? "pass" : "skipped",
+          detail: llmsTxt.ok
+            ? "Found at /llms.txt."
+            : "Not found — an emerging, optional convention for LLM-readable site summaries.",
         },
       ]
     )
@@ -644,25 +746,37 @@ const imgsLazy = $("img[loading='lazy']").length;
 
   // --- Monetization signals ---
   const adNetworkHit = /doubleclick\.net|googlesyndication|adsystem\.amazon/i.test(html);
+  const hasMonetization = adsRes.ok || adNetworkHit;
   categories.push(
     category(
       "monetization",
       "Basic Monetization Setup",
-      "ads.txt and common ad-network script detection.",
-      [
-        {
-          label: "ads.txt",
-          status: adsRes.ok ? "pass" : "warn",
-          detail: adsRes.ok ? "Found at /ads.txt." : "Not found — required if the site sells ads directly.",
-        },
-        {
-          label: "Ad network scripts",
-          status: adNetworkHit ? "pass" : "warn",
-          detail: adNetworkHit
-            ? "Detected a known ad-network script."
-            : "No known ad-network script detected on this page.",
-        },
-      ]
+      "ads.txt and common ad-network script detection. Only scored for sites that appear to run ads.",
+      hasMonetization
+        ? [
+            {
+              label: "ads.txt",
+              status: adsRes.ok ? "pass" : "warn",
+              detail: adsRes.ok
+                ? "Found at /ads.txt."
+                : "Not found — required if the site sells ads directly.",
+            },
+            {
+              label: "Ad network scripts",
+              status: adNetworkHit ? "pass" : "warn",
+              detail: adNetworkHit
+                ? "Detected a known ad-network script."
+                : "No known ad-network script detected on this page.",
+            },
+          ]
+        : [
+            {
+              label: "Ad monetization",
+              status: "skipped",
+              detail:
+                "Not applicable — no ads.txt or ad-network script detected, so there is nothing to grade here.",
+            },
+          ]
     )
   );
 
@@ -715,7 +829,7 @@ const imgsLazy = $("img[loading='lazy']").length;
   }
 
   const metaDescItem = categories.find((c) => c.id === "seo")!.items.find((i) => i.label === "Meta description");
-  if (metaDescItem?.status === "fail") {
+  if (metaDescItem?.status !== "pass") {
     fixes.push({
       categoryId: "seo",
       categoryLabel: "SEO",
@@ -739,14 +853,14 @@ const imgsLazy = $("img[loading='lazy']").length;
   }
 
   const spfItem = categories.find((c) => c.id === "email-auth")!.items.find((i) => i.label === "SPF record");
-  if (spfItem?.status === "fail") {
+  if (spfItem && spfItem.status !== "pass") {
     fixes.push({
       categoryId: "email-auth",
       categoryLabel: "Email Authentication",
       title: "Missing SPF record",
-      evidence: `No v=spf1 TXT record was found on ${hostname}, so nothing stops other servers from spoofing this domain in email.`,
+      evidence: `No v=spf1 TXT record was found on ${auditHost}. If this domain sends email, anything can currently spoof it.`,
       recommendation: "Add an SPF TXT record listing your legitimate mail senders.",
-      diff: `# DNS TXT record on ${hostname}\n+ v=spf1 include:_spf.google.com ~all`,
+      diff: `# DNS TXT record on ${auditHost}\n+ v=spf1 include:_spf.google.com ~all`,
     });
   }
 
@@ -761,17 +875,37 @@ const imgsLazy = $("img[loading='lazy']").length;
     });
   }
 
+  // Security and accessibility issues are weighted a little heavier than
+  // optional polish, but every scored category still contributes.
+  const CATEGORY_WEIGHTS: Record<string, number> = {
+    "security-headers": 1.5,
+    tls: 1.5,
+    accessibility: 1.25,
+    performance: 1.2,
+    seo: 1.1,
+    "email-auth": 1.1,
+  };
+  const scoredCategories = categories.filter((c) => c.score >= 0);
+  const totalWeight = scoredCategories.reduce(
+    (sum, c) => sum + (CATEGORY_WEIGHTS[c.id] ?? 1),
+    0
+  );
   const overallScore =
-    Math.round(
-      (categories.filter((c) => c.score >= 0).reduce((sum, c) => sum + c.score, 0) /
-        Math.max(1, categories.filter((c) => c.score >= 0).length)) *
-        10
-    ) / 10;
+    totalWeight === 0
+      ? 0
+      : Math.round(
+          (scoredCategories.reduce(
+            (sum, c) => sum + c.score * (CATEGORY_WEIGHTS[c.id] ?? 1),
+            0
+          ) /
+            totalWeight) *
+            10
+        ) / 10;
 
   return {
     requestedUrl: rawUrl,
     finalUrl,
-    hostname,
+    hostname: auditHost,
     fetchedAt: new Date().toISOString(),
     responseTimeMs,
     overallScore,

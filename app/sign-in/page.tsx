@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn, signOut } from "@/lib/auth/session";
+import {
+  isSupabaseConfigured,
+  signInWithEmailPassword,
+  startSocialSignIn,
+} from "@/lib/auth/provider";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
 import { useSession } from "@/components/use-session";
@@ -50,11 +55,20 @@ function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
+  const realAuth = isSupabaseConfigured();
 
-  function handleSocialClick(provider: "google" | "github") {
-    setSocialNotice(
-      `${provider === "google" ? "Google" : "GitHub"} single sign-on is coming soon. Use your email and password for now.`
+  async function handleSocialClick(provider: "google" | "github") {
+    setError("");
+    setSocialNotice("Opening secure sign-in…");
+    const result = await startSocialSignIn(
+      provider,
+      `${safeNextPath(params.get("next"))}${
+        params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""
+      }`
     );
+    if (!result.started) {
+      setSocialNotice(result.message ?? "Single sign-on isn't available right now.");
+    }
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -74,9 +88,18 @@ function SignInForm() {
 
     setLoading(true);
     try {
-      // Preview build: session is stored on this device (see lib/auth/session.ts).
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setSignedIn(trimmedEmail);
+      if (realAuth) {
+        const result = await signInWithEmailPassword(trimmedEmail, password);
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        setSignedIn(result.email, result.name);
+      } else {
+        // Preview build: session is stored on this device (see lib/auth/session.ts).
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        setSignedIn(trimmedEmail);
+      }
 
       const next = safeNextPath(params.get("next"));
       const targetUrl = params.get("url");
@@ -144,6 +167,13 @@ function SignInForm() {
           <p className="mt-1.5 text-sm text-[#8B93A7]">
             Welcome back — enter your details to continue.
           </p>
+
+          {!realAuth && (
+            <p className="mt-4 rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+              Preview mode: this deployment keeps accounts in this browser, not on a server. Audits
+              and exports work fully.
+            </p>
+          )}
 
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
             <div>
@@ -268,7 +298,7 @@ function SignInForm() {
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#8B93A7]">
           <ShieldCheck size={13} />
-          Your session stays on this device.
+          {realAuth ? "Secured by Supabase Auth." : "Preview session — stored on this device only."}
         </p>
 
         <p className="mt-5 text-center text-sm text-[#8B93A7]">

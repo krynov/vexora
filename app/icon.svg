@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Vexora">
-  <rect width="32" height="32" rx="8" fill="#0B0F17"/>
-  <path d="M6 8 L16 25 L26 8" fill="none" stroke="#F0B429" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M11 8 L16 16.5 L21 8" fill="none" stroke="#F0B429" stroke-opacity="0.45" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Vexora">
+  <defs>
+    <linearGradient id="v" x1="5" y1="3" x2="35" y2="37" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F9D873"/>
+      <stop offset="0.55" stop-color="#F0B429"/>
+      <stop offset="1" stop-color="#DB970A"/>
+    </linearGradient>
+  </defs>
+  <rect width="40" height="40" rx="11" fill="url(#v)"/>
+  <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="10.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.18"/>
+  <path d="M10.5 12 L20 28.5 L29.5 12" fill="none" stroke="#0A0E14" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15.5 12 L20 19.25 L24.5 12" fill="none" stroke="#0A0E14" stroke-opacity="0.42" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="30" cy="10" r="2.4" fill="#0A0E14" stroke="#F9D873" stroke-width="1.2"/>
 </svg>

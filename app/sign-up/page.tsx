@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn, signOut } from "@/lib/auth/session";
+import {
+  isSupabaseConfigured,
+  signUpWithEmailPassword,
+  startSocialSignIn,
+} from "@/lib/auth/provider";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { useSession } from "@/components/use-session";
 
@@ -54,19 +59,34 @@ function SignUpForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
+  const realAuth = isSupabaseConfigured();
 
-  function handleSocialClick(provider: "google" | "github") {
-    setSocialNotice(
-      `${provider === "google" ? "Google" : "GitHub"} single sign-on is coming soon. Use your email and password for now.`
+  async function handleSocialClick(provider: "google" | "github") {
+    setError("");
+    setSocialNotice("Opening secure sign-in…");
+    const result = await startSocialSignIn(
+      provider,
+      `${safeNextPath(params.get("next"))}${
+        params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""
+      }`
     );
+    if (!result.started) {
+      setSocialNotice(result.message ?? "Single sign-on isn't available right now.");
+    }
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setSocialNotice("");
 
     if (!name || !email || !password) {
       setError("Fill in your name, email, and password to continue.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
       return;
     }
     if (password.length < 8) {
@@ -76,9 +96,22 @@ function SignUpForm() {
 
     setLoading(true);
     try {
-      // Preview build: session is stored on this device (see lib/auth/session.ts).
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      setSignedIn(email, name);
+      if (realAuth) {
+        const result = await signUpWithEmailPassword(name.trim(), email.trim(), password);
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        if ("needsConfirmation" in result) {
+          setPendingEmail(result.email);
+          return;
+        }
+        setSignedIn(result.email, result.name);
+      } else {
+        // Preview build: session is stored on this device (see lib/auth/session.ts).
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        setSignedIn(email, name);
+      }
 
       const next = safeNextPath(params.get("next"));
       const targetUrl = params.get("url");
@@ -140,6 +173,30 @@ function SignUpForm() {
           <p className="mt-1.5 text-sm text-[#8B93A7]">
             Start scanning sites in under a minute.
           </p>
+
+          {!realAuth && (
+            <p className="mt-4 rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+              Preview mode: this deployment keeps accounts in this browser, not on a server. Audits
+              and exports work fully.
+            </p>
+          )}
+
+          {pendingEmail && (
+            <div className="mt-4 rounded-lg border border-emerald-400/25 bg-emerald-400/[0.08] p-4">
+              <p className="text-sm font-semibold text-emerald-300">Check your inbox</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                We sent a confirmation link to <span className="font-medium">{pendingEmail}</span>.
+                Open it, then come back and sign in.
+              </p>
+              <Link
+                href="/sign-in"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] hover:bg-amber-300"
+              >
+                Go to sign in
+                <ArrowRight size={13} />
+              </Link>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
             <div>
@@ -279,7 +336,7 @@ function SignUpForm() {
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#8B93A7]">
           <ShieldCheck size={13} />
-          Your session stays on this device.
+          {realAuth ? "Secured by Supabase Auth." : "Preview session — stored on this device only."}
         </p>
 
         <p className="mt-5 text-center text-sm text-[#8B93A7]">
