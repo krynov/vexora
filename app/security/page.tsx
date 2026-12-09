@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { supportEmail } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Security",
@@ -23,11 +22,11 @@ const SECTIONS = [
   },
   {
     title: "Injection and SQL safety",
-    body: "Vexora does not run raw SQL. Reports and accounts use typed data structures, and the production account path is Supabase's SDK, which uses parameterised queries under the hood. User input is validated before use; no input is concatenated into a query.",
+    body: "Vexora does not run raw SQL. Audit reports are typed data structures, user input is validated before use, and nothing is concatenated into a query. If a hosted auth provider is connected later, its SDK handles the session exchange.",
   },
   {
     title: "Account security posture",
-    body: "The current deployment uses a preview session stored in this browser. It is not a security boundary and does not claim to be. When Supabase credentials are configured, email/password and OAuth sessions are handled server-side by Supabase Auth with its standard password hashing and token rotation.",
+    body: "Sign-in currently uses a device-local session stored in this browser. It is not a security boundary and does not claim to be. Before any hosted provider is used, the browser health-checks it so a dead backend can never redirect you into a broken OAuth flow.",
   },
   {
     title: "Response security headers",
@@ -76,10 +75,10 @@ export default function SecurityPage() {
         <div className="mt-12 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-5">
           <h2 className="text-sm font-semibold text-amber-200">Reporting a vulnerability</h2>
           <p className="mt-2 text-sm leading-relaxed text-slate-300">
-            Found something? Email{" "}
-            <a href={`mailto:${supportEmail}`} className="font-medium text-amber-300 hover:text-amber-200">
-              {supportEmail}
-            </a>{" "}
+            Found something?{" "}
+            <Link href="/contact" className="font-medium text-amber-300 hover:text-amber-200">
+              Report it privately
+            </Link>{" "}
             with steps to reproduce. Please don&apos;t test against sites you don&apos;t own.
           </p>
         </div>

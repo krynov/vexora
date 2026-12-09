@@ -11,6 +11,40 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+/**
+ * A configured URL is not the same as a working backend. A previously deployed
+ * Supabase URL no longer resolved, so social sign-in sent people to a dead host.
+ * Probe the public health endpoint once per page load and fall back to the
+ * clearly-labelled device session instead of starting a broken redirect.
+ */
+let backendHealth: Promise<boolean> | null = null;
+
+export function checkAuthBackend(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return Promise.resolve(false);
+  if (backendHealth) return backendHealth;
+
+  backendHealth = (async () => {
+    const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    try {
+      const response = await fetch(`${base}/auth/v1/health`, {
+        cache: "no-store",
+        signal: controller.signal,
+        headers: key ? { apikey: key, Authorization: `Bearer ${key}` } : undefined,
+      });
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timeout);
+    }
+  })();
+
+  return backendHealth;
+}
+
 export type AuthResult =
   | { ok: true; email: string; name?: string }
   | { ok: false; message: string };
@@ -37,7 +71,15 @@ export async function startSocialSignIn(
   if (!isSupabaseConfigured()) {
     return {
       started: false,
-      message: `${provider === "google" ? "Google" : "GitHub"} sign-in turns on once this deployment is connected to a Supabase project. Email sign-in works now.`,
+      message: `${provider === "google" ? "Google" : "GitHub"} sign-in turns on once an auth provider is connected. Email sign-in works now.`,
+    };
+  }
+
+  if (!(await checkAuthBackend())) {
+    return {
+      started: false,
+      message:
+        "The sign-in service is unreachable right now. Use email sign-in in preview mode below, or try again later.",
     };
   }
 
@@ -57,6 +99,13 @@ export async function sendPasswordResetEmail(email: string): Promise<AuthResult>
     return {
       ok: false,
       message: "Automated password reset isn't configured on this deployment yet.",
+    };
+  }
+  if (!(await checkAuthBackend())) {
+    return {
+      ok: false,
+      message:
+        "The sign-in service is unreachable right now, so reset emails can't be sent. Use the contact page and we'll help you get back in.",
     };
   }
   try {

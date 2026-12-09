@@ -48,7 +48,7 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
     <div className={compact ? "w-full" : "w-full max-w-xl"}>
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 shadow-2xl shadow-black/40 backdrop-blur-xl sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2 shadow-2xl shadow-black/40 backdrop-blur-xl transition focus-within:border-amber-400/40 focus-within:ring-2 focus-within:ring-amber-400/15 sm:flex-row sm:items-center"
       >
         <div className="relative flex-1">
           <Globe
@@ -68,7 +68,7 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+          className="ux-press group inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? (
             <>
@@ -78,7 +78,7 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
           ) : (
             <>
               Run free audit
-              <ArrowRight size={16} />
+              <ArrowRight size={16} className="ux-arrow" />
             </>
           )}
         </button>

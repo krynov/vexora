@@ -119,10 +119,10 @@ export function SiteNav() {
 
           <Link
             href="/#audit"
-            className="group inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+            className="ux-press group inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
           >
             Run free audit
-            <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight size={15} className="ux-arrow" />
           </Link>
 
           {status === "ready" && session && <AccountMenu session={session} />}
@@ -152,7 +152,7 @@ export function SiteNav() {
             ref={menuRef}
             id="mobile-menu"
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl md:hidden"
+            className="ux-pop fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl md:hidden"
           >
             <div className="flex flex-col gap-1">
               {NAV_LINKS.map((link) => {
@@ -194,6 +194,17 @@ export function SiteNav() {
                     </p>
                     <p className="truncate text-xs text-slate-400">{session.email}</p>
                   </div>
+                  <Link
+                    href="/settings"
+                    onClick={() => setOpen(false)}
+                    className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                      pathname === "/settings"
+                        ? "bg-white/[0.06] text-white"
+                        : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    Settings
+                  </Link>
                   <Link
                     href="/#audit"
                     onClick={() => setOpen(false)}

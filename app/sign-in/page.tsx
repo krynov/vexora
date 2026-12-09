@@ -5,11 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn, signOut } from "@/lib/auth/session";
-import {
-  isSupabaseConfigured,
-  signInWithEmailPassword,
-  startSocialSignIn,
-} from "@/lib/auth/provider";
+import { signInWithEmailPassword, startSocialSignIn } from "@/lib/auth/provider";
+import { useAuthMode } from "@/lib/auth/use-auth-mode";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
 import { useSession } from "@/components/use-session";
@@ -55,7 +52,7 @@ function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
-  const realAuth = isSupabaseConfigured();
+  const { checking: authChecking, real: realAuth } = useAuthMode();
 
   async function handleSocialClick(provider: "google" | "github") {
     setError("");
@@ -75,6 +72,11 @@ function SignInForm() {
     e.preventDefault();
     setError("");
     setSocialNotice("");
+
+    if (authChecking) {
+      setError("Still checking the sign-in service. Try again in a second.");
+      return;
+    }
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
@@ -135,7 +137,7 @@ function SignInForm() {
           </Link>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
+        <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           {sessionStatus === "ready" && session && (
             <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
               <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
@@ -168,10 +170,17 @@ function SignInForm() {
             Welcome back — enter your details to continue.
           </p>
 
-          {!realAuth && (
+          {authChecking && (
+            <p className="mt-4 flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-slate-400">
+              <Loader2 size={13} className="animate-spin" />
+              Checking the sign-in service…
+            </p>
+          )}
+
+          {!authChecking && !realAuth && (
             <p className="mt-4 rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
-              Preview mode: this deployment keeps accounts in this browser, not on a server. Audits
-              and exports work fully.
+              The hosted sign-in service is unavailable, so this page is using a device-local
+              preview session. Audits and exports still work; accounts stay in this browser.
             </p>
           )}
 
@@ -247,10 +256,15 @@ function SignInForm() {
 
             <button
               type="submit"
-              disabled={loading}
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={loading || authChecking}
+              className="ux-press mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? (
+              {authChecking ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Checking service
+                </>
+              ) : loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
                   Signing in
@@ -274,7 +288,7 @@ function SignInForm() {
             <button
               type="button"
               onClick={() => handleSocialClick("google")}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+              className="ux-press inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
             >
               <GoogleIcon className="h-4 w-4" />
               Google
@@ -282,7 +296,7 @@ function SignInForm() {
             <button
               type="button"
               onClick={() => handleSocialClick("github")}
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+              className="ux-press inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
             >
               <GithubIcon className="h-4 w-4" />
               GitHub
@@ -298,7 +312,11 @@ function SignInForm() {
 
         <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-[#8B93A7]">
           <ShieldCheck size={13} />
-          {realAuth ? "Secured by Supabase Auth." : "Preview session — stored on this device only."}
+          {authChecking
+            ? "Checking the sign-in service…"
+            : realAuth
+              ? "Secured by Supabase Auth."
+              : "Preview session — stored on this device only."}
         </p>
 
         <p className="mt-5 text-center text-sm text-[#8B93A7]">

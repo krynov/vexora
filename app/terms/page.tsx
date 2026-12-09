@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { supportEmail } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms",
@@ -76,10 +75,10 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-white">Contact</h2>
             <p className="mt-2">
-              Questions about these terms: {" "}
-              <a href={`mailto:${supportEmail}`} className="font-medium text-amber-300 hover:text-amber-200">
-                {supportEmail}
-              </a>
+              Questions about these terms?{" "}
+              <Link href="/contact" className="font-medium text-amber-300 hover:text-amber-200">
+                Get in touch
+              </Link>
               .
             </p>
           </section>

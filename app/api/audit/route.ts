@@ -9,9 +9,26 @@ export const dynamic = "force-dynamic";
 const MAX_URL_LENGTH = 2048;
 
 function clientKey(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]!.trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
+  // Prefer the headers the platform sets itself. Falling back to the first
+  // X-Forwarded-For hop keeps local development and other hosts working.
+  const candidates = [
+    req.headers.get("x-real-ip"),
+    req.headers.get("cf-connecting-ip"),
+    req.headers.get("x-vercel-forwarded-for"),
+    req.headers.get("x-forwarded-for")?.split(",")[0],
+  ];
+  for (const candidate of candidates) {
+    if (candidate?.trim()) return candidate.trim();
+  }
+  return "unknown";
+}
+
+function minuteHeaders(remaining: number): Record<string, string> {
+  return {
+    "Cache-Control": "no-store",
+    "X-RateLimit-Limit": "10",
+    "X-RateLimit-Remaining": String(Math.max(0, remaining)),
+  };
 }
 
 export async function POST(req: Request) {
@@ -32,8 +49,8 @@ export async function POST(req: Request) {
       {
         status: 429,
         headers: {
+          ...minuteHeaders(0),
           "Retry-After": String(perMinute.retryAfter),
-          "X-RateLimit-Remaining": "0",
         },
       }
     );
@@ -45,7 +62,13 @@ export async function POST(req: Request) {
       {
         error: "You've reached the daily audit limit for this connection. Try again tomorrow.",
       },
-      { status: 429, headers: { "Retry-After": String(perDay.retryAfter) } }
+      {
+        status: 429,
+        headers: {
+          "Cache-Control": "no-store",
+          "Retry-After": String(perDay.retryAfter),
+        },
+      }
     );
   }
 
@@ -74,7 +97,7 @@ export async function POST(req: Request) {
 
   try {
     const result = await runAudit(target);
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: minuteHeaders(perMinute.remaining) });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json(

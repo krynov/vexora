@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { setSignedIn } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/auth/provider";
+import { checkAuthBackend } from "@/lib/auth/provider";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
 
@@ -18,8 +18,8 @@ function CallbackContent() {
     let cancelled = false;
 
     async function finish() {
-      if (!isSupabaseConfigured()) {
-        router.replace("/sign-in");
+      if (!(await checkAuthBackend())) {
+        if (!cancelled) setError("The sign-in service is unreachable right now. Use email sign-in instead.");
         return;
       }
 

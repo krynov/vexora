@@ -221,6 +221,9 @@ function AuditContent() {
   const [fetched, setFetched] = useState<AuditResult | null>(null);
   const [fetchError, setFetchError] = useState("");
   const [doneKey, setDoneKey] = useState("");
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [retryAt, setRetryAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   const usingSaved = Boolean(savedId);
   const fetchKey = !usingSaved && url ? url : "";
@@ -264,7 +267,19 @@ function AuditContent() {
     })
       .then(async (res) => {
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Audit failed.");
+        const remainingHeader = res.headers.get("X-RateLimit-Remaining");
+        if (remainingHeader !== null && !Number.isNaN(Number(remainingHeader))) {
+          setRemaining(Number(remainingHeader));
+        }
+        if (!res.ok) {
+          const retryAfter = Number(res.headers.get("Retry-After") ?? 0);
+          if (res.status === 429 && retryAfter > 0) {
+            const resetAt = Date.now();
+            setNow(resetAt);
+            setRetryAt(resetAt + retryAfter * 1000);
+          }
+          throw new Error(data.error || "Audit failed.");
+        }
         return data as AuditResult;
       })
       .then((data) => {
@@ -285,6 +300,14 @@ function AuditContent() {
       controller.abort();
     };
   }, [url, savedId, router]);
+
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [retryAt]);
+
+  const retryIn = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
 
   return (
     <div className="min-h-screen bg-[#0A0E14] text-[#E7E9EE]">
@@ -334,15 +357,25 @@ function AuditContent() {
           )}
 
           {!loading && error && (
-            <div className="mx-auto mt-16 max-w-xl rounded-xl border border-rose-400/20 bg-rose-400/5 p-6 text-center">
+            <div
+              aria-live="polite"
+              className="mx-auto mt-16 max-w-xl rounded-xl border border-rose-400/20 bg-rose-400/5 p-6 text-center"
+            >
               <p className="text-sm text-rose-300">{error}</p>
-              <Link
-                href="/#audit"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
-              >
-                Try another URL
-                <ArrowRight size={15} />
-              </Link>
+              {retryIn > 0 ? (
+                <p className="mt-4 inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-300">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
+                  Rate limit resets in {retryIn}s
+                </p>
+              ) : (
+                <Link
+                  href="/#audit"
+                  className="ux-press group mt-4 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
+                >
+                  Try another URL
+                  <ArrowRight size={15} className="ux-arrow" />
+                </Link>
+              )}
             </div>
           )}
 
@@ -360,7 +393,8 @@ function AuditContent() {
                     </h1>
                     <p className="mt-2 text-sm text-[#8B93A7]">
                       Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked
-                      live against this URL.
+                      live
+                      {remaining !== null ? ` · ${remaining} scan${remaining === 1 ? "" : "s"} left this minute` : ""}.
                     </p>
                     <ReportActions result={result} />
                   </div>

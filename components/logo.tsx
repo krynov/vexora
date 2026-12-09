@@ -80,7 +80,7 @@ export function Logo({
     <Link
       href="/"
       onClick={handleClick}
-      className={`inline-flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 ${className}`}
+      className={`inline-flex items-center gap-2.5 rounded-md transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 ${className}`}
       aria-label="Vexora — home"
     >
       <LogoMark className={markClassName} />

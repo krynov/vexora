@@ -71,3 +71,132 @@ details > summary::-webkit-details-marker {
   outline: 2px solid rgba(240, 180, 41, 0.7);
   outline-offset: 2px;
 }
+
+/* ---------------------------------------------------------------------------
+   Micro-interactions
+   Small, shared motions so hover/focus/press feel intentional instead of abrupt.
+   --------------------------------------------------------------------------- */
+
+@keyframes vexora-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vexora-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ux-enter {
+  animation: vexora-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ux-pop {
+  animation: vexora-pop-in 0.2s ease-out both;
+}
+
+.ux-delay-1 {
+  animation-delay: 0.07s;
+}
+.ux-delay-2 {
+  animation-delay: 0.14s;
+}
+.ux-delay-3 {
+  animation-delay: 0.21s;
+}
+
+/* Cards that lift toward the pointer. */
+.ux-lift {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.ux-lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+}
+
+/* Buttons that dip slightly when pressed. */
+.ux-press {
+  transition:
+    transform 0.14s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.ux-press:hover {
+  transform: translateY(-1px);
+}
+
+.ux-press:active {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Arrow that nudges forward when its group is hovered. */
+.ux-arrow {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .ux-arrow,
+.group:focus-visible .ux-arrow {
+  transform: translateX(3px);
+}
+
+/* Animated underline for quiet text links. */
+.ux-underline {
+  position: relative;
+}
+
+.ux-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ux-underline:hover::after,
+.ux-underline:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Respect the visitor's motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ux-lift:hover,
+  .ux-press:hover,
+  .ux-press:active {
+    transform: none;
+  }
+}

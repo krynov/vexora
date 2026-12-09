@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { supportEmail } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy",
@@ -40,9 +39,9 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-semibold text-white">What stays in your browser</h2>
             <p className="mt-2">
-              The preview sign-in session and any reports you save are kept in this browser&apos;s
+              Your device sign-in session and any reports you save are kept in this browser&apos;s
               local storage. They are not uploaded to a Vexora account database today. Clearing site
-              data removes them, and the Saved reports page lets you delete them individually.
+              data removes them, and Settings lets you export or delete them at any time.
             </p>
           </section>
 
@@ -60,7 +59,8 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-semibold text-white">Accounts and payments</h2>
             <p className="mt-2">
               Paid billing is not active. Pricing shows a waitlist until checkout is configured. If
-              you join the waitlist by email, we use your address only to reply about access.
+              you join the waitlist, we only use the details you choose to share to reply about
+              access.
             </p>
           </section>
 
@@ -76,10 +76,10 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-semibold text-white">Contact</h2>
             <p className="mt-2">
-              Privacy questions: {" "}
-              <a href={`mailto:${supportEmail}`} className="font-medium text-amber-300 hover:text-amber-200">
-                {supportEmail}
-              </a>
+              Privacy questions?{" "}
+              <Link href="/contact" className="font-medium text-amber-300 hover:text-amber-200">
+                Get in touch
+              </Link>
               .
             </p>
           </section>

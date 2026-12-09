@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { ArrowUpRight, Mail, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, MessageCircle, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { BackToTop } from "@/components/back-to-top";
 import { FooterAccountLinks } from "@/components/footer-account-links";
-import { supportEmail } from "@/lib/site";
+import { contactHref } from "@/lib/site";
 
 const PRODUCT_LINKS = [
   { label: "Features", href: "/features" },
@@ -27,12 +27,11 @@ export function SiteFooter() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
-              Live security, SEO and performance audits with fixes you can ship — not another
-              dashboard of vague warnings.
+              Live security, SEO and performance audits with fixes you can ship.
             </p>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              All systems operational
+              Privacy-first by design
             </div>
             <a
               href="https://github.com/krynov/vexora"
@@ -80,13 +79,13 @@ export function SiteFooter() {
                 </li>
               ))}
               <li>
-                <a
-                  href={`mailto:${supportEmail}`}
+                <Link
+                  href={contactHref}
                   className="inline-flex items-center gap-1.5 text-sm text-slate-400 transition-colors hover:text-white"
                 >
-                  <Mail size={14} />
+                  <MessageCircle size={14} />
                   Contact
-                </a>
+                </Link>
               </li>
             </ul>
           </div>

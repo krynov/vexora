@@ -18,7 +18,7 @@ import {
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
-import { supportEmail, proWaitlistHref } from "@/lib/site";
+import { proWaitlistHref } from "@/lib/site";
 
 const STATS = [
   { value: "18", label: "live check areas" },
@@ -118,19 +118,19 @@ const PLANS = [
 const FAQ = [
   {
     q: "Does Vexora really scan my site live?",
-    a: "Yes. Every audit fetches your URL and inspects the real headers, DNS records and TLS handshake. Nothing is mocked or cached.",
+    a: "Yes. Every audit fetches your URL and inspects real headers, DNS and TLS. Nothing is mocked.",
   },
   {
     q: "Will it change my website?",
-    a: "Never. Scans are read-only. You get the exact code to apply yourself.",
+    a: "Never. Scans are read-only; you apply the fixes yourself.",
   },
   {
     q: "Do I need to install anything?",
-    a: "No. Paste a URL and you're done — exports work straight from the browser.",
+    a: "No. Paste a URL — exports work straight from the browser.",
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever with ten audits a month. Pro is a waitlist until billing opens, so nothing is charged today.",
+    a: "Community is free forever with ten audits a month. Pro is a waitlist until billing opens.",
   },
 ];
 
@@ -160,7 +160,7 @@ export default function HomePage() {
         />
 
         <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
+          <div className="ux-enter mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
               <Sparkles size={14} />
               Live audits in about 15 seconds
@@ -175,8 +175,7 @@ export default function HomePage() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl text-balance text-base leading-relaxed text-slate-400 sm:text-lg">
-              Live security, SEO and performance audits — with the exact fix to ship. No guesswork,
-              no stale reports.
+              Live security, SEO and performance audits — plus the exact fix to ship.
             </p>
 
             <div id="audit" className="mt-9 flex flex-col items-center">
@@ -219,8 +218,7 @@ export default function HomePage() {
               One scan. The whole picture.
             </h2>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              18 areas, each backed by a real request. Findings are graded, explained and paired
-              with a fix.
+              18 checks, each backed by a real request. Graded, explained, and paired with a fix.
             </p>
           </div>
 
@@ -228,9 +226,9 @@ export default function HomePage() {
             {FEATURES.map(({ icon: Icon, title, body }) => (
               <div
                 key={title}
-                className="group rounded-2xl border border-white/10 bg-white/[0.02] p-6 transition-colors hover:border-amber-400/30 hover:bg-white/[0.04]"
+                className="ux-lift group rounded-2xl border border-white/10 bg-white/[0.02] p-6 hover:border-amber-400/30 hover:bg-white/[0.04]"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400 transition-colors group-hover:bg-amber-400/15">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400 transition-all duration-200 group-hover:scale-105 group-hover:bg-amber-400/15">
                   <Icon size={20} />
                 </div>
                 <h3 className="mt-4 text-base font-semibold text-white">{title}</h3>
@@ -253,14 +251,14 @@ export default function HomePage() {
                 From URL to patch in three steps.
               </h2>
               <p className="mt-3 max-w-md text-base leading-relaxed text-slate-400">
-                No dashboards to learn, no agent to deploy. We measure; you ship.
+                No dashboards to learn. We measure; you ship.
               </p>
               <Link
                 href="/sample-report"
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400 hover:text-amber-300"
+                className="ux-underline group mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-amber-400 hover:text-amber-300"
               >
                 See a sample report
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="ux-arrow" />
               </Link>
             </div>
 
@@ -268,7 +266,7 @@ export default function HomePage() {
               {STEPS.map((step, index) => (
                 <li
                   key={step.title}
-                  className="flex gap-4 rounded-2xl border border-white/10 bg-[#07090e] p-5"
+                  className="ux-lift flex gap-4 rounded-2xl border border-white/10 bg-[#07090e] p-5 hover:border-white/20"
                 >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-400/10 text-sm font-bold text-amber-400">
                     {index + 1}
@@ -343,8 +341,7 @@ export default function HomePage() {
                 Reports that read like a to-do list.
               </h2>
               <p className="mt-3 text-base leading-relaxed text-slate-400">
-                Every category breaks down into pass, warn and fail checks. Priority fixes sit on
-                top with evidence and a copy-ready diff.
+                Pass, warn and fail checks — with priority fixes on top, evidence included.
               </p>
               <ul className="mt-6 space-y-3">
                 {[
@@ -361,10 +358,10 @@ export default function HomePage() {
               </ul>
               <Link
                 href="/sample-report"
-                className="mt-7 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.06]"
+                className="ux-press group mt-7 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.06]"
               >
                 Open the sample report
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="ux-arrow" />
               </Link>
             </div>
           </div>
@@ -382,7 +379,7 @@ export default function HomePage() {
               Start free. Upgrade when you ship more.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-400">
-              Same audit engine on every plan. Pro billing opens soon — join the waitlist today.
+              Same engine on every plan. Pro opens at launch.
             </p>
           </div>
 
@@ -390,10 +387,10 @@ export default function HomePage() {
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
-                className={`relative rounded-2xl border p-7 ${
+                className={`ux-lift relative rounded-2xl border p-7 ${
                   plan.highlight
                     ? "border-amber-400/40 bg-gradient-to-b from-amber-400/[0.08] to-transparent"
-                    : "border-white/10 bg-white/[0.02]"
+                    : "border-white/10 bg-white/[0.02] hover:border-white/20"
                 }`}
               >
                 {plan.highlight && (
@@ -417,14 +414,14 @@ export default function HomePage() {
                 </ul>
                 <Link
                   href={plan.href}
-                  className={`mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+                  className={`ux-press group mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold ${
                     plan.highlight
                       ? "bg-amber-400 text-[#0A0E14] hover:bg-amber-300"
                       : "border border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]"
                   }`}
                 >
                   {plan.cta}
-                  <ArrowRight size={15} />
+                  <ArrowRight size={15} className="ux-arrow" />
                 </Link>
               </div>
             ))}
@@ -444,7 +441,7 @@ export default function HomePage() {
 
           <div className="mt-10 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
             {FAQ.map((item) => (
-              <details key={item.q} className="group px-6 py-5">
+              <details key={item.q} className="group px-6 py-5 transition-colors hover:bg-white/[0.015]">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white">
                   {item.q}
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-transform group-open:rotate-45">
@@ -471,22 +468,22 @@ export default function HomePage() {
               Find out what your site is hiding.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              One free scan. Real findings, real fixes, exportable in a click.
+              One free scan. Real findings, ready-to-ship fixes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
                 href="/#audit"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+                className="ux-press group inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
               >
                 Run a free audit
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="ux-arrow" />
               </Link>
-              <a
-                href={`mailto:${supportEmail}`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.07]"
+              <Link
+                href="/contact"
+                className="ux-press inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.07]"
               >
                 Contact support
-              </a>
+              </Link>
             </div>
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-slate-400">

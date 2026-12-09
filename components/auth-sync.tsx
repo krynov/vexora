@@ -2,20 +2,20 @@
 
 import { useEffect } from "react";
 import { clearLocalSession, setSignedIn } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/auth/provider";
+import { checkAuthBackend } from "@/lib/auth/provider";
 
 /**
- * Keeps the local UI session in sync with Supabase Auth when real auth is
- * configured. In preview mode (no Supabase env vars) this does nothing.
+ * Keeps the local UI session in sync with the hosted auth provider. The
+ * provider is health-checked first so a dead backend never starts a broken
+ * listener; in that case the device-local session stays in charge.
  */
 export function AuthSync() {
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-
     let unsubscribe = () => {};
 
     void (async () => {
       try {
+        if (!(await checkAuthBackend())) return;
         const { supabase } = await import("@/lib/supabase");
 
         const { data } = await supabase.auth.getSession();

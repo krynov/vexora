@@ -68,9 +68,7 @@ export const metadata: Metadata = {
     },
   },
   manifest: "/manifest.webmanifest",
-  other: {
-    "contact:email": supportEmail,
-  },
+  ...(supportEmail ? { other: { "contact:email": supportEmail } } : {}),
 };
 
 export const viewport: Viewport = {
@@ -101,7 +99,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   name: siteName,
                   url: siteUrl,
                   logo: `${siteUrl}/icon.svg`,
-                  email: supportEmail,
+                  ...(supportEmail ? { email: supportEmail } : {}),
                   description: siteDescription,
                 },
                 {

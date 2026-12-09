@@ -55,6 +55,20 @@ export function setSignedIn(email: string, name?: string): void {
   notify();
 }
 
+/** Update the display name on the existing device session. */
+export function updateSessionName(name: string): SessionInfo | null {
+  if (typeof window === "undefined") return null;
+  const current = getSession();
+  if (!current) return null;
+  const next: SessionInfo = {
+    ...current,
+    name: name.trim() || undefined,
+  };
+  window.localStorage.setItem(SESSION_KEY, JSON.stringify(next));
+  notify();
+  return next;
+}
+
 /** Clear only the local mirror. Used by the Supabase auth-state listener. */
 export function clearLocalSession(): void {
   if (typeof window === "undefined") return;

@@ -74,7 +74,7 @@ const FAQ = [
   },
   {
     q: "Do you offer team or open-source pricing?",
-    a: "Open-source projects get Pro free at launch, and teams of five or more get custom pricing. Email us and we'll sort it out.",
+    a: "Open-source projects get Pro free at launch, and teams of five or more get custom pricing. Get in touch and we'll sort it out.",
   },
 ];
 
@@ -120,10 +120,10 @@ export default function PricingPage() {
             {PLANS.map((plan) => (
               <div
                 key={plan.name}
-                className={`relative flex flex-col rounded-2xl border p-7 sm:p-8 ${
+                className={`ux-lift relative flex flex-col rounded-2xl border p-7 sm:p-8 ${
                   plan.highlight
                     ? "border-amber-400/40 bg-gradient-to-b from-amber-400/[0.09] to-transparent"
-                    : "border-white/10 bg-white/[0.02]"
+                    : "border-white/10 bg-white/[0.02] hover:border-white/20"
                 }`}
               >
                 {plan.highlight && (
@@ -155,14 +155,14 @@ export default function PricingPage() {
 
                 <Link
                   href={plan.href}
-                  className={`mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+                  className={`ux-press group mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold ${
                     plan.highlight
                       ? "bg-amber-400 text-[#0A0E14] hover:bg-amber-300"
                       : "border border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]"
                   }`}
                 >
                   {plan.cta}
-                  <ArrowRight size={15} />
+                  <ArrowRight size={15} className="ux-arrow" />
                 </Link>
               </div>
             ))}
@@ -218,7 +218,7 @@ export default function PricingPage() {
           </h2>
           <div className="mt-6 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
             {FAQ.map((item) => (
-              <details key={item.q} className="group px-6 py-5">
+              <details key={item.q} className="group px-6 py-5 transition-colors hover:bg-white/[0.015]">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white">
                   {item.q}
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-transform group-open:rotate-45">
@@ -241,10 +241,10 @@ export default function PricingPage() {
             </p>
             <Link
               href="/#audit"
-              className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+              className="ux-press group mt-6 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
             >
               Run a free audit
-              <ArrowRight size={16} />
+              <ArrowRight size={16} className="ux-arrow" />
             </Link>
           </div>
         </section>

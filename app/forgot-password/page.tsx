@@ -4,8 +4,8 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Loader2, Mail, MessageSquare } from "lucide-react";
 import { LogoMark } from "@/components/logo";
-import { isSupabaseConfigured, sendPasswordResetEmail } from "@/lib/auth/provider";
-import { supportEmail } from "@/lib/site";
+import { sendPasswordResetEmail } from "@/lib/auth/provider";
+import { useAuthMode } from "@/lib/auth/use-auth-mode";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -13,11 +13,15 @@ export default function ForgotPasswordPage() {
   const [submitted, setSubmitted] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
-  const realAuth = isSupabaseConfigured();
+  const { checking: authChecking, real: realAuth } = useAuthMode();
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    if (authChecking) {
+      setError("Still checking the sign-in service. Try again in a second.");
+      return;
+    }
     const trimmed = email.trim();
     if (!trimmed) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
@@ -65,7 +69,7 @@ export default function ForgotPasswordPage() {
           </Link>
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
+        <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           <h1 className="text-xl font-semibold text-white">Reset your password</h1>
           <p className="mt-1.5 text-sm text-[#8B93A7]">
             Enter the email on your account and we&apos;ll help you get back in.
@@ -96,27 +100,39 @@ export default function ForgotPasswordPage() {
                 Email delivery is off for now
               </p>
               <p className="mt-2 text-sm leading-relaxed text-[#C6CAD6]">
-                This preview deployment doesn&apos;t send reset emails. Email us from{" "}
-                <span className="text-white">{email.trim()}</span> and we&apos;ll help you get back
-                in.
+                This preview deployment doesn&apos;t send reset emails. Because accounts stay in
+                this browser, the fastest fix is to create a fresh account with{" "}
+                <span className="text-white">{email.trim()}</span> — or contact support.
               </p>
-              <a
-                href={`mailto:${supportEmail}?subject=${encodeURIComponent(
-                  "Password reset request"
-                )}&body=${encodeURIComponent(`Hi, please help me reset the password for ${email.trim()}.`)}`}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
-              >
-                Email support
-                <ArrowRight size={15} />
-              </a>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Link
+                  href="/sign-up"
+                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+                >
+                  Create account
+                  <ArrowRight size={15} />
+                </Link>
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-white/10 px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+                >
+                  Contact support
+                </Link>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
               {error && <p className="text-sm text-rose-300">{error}</p>}
-              {!realAuth && (
+              {authChecking && (
+                <p className="flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-slate-400">
+                  <Loader2 size={13} className="animate-spin" />
+                  Checking the sign-in service…
+                </p>
+              )}
+              {!authChecking && !realAuth && (
                 <p className="rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
-                  Preview mode: accounts stay in this browser. With Supabase configured, reset links
-                  are emailed automatically.
+                  Preview mode: accounts stay in this browser, so there is no stored password to
+                  reset. You can create a fresh account in seconds.
                 </p>
               )}
               <div>
@@ -144,10 +160,15 @@ export default function ForgotPasswordPage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || authChecking}
                 className="inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? (
+                {authChecking ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Checking service
+                  </>
+                ) : loading ? (
                   <>
                     <Loader2 size={16} className="animate-spin" />
                     Checking

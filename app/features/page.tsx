@@ -106,14 +106,14 @@ export default function FeaturesPage() {
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <Link
                   href="/#audit"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+                  className="ux-press group inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
                 >
                   Run a free audit
-                  <ArrowRight size={16} />
+                  <ArrowRight size={16} className="ux-arrow" />
                 </Link>
                 <Link
                   href="/methodology"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.07]"
+                  className="ux-press inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.07]"
                 >
                   Read the methodology
                 </Link>
@@ -127,9 +127,9 @@ export default function FeaturesPage() {
             {FEATURES.map(({ icon: Icon, title, body, points }) => (
               <div
                 key={title}
-                className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 transition-colors hover:border-amber-400/30"
+                className="ux-lift group rounded-2xl border border-white/10 bg-white/[0.02] p-6 hover:border-amber-400/30"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400 transition-transform duration-200 group-hover:scale-105">
                   <Icon size={20} />
                 </div>
                 <h2 className="mt-4 text-base font-semibold text-white">{title}</h2>
@@ -180,10 +180,10 @@ export default function FeaturesPage() {
           </p>
           <Link
             href="/#audit"
-            className="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] transition-colors hover:bg-amber-300"
+            className="ux-press group mt-6 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
           >
             Run a free audit
-            <ArrowRight size={16} />
+            <ArrowRight size={16} className="ux-arrow" />
           </Link>
         </section>
       </main>

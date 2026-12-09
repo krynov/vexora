@@ -31,6 +31,11 @@ export function FooterAccountLinks() {
         </p>
         <ul className="mt-3 space-y-2.5">
           <li>
+            <Link href="/settings" className={linkClass}>
+              Account settings
+            </Link>
+          </li>
+          <li>
             <Link href="/#audit" className={linkClass}>
               Run an audit
             </Link>
