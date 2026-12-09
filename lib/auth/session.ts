@@ -79,10 +79,24 @@ export function clearLocalSession(): void {
 export function signOut(): void {
   clearLocalSession();
 
-  // If real Supabase auth is configured, also clear the server-side session.
-  // Fire-and-forget so existing sync call sites keep working.
+  // If a hosted provider is configured, also clear its session. Fire-and-forget
+  // so existing sync call sites keep working.
   void (async () => {
     if (typeof window === "undefined") return;
+
+    if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_APP_ID) {
+      try {
+        const [{ auth }, { signOut: firebaseSignOut }] = await Promise.all([
+          import("@/lib/firebase"),
+          import("firebase/auth"),
+        ]);
+        await firebaseSignOut(auth);
+      } catch {
+        // Local session is already cleared; nothing else to do.
+      }
+      return;
+    }
+
     try {
       const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;

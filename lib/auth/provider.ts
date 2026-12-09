@@ -1,8 +1,18 @@
-import type { User } from "@supabase/supabase-js";
+import type { User as SupabaseUser } from "@supabase/supabase-js";
 
-// Real accounts activate automatically when Supabase env vars are present at
-// build time. Without them the app keeps its clearly-labelled device-local
-// preview session instead of pretending to be a backend.
+// Firebase is the primary auth provider. Supabase stays as a fallback for
+// deployments that still have those env vars. Without either backend the app
+// keeps its clearly-labelled device-local preview session instead of pretending
+// to have a server.
+
+export function isFirebaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() &&
+      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() &&
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() &&
+      process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim()
+  );
+}
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -11,15 +21,27 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+export function isAuthConfigured(): boolean {
+  return isFirebaseConfigured() || isSupabaseConfigured();
+}
+
+export function authProviderName(): "Firebase" | "Supabase" | null {
+  if (isFirebaseConfigured()) return "Firebase";
+  if (isSupabaseConfigured()) return "Supabase";
+  return null;
+}
+
 /**
  * A configured URL is not the same as a working backend. A previously deployed
  * Supabase URL no longer resolved, so social sign-in sent people to a dead host.
- * Probe the public health endpoint once per page load and fall back to the
- * clearly-labelled device session instead of starting a broken redirect.
+ * Firebase reports network/config problems on the sign-in call itself, so a
+ * configured Firebase app is treated as usable here. The Supabase fallback is
+ * health-checked once per page load.
  */
 let backendHealth: Promise<boolean> | null = null;
 
 export function checkAuthBackend(): Promise<boolean> {
+  if (isFirebaseConfigured()) return Promise.resolve(true);
   if (!isSupabaseConfigured()) return Promise.resolve(false);
   if (backendHealth) return backendHealth;
 
@@ -49,25 +71,101 @@ export type AuthResult =
   | { ok: true; email: string; name?: string }
   | { ok: false; message: string };
 
-function friendlyAuthError(message: string): string {
+function friendlySupabaseError(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) return "Incorrect email or password.";
   if (lower.includes("email not confirmed"))
     return "Confirm your email first — check your inbox for the link.";
-  if (lower.includes("user already registered")) return "That email already has an account. Sign in instead.";
-  if (lower.includes("password should be at least")) return "Use a password with at least 8 characters.";
+  if (lower.includes("user already registered"))
+    return "That email already has an account. Sign in instead.";
+  if (lower.includes("password should be at least"))
+    return "Use a password with at least 8 characters.";
   return message;
 }
 
-function fromUser(user: User, fallbackEmail: string): AuthResult {
+function friendlyFirebaseError(error: unknown): string {
+  const code =
+    typeof error === "object" && error !== null && "code" in error
+      ? String((error as { code?: unknown }).code ?? "")
+      : "";
+
+  switch (code) {
+    case "auth/invalid-email":
+      return "Enter a valid email address.";
+    case "auth/missing-password":
+      return "Enter your password.";
+    case "auth/weak-password":
+      return "Use a password with at least 8 characters.";
+    case "auth/email-already-in-use":
+      return "That email already has an account. Sign in instead.";
+    case "auth/invalid-credential":
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+      return "Incorrect email or password.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Wait a minute and try again.";
+    case "auth/network-request-failed":
+      return "Couldn't reach Firebase. Check your connection and try again.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the sign-in popup. Allow popups for this site and try again.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Sign-in was cancelled.";
+    case "auth/account-exists-with-different-credential":
+      return "That email already uses a different sign-in method. Try that provider first.";
+    case "auth/operation-not-allowed":
+      return "That sign-in method isn't enabled in Firebase yet.";
+    case "auth/unauthorized-domain":
+      return "This domain isn't authorised in Firebase Authentication settings yet.";
+    case "auth/requires-recent-login":
+      return "Please sign in again to continue.";
+    default:
+      return error instanceof Error ? error.message : "Something went wrong. Try again.";
+  }
+}
+
+function fromSupabaseUser(user: SupabaseUser, fallbackEmail: string): AuthResult {
   const name = typeof user.user_metadata?.name === "string" ? user.user_metadata.name : undefined;
   return { ok: true, email: user.email ?? fallbackEmail, name };
 }
 
+export type SocialSignInResult = {
+  started: boolean;
+  message?: string;
+  email?: string;
+  name?: string;
+};
+
 export async function startSocialSignIn(
   provider: "google" | "github",
   next: string
-): Promise<{ started: boolean; message?: string }> {
+): Promise<SocialSignInResult> {
+  if (isFirebaseConfigured()) {
+    try {
+      const [{ auth }, authModule] = await Promise.all([
+        import("@/lib/firebase"),
+        import("firebase/auth"),
+      ]);
+      const credential =
+        provider === "google"
+          ? new authModule.GoogleAuthProvider()
+          : new authModule.GithubAuthProvider();
+
+      if (provider === "google") {
+        credential.setCustomParameters({ prompt: "select_account" });
+      }
+
+      const result = await authModule.signInWithPopup(auth, credential);
+      return {
+        started: true,
+        email: result.user.email ?? undefined,
+        name: result.user.displayName ?? undefined,
+      };
+    } catch (error) {
+      return { started: false, message: friendlyFirebaseError(error) };
+    }
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       started: false,
@@ -87,14 +185,43 @@ export async function startSocialSignIn(
     const { supabase } = await import("@/lib/supabase");
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
     const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
-    if (error) return { started: false, message: friendlyAuthError(error.message) };
+    if (error) return { started: false, message: friendlySupabaseError(error.message) };
     return { started: true };
   } catch {
     return { started: false, message: "Couldn't reach the sign-in provider. Try again in a moment." };
   }
 }
 
+export async function updateDisplayName(name: string): Promise<boolean> {
+  if (!isFirebaseConfigured()) return false;
+  try {
+    const [{ auth }, { updateProfile }] = await Promise.all([
+      import("@/lib/firebase"),
+      import("firebase/auth"),
+    ]);
+    if (!auth.currentUser) return false;
+    await updateProfile(auth.currentUser, { displayName: name.trim() || null });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function sendPasswordResetEmail(email: string): Promise<AuthResult> {
+  if (isFirebaseConfigured()) {
+    try {
+      const [{ auth }, { sendPasswordResetEmail: firebaseSendPasswordResetEmail }] =
+        await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
+      await firebaseSendPasswordResetEmail(auth, email, {
+        url: `${window.location.origin}/sign-in`,
+        handleCodeInApp: false,
+      });
+      return { ok: true, email };
+    } catch (error) {
+      return { ok: false, message: friendlyFirebaseError(error) };
+    }
+  }
+
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
@@ -113,7 +240,7 @@ export async function sendPasswordResetEmail(email: string): Promise<AuthResult>
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/sign-in")}`,
     });
-    if (error) return { ok: false, message: friendlyAuthError(error.message) };
+    if (error) return { ok: false, message: friendlySupabaseError(error.message) };
     return { ok: true, email };
   } catch {
     return { ok: false, message: "Couldn't send the reset email. Try again in a moment." };
@@ -121,12 +248,33 @@ export async function sendPasswordResetEmail(email: string): Promise<AuthResult>
 }
 
 export async function signInWithEmailPassword(email: string, password: string): Promise<AuthResult> {
+  if (isFirebaseConfigured()) {
+    try {
+      const [{ auth }, { signInWithEmailAndPassword }] = await Promise.all([
+        import("@/lib/firebase"),
+        import("firebase/auth"),
+      ]);
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      return {
+        ok: true,
+        email: credential.user.email ?? email,
+        name: credential.user.displayName ?? undefined,
+      };
+    } catch (error) {
+      return { ok: false, message: friendlyFirebaseError(error) };
+    }
+  }
+
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "Sign-in isn't configured on this deployment yet." };
+  }
+
   try {
     const { supabase } = await import("@/lib/supabase");
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { ok: false, message: friendlyAuthError(error.message) };
+    if (error) return { ok: false, message: friendlySupabaseError(error.message) };
     if (!data.user) return { ok: false, message: "Sign-in failed. Try again." };
-    return fromUser(data.user, email);
+    return fromSupabaseUser(data.user, email);
   } catch {
     return { ok: false, message: "Couldn't reach the auth service. Try again in a moment." };
   }
@@ -137,6 +285,39 @@ export async function signUpWithEmailPassword(
   email: string,
   password: string
 ): Promise<AuthResult | { ok: true; needsConfirmation: true; email: string; name?: string }> {
+  if (isFirebaseConfigured()) {
+    try {
+      const [{ auth }, { createUserWithEmailAndPassword, sendEmailVerification, updateProfile }] =
+        await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      const trimmedName = name.trim();
+
+      if (trimmedName) {
+        try {
+          await updateProfile(credential.user, { displayName: trimmedName });
+        } catch {
+          // The account already exists; a missing display name is not fatal.
+        }
+      }
+
+      // Best-effort verification mail. The user is signed in immediately, which
+      // matches Firebase's default email/password behaviour.
+      void sendEmailVerification(credential.user).catch(() => {});
+
+      return {
+        ok: true,
+        email: credential.user.email ?? email,
+        name: trimmedName || undefined,
+      };
+    } catch (error) {
+      return { ok: false, message: friendlyFirebaseError(error) };
+    }
+  }
+
+  if (!isSupabaseConfigured()) {
+    return { ok: false, message: "Account creation isn't configured on this deployment yet." };
+  }
+
   try {
     const { supabase } = await import("@/lib/supabase");
     const { data, error } = await supabase.auth.signUp({
@@ -144,7 +325,7 @@ export async function signUpWithEmailPassword(
       password,
       options: { data: { name } },
     });
-    if (error) return { ok: false, message: friendlyAuthError(error.message) };
+    if (error) return { ok: false, message: friendlySupabaseError(error.message) };
     if (!data.session) {
       return {
         ok: true,
@@ -154,7 +335,7 @@ export async function signUpWithEmailPassword(
       };
     }
     if (!data.user) return { ok: false, message: "Couldn't create the account. Try again." };
-    return fromUser(data.user, email);
+    return fromSupabaseUser(data.user, email);
   } catch {
     return { ok: false, message: "Couldn't reach the auth service. Try again in a moment." };
   }

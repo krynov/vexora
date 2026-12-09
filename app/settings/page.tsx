@@ -18,6 +18,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/components/use-session";
 import { signOut, updateSessionName, type SessionInfo } from "@/lib/auth/session";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
+import { updateDisplayName } from "@/lib/auth/provider";
 import {
   clearSavedReports,
   getSavedReportsSnapshot,
@@ -70,6 +71,7 @@ export default function SettingsPage() {
   function handleSaveName() {
     if (!session) return;
     updateSessionName(name);
+    if (realAuth) void updateDisplayName(name);
     setNameDraft(null);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);

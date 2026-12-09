@@ -2,18 +2,41 @@
 
 import { useEffect } from "react";
 import { clearLocalSession, setSignedIn } from "@/lib/auth/session";
-import { checkAuthBackend } from "@/lib/auth/provider";
+import { checkAuthBackend, isFirebaseConfigured } from "@/lib/auth/provider";
 
 /**
- * Keeps the local UI session in sync with the hosted auth provider. The
- * provider is health-checked first so a dead backend never starts a broken
- * listener; in that case the device-local session stays in charge.
+ * Keeps the local UI session in sync with the hosted auth provider. Firebase is
+ * the primary provider; Supabase remains a health-checked fallback. Without a
+ * usable backend the device-local session stays in charge.
  */
 export function AuthSync() {
   useEffect(() => {
+    let active = true;
     let unsubscribe = () => {};
 
     void (async () => {
+      if (isFirebaseConfigured()) {
+        try {
+          const [{ auth }, { onAuthStateChanged }] = await Promise.all([
+            import("@/lib/firebase"),
+            import("firebase/auth"),
+          ]);
+
+          if (!active) return;
+
+          unsubscribe = onAuthStateChanged(auth, (user) => {
+            if (user?.email) {
+              setSignedIn(user.email, user.displayName ?? undefined);
+            } else {
+              clearLocalSession();
+            }
+          });
+        } catch {
+          // Auth sync is best-effort; the page still renders.
+        }
+        return;
+      }
+
       try {
         if (!(await checkAuthBackend())) return;
         const { supabase } = await import("@/lib/supabase");
@@ -45,7 +68,10 @@ export function AuthSync() {
       }
     })();
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   return null;

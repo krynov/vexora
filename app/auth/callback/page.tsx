@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { setSignedIn } from "@/lib/auth/session";
-import { checkAuthBackend } from "@/lib/auth/provider";
+import { checkAuthBackend, isFirebaseConfigured } from "@/lib/auth/provider";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
 
@@ -18,6 +18,31 @@ function CallbackContent() {
     let cancelled = false;
 
     async function finish() {
+      if (isFirebaseConfigured()) {
+        try {
+          const [{ auth }, { getRedirectResult }] = await Promise.all([
+            import("@/lib/firebase"),
+            import("firebase/auth"),
+          ]);
+
+          // Popup sign-in finishes on the sign-in page; this handles the
+          // redirect fallback and any link that lands here.
+          const result = await getRedirectResult(auth);
+          const user = result?.user ?? auth.currentUser;
+
+          if (user?.email) {
+            setSignedIn(user.email, user.displayName ?? undefined);
+            if (!cancelled) router.replace(safeNextPath(params.get("next")));
+            return;
+          }
+
+          if (!cancelled) setError("That sign-in link expired or was cancelled. Please try again.");
+        } catch {
+          if (!cancelled) setError("Couldn't complete sign-in. Please try again.");
+        }
+        return;
+      }
+
       if (!(await checkAuthBackend())) {
         if (!cancelled) setError("The sign-in service is unreachable right now. Use email sign-in instead.");
         return;

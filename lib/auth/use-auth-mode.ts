@@ -1,35 +1,42 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { checkAuthBackend, isSupabaseConfigured } from "@/lib/auth/provider";
+import { authProviderName, checkAuthBackend, isAuthConfigured } from "@/lib/auth/provider";
 
 export interface AuthMode {
   checking: boolean;
   real: boolean;
+  provider: "Firebase" | "Supabase" | null;
 }
 
 /**
- * Resolves whether the configured auth backend is actually reachable. While the
- * check runs the UI stays in its current mode; if the backend is dead we fall
- * back to the clearly-labelled device session instead of showing a fake
- * "Secured by ..." badge.
+ * Resolves whether the configured auth backend is actually reachable. Firebase
+ * is trusted as soon as its public config exists; the Supabase fallback is
+ * health-checked first so a dead host never starts a broken redirect. Without a
+ * usable backend we fall back to the clearly-labelled device session instead of
+ * showing a fake "Secured by ..." badge.
  */
 export function useAuthMode(): AuthMode {
-  const configured = isSupabaseConfigured();
-  const [mode, setMode] = useState<AuthMode>({ checking: configured, real: configured });
+  const configured = isAuthConfigured();
+  const provider = authProviderName();
+  const [mode, setMode] = useState<AuthMode>({
+    checking: provider === "Supabase",
+    real: Boolean(provider),
+    provider,
+  });
 
   useEffect(() => {
-    if (!configured) return;
+    if (!configured || provider !== "Supabase") return;
 
     let active = true;
     void checkAuthBackend().then((ok) => {
-      if (active) setMode({ checking: false, real: ok });
+      if (active) setMode({ checking: false, real: ok, provider });
     });
 
     return () => {
       active = false;
     };
-  }, [configured]);
+  }, [configured, provider]);
 
   return mode;
 }

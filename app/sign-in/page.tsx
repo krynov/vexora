@@ -52,7 +52,7 @@ function SignInForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
-  const { checking: authChecking, real: realAuth } = useAuthMode();
+  const { checking: authChecking, real: realAuth, provider: authProvider } = useAuthMode();
 
   async function handleSocialClick(provider: "google" | "github") {
     setError("");
@@ -65,7 +65,18 @@ function SignInForm() {
     );
     if (!result.started) {
       setSocialNotice(result.message ?? "Single sign-on isn't available right now.");
+      return;
     }
+    if (result.email) {
+      setSignedIn(result.email, result.name);
+      const next = safeNextPath(params.get("next"));
+      const targetUrl = params.get("url");
+      router.push(
+        next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next
+      );
+      return;
+    }
+    setSocialNotice("Redirecting to your provider…");
   }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
@@ -314,8 +325,8 @@ function SignInForm() {
           <ShieldCheck size={13} />
           {authChecking
             ? "Checking the sign-in service…"
-            : realAuth
-              ? "Secured by Supabase Auth."
+            : realAuth && authProvider
+              ? `Secured by ${authProvider} Auth.`
               : "Preview session — stored on this device only."}
         </p>
 
