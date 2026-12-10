@@ -32,16 +32,19 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-semibold text-white">What we collect</h2>
             <p className="mt-2">
               A public URL you submit for an audit, and the technical response needed to build the
-              report. We do not ask for a name, address, or payment details to run a free audit.
+              report. If you create an account, we store your email address and optional display
+              name so you can sign in. We do not ask for a postal address or payment details to run
+              a free audit.
             </p>
           </section>
 
           <section>
             <h2 className="text-lg font-semibold text-white">What stays in your browser</h2>
             <p className="mt-2">
-              Your device sign-in session and any reports you save are kept in this browser&apos;s
-              local storage. They are not uploaded to a Vexora account database today. Clearing site
-              data removes them, and Settings lets you export or delete them at any time.
+              Your UI session and a cache of saved reports live in this browser. When you sign in,
+              Firebase Authentication handles your email sign-in and saved reports are mirrored to
+              Cloud Firestore under your user ID so they appear on your other devices. Settings lets
+              you export or delete this data at any time.
             </p>
           </section>
 
@@ -67,9 +70,10 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-semibold text-white">Third parties</h2>
             <p className="mt-2">
-              The site is hosted on Vercel and may use a Redis provider for rate limiting when
-              configured. We do not include advertising trackers or third-party analytics scripts in
-              the product.
+              The site is hosted on Vercel. Google Firebase provides authentication and Cloud
+              Firestore storage for accounts and saved reports, and a Redis provider may process
+              rate-limit counters when configured. We do not include advertising trackers or
+              third-party analytics scripts in the product.
             </p>
           </section>
 

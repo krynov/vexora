@@ -6,6 +6,7 @@ import { ArrowRight, Bookmark, Calendar, FileText, ShieldCheck, Trash2 } from "l
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { formatDate } from "@/lib/report/format";
+import { useSession } from "@/components/use-session";
 import {
   clearSavedReports,
   getSavedReportsSnapshot,
@@ -14,6 +15,7 @@ import {
   removeSavedReport,
   subscribeSavedReports,
 } from "@/lib/report/store";
+import { clearReportsFromCloud, removeReportFromCloud } from "@/lib/report/cloud";
 
 const subscribeNothing = () => () => {};
 const getHydrated = () => true;
@@ -26,6 +28,7 @@ function scoreColor(score: number): string {
 }
 
 export default function SavedReportsPage() {
+  const { session } = useSession();
   const rawReports = useSyncExternalStore(
     subscribeSavedReports,
     getSavedReportsSnapshot,
@@ -36,10 +39,12 @@ export default function SavedReportsPage() {
 
   function handleRemove(id: string) {
     removeSavedReport(id);
+    void removeReportFromCloud(id);
   }
 
   function handleClear() {
     clearSavedReports();
+    void clearReportsFromCloud();
   }
 
   return (
@@ -51,12 +56,13 @@ export default function SavedReportsPage() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300">
               <Bookmark size={13} />
-              Saved on this device
+              {session ? "Synced to your account" : "Saved on this device"}
             </p>
             <h1 className="mt-4 text-3xl font-bold tracking-tight text-white">Saved reports</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
-              Reports are stored in this browser only. Export a PDF, JSON or Markdown copy if you
-              need to share one or keep it somewhere permanent.
+              {session
+                ? "Reports are cached in this browser and mirrored to your account, so they follow you to another device. Export a PDF, JSON or Markdown copy any time."
+                : "Reports are stored in this browser only. Sign in to sync them to your account, or export a PDF, JSON or Markdown copy to keep them permanently."}
             </p>
           </div>
           {hydrated && reports.length > 0 && (

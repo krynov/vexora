@@ -8,7 +8,7 @@ import { proCheckoutUrl, proWaitlistHref } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Simple, transparent pricing for Vexora. Start free with 10 audits a month. Pro is a waitlist until billing opens.",
+    "Simple, transparent pricing for Vexora. Start free with fair-use scans. Pro is a waitlist until billing opens.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -19,11 +19,11 @@ const PLANS = [
     cadence: "forever",
     blurb: "Everything you need to fix your first site.",
     features: [
-      "10 audits per month",
+      "Fair-use free scans (10/min, 100/day)",
       "All 18 live checks",
       "Priority fixes with diffs",
       "PDF, JSON & Markdown export",
-      "Saved reports on this device",
+      "Saved reports synced to your account",
       "Community support",
     ],
     missing: [],
@@ -56,8 +56,8 @@ const COMPARISON = [
   { feature: "SEO, performance & accessibility", community: true, pro: true },
   { feature: "Copy-ready fix diffs", community: true, pro: true },
   { feature: "PDF, JSON & Markdown export", community: true, pro: true },
-  { feature: "Saved reports (this device)", community: true, pro: true },
-  { feature: "Audits per month", community: "10", pro: "Unlimited" },
+  { feature: "Saved reports (synced to your account)", community: true, pro: true },
+  { feature: "Free scan limits", community: "10/min · 100/day", pro: "Unlimited" },
   { feature: "Priority scan queue", community: false, pro: true },
   { feature: "Shareable report links", community: false, pro: "At launch" },
   { feature: "Team seats", community: false, pro: true },
@@ -66,7 +66,7 @@ const COMPARISON = [
 const FAQ = [
   {
     q: "Is the free plan really free?",
-    a: "Yes. Community is free forever and includes ten audits a month plus the full audit engine. No card required.",
+    a: "Yes. Community is free forever and includes the full audit engine with fair-use rate limits: 10 scans a minute and 100 a day. No card required.",
   },
   {
     q: "Can I buy Pro today?",

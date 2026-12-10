@@ -1,45 +1,66 @@
-<div align="center">
+# Vexora
 
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=0,2,15,25,30&height=180&section=header&text=VEXORA%20SaaS&fontSize=40&fontColor=fff&animation=fadeIn&fontAlignY=38" width="100%" />
+Live security, SEO, performance and accessibility audits — with copy-ready fixes.
 
-  <p align="center">
-    <em>An Enterprise-Grade, Multi-Package SaaS Ecosystem Powered by Modern Web Technologies</em>
-  </p>
+Vexora scans a public URL in roughly 15 seconds and returns a prioritised report:
+headers, DNS and TLS, metadata, Core Web Vitals, accessibility and the exact patch
+to ship. Reports can be exported as PDF, JSON or Markdown.
 
-  <p align="center">
-    <img src="https://img.shields.io/badge/CI%2FCD-Passing-success?style=for-the-badge&logo=github-actions" alt="CI Status" />
-    <img src="https://img.shields.io/badge/Vercel-Deployed-black?style=for-the-badge&logo=vercel" alt="Vercel Deployment" />
-    <img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
-    <img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js" />
-  </p>
+## Stack
 
-</div>
+- **Next.js 16** (App Router, Turbopack) + **React 19** + **Tailwind CSS 4**
+- **Firebase Authentication** — email/password, Google and GitHub
+- **Cloud Firestore** — per-account saved reports (optional; browser fallback)
+- **Upstash Redis** — distributed rate limiting (optional; in-memory fallback)
+- **Vercel** — hosting and automatic deploys from `main`
 
----
-
-## 🚀 About The Project
-
-Vexora is a modern, high-performance SaaS platform engineered with an enterprise-grade architecture. This repository goes beyond a standard web application, featuring a scalable monorepo structure with integrated modules for CLI tools and VS Code extensions.
-
----
-
-## 🛠️ Repository Architecture
-
-Project ki file structure ko professional standard ke mutabiq divide kiya gaya hai:
+## Project layout
 
 ```text
-vexora/
-├── 📂 app/                  # Next.js App Router & Core Pages
-├── 📂 components/           # Reusable UI & Layout Components
-├── 📂 lib/                  # Backend integrations (Firebase, Supabase, Utils)
-├── 📂 cli/                  # Command Line Interface Package (CI Integrated)
-├── 📂 vscode-extension/     # VS Code Extension Package (CI Integrated)
-├── 📂 .github/workflows/    # Automated CI/CD Pipeline Configuration
-└── 📄 package.json          # Dependency Management
+app/                 App Router pages and the /api/audit route
+components/          Shared UI (nav, footer, report actions, auth sync)
+lib/audit/           SSRF guard and audit engine
+lib/checkers/        Security, SEO and performance checks
+lib/auth/            Firebase/Supabase provider, session mirror, auth-mode hook
+lib/report/          Report formatting, PDF export, local + Firestore storage
+firestore.rules      Firestore security rules (own reports only)
+```
 
-##⚡ Tech Stack & Tools
-Frontend & Framework:
-Authentication & Database:
-CI/CD & Deployment:
-Development Environments:
+## Local development
 
+```bash
+npm install
+cp .env.example .env.local   # optional for local preview
+npm run dev
+```
+
+Open `http://localhost:3000`. Without Firebase environment variables the app runs
+in a clearly-labelled device-local preview mode.
+
+## Environment variables
+
+All values are documented in `.env.example`. The important ones:
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_FIREBASE_*` | Firebase web config (public identifiers) |
+| `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared rate limiting across instances |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional monitored inbox; empty routes to `/contact` |
+| `NEXT_PUBLIC_PRO_CHECKOUT_URL` | Optional Pro checkout link; empty shows the waitlist |
+
+## Firestore
+
+Saved reports sync to `users/{uid}/reports` when Firestore is enabled. Create a
+database in the Firebase console, then publish `firestore.rules` (Rules tab, or
+`firebase deploy --only firestore:rules`). If Firestore is unavailable, reports
+stay in the browser and nothing breaks.
+
+## Checks
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+CI runs the same three commands on every push and pull request.

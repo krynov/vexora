@@ -89,10 +89,10 @@ const PLANS = [
     cadence: "forever",
     blurb: "For side projects and first launches.",
     features: [
-      "10 audits per month",
+      "Fair-use free scans",
       "18 live checks",
       "PDF, JSON & Markdown export",
-      "Saved reports on this device",
+      "Saved reports synced to your account",
     ],
     cta: "Start for free",
     href: "/sign-up",
@@ -130,7 +130,7 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever with ten audits a month. Pro is a waitlist until billing opens.",
+    a: "Community is free forever with fair-use limits (10 scans a minute, 100 a day). Pro is a waitlist until billing opens.",
   },
 ];
 

@@ -1,5 +1,6 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
+import { getFirestore, type Firestore } from "firebase/firestore";
 
 // Loaded only after isFirebaseConfigured() passes, so the public config is
 // always present here. These NEXT_PUBLIC_ values are client-visible by design;
@@ -16,3 +17,7 @@ const firebaseConfig = {
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 export const auth: Auth = getAuth(app);
+
+// Firestore is optional at runtime: if the database has not been created yet,
+// every cloud call rejects and the app falls back to browser-local reports.
+export const db: Firestore = getFirestore(app);

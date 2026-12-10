@@ -1,9 +1,13 @@
-// Lightweight client-side session for the preview build.
+// Lightweight client-side session mirror.
 //
-// This keeps the "sign in before you can audit" flow working end to end
-// without a backend. It is NOT a security boundary — it only decides what
-// the UI shows. A real provider (Supabase Auth, NextAuth, Clerk) should
-// replace this before customer data is stored.
+// The UI reads this to decide what to show; it is NOT a security boundary.
+// Firebase Auth owns the real session when configured, and this mirror keeps
+// the header, settings and gated pages in sync. Without Firebase it doubles as
+// the clearly-labelled device-local preview session.
+
+import { isFirebaseConfigured } from "@/lib/auth/provider";
+import { clearSavedReports } from "@/lib/report/store";
+import { resetReportOwner } from "@/lib/report/cloud";
 
 export const SESSION_KEY = "vexora_session";
 export const SESSION_EVENT = "vexora:session";
@@ -78,6 +82,14 @@ export function clearLocalSession(): void {
 
 export function signOut(): void {
   clearLocalSession();
+
+  // Cached reports belong to the account that saved them. Clearing the local
+  // copy on sign-out keeps a shared browser from showing one user's audits to
+  // the next; the cloud copy stays and is restored on the next sign-in.
+  if (isFirebaseConfigured()) {
+    clearSavedReports();
+    resetReportOwner();
+  }
 
   // If a hosted provider is configured, also clear its session. Fire-and-forget
   // so existing sync call sites keep working.

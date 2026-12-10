@@ -210,6 +210,56 @@ export async function updateDisplayName(name: string): Promise<boolean> {
   }
 }
 
+export async function resendVerificationEmail(): Promise<AuthResult> {
+  if (!isFirebaseConfigured()) {
+    return { ok: false, message: "Verification emails are only available for hosted accounts." };
+  }
+  try {
+    const [{ auth }, { sendEmailVerification }] = await Promise.all([
+      import("@/lib/firebase"),
+      import("firebase/auth"),
+    ]);
+    const user = auth.currentUser;
+    if (!user?.email) return { ok: false, message: "Sign in first to verify your email." };
+    if (user.emailVerified) return { ok: true, email: user.email };
+    await sendEmailVerification(user, {
+      url: `${window.location.origin}/settings`,
+    });
+    return { ok: true, email: user.email };
+  } catch (error) {
+    return { ok: false, message: friendlyFirebaseError(error) };
+  }
+}
+
+export async function deleteFirebaseAccount(): Promise<AuthResult> {
+  if (!isFirebaseConfigured()) {
+    return { ok: false, message: "Account deletion is only available for hosted accounts." };
+  }
+  try {
+    const [{ auth }, { deleteUser }] = await Promise.all([
+      import("@/lib/firebase"),
+      import("firebase/auth"),
+    ]);
+    const user = auth.currentUser;
+    if (!user) return { ok: false, message: "Sign in again, then delete your account." };
+    const email = user.email ?? "";
+    await deleteUser(user);
+    return { ok: true, email };
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String((error as { code?: unknown }).code ?? "")
+        : "";
+    if (code === "auth/requires-recent-login") {
+      return {
+        ok: false,
+        message: "For security, sign out, sign in again, then delete your account.",
+      };
+    }
+    return { ok: false, message: friendlyFirebaseError(error) };
+  }
+}
+
 export async function sendPasswordResetEmail(email: string): Promise<AuthResult> {
   if (isFirebaseConfigured()) {
     try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -18,7 +18,13 @@ import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/components/use-session";
 import { signOut, updateSessionName, type SessionInfo } from "@/lib/auth/session";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
-import { updateDisplayName } from "@/lib/auth/provider";
+import {
+  deleteFirebaseAccount,
+  isFirebaseConfigured,
+  resendVerificationEmail,
+  updateDisplayName,
+} from "@/lib/auth/provider";
+import { clearReportsFromCloud } from "@/lib/report/cloud";
 import {
   clearSavedReports,
   getSavedReportsSnapshot,
@@ -59,6 +65,11 @@ export default function SettingsPage() {
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [emailVerified, setEmailVerified] = useState<boolean | null>(null);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState("");
 
   const rawReports = useSyncExternalStore(
     subscribeSavedReports,
@@ -68,6 +79,33 @@ export default function SettingsPage() {
   const reportCount = listSavedReportsFrom(rawReports).length;
   const name = nameDraft ?? session?.name ?? "";
 
+  useEffect(() => {
+    if (!realAuth || !isFirebaseConfigured()) return;
+
+    let active = true;
+    let unsubscribe = () => {};
+
+    void (async () => {
+      try {
+        const [{ auth }, { onAuthStateChanged }] = await Promise.all([
+          import("@/lib/firebase"),
+          import("firebase/auth"),
+        ]);
+        if (!active) return;
+        unsubscribe = onAuthStateChanged(auth, (user) => {
+          if (active) setEmailVerified(user ? user.emailVerified : null);
+        });
+      } catch {
+        // The verification badge is best-effort; the rest of settings still works.
+      }
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [realAuth]);
+
   function handleSaveName() {
     if (!session) return;
     updateSessionName(name);
@@ -75,6 +113,16 @@ export default function SettingsPage() {
     setNameDraft(null);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);
+  }
+
+  async function handleResendVerification() {
+    setVerifyBusy(true);
+    setVerifyMessage("");
+    const result = await resendVerificationEmail();
+    setVerifyMessage(
+      result.ok ? "Verification email sent. Check your inbox and spam folder." : result.message
+    );
+    setVerifyBusy(false);
   }
 
   function handleExport() {
@@ -88,16 +136,32 @@ export default function SettingsPage() {
 
   function handleClearReports() {
     clearSavedReports();
+    void clearReportsFromCloud();
   }
 
-  function handleDeleteLocalAccount() {
+  async function handleDeleteAccount() {
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
     }
-    clearSavedReports();
-    signOut();
-    router.push("/");
+
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      if (realAuth) {
+        await clearReportsFromCloud();
+        const result = await deleteFirebaseAccount();
+        if (!result.ok) {
+          setDeleteError(result.message);
+          return;
+        }
+      }
+      clearSavedReports();
+      signOut();
+      router.push("/");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -235,6 +299,32 @@ export default function SettingsPage() {
                 </span>
               </div>
 
+              {realAuth && emailVerified === false && (
+                <div className="mt-4 rounded-lg border border-amber-400/20 bg-amber-400/[0.06] p-4">
+                  <p className="text-sm font-medium text-amber-200">Verify your email address</p>
+                  <p className="mt-1 text-xs leading-relaxed text-amber-200/70">
+                    We sent a confirmation link when you signed up. Verifying keeps password reset
+                    working if you ever lose access.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={verifyBusy}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {verifyBusy && <Loader2 size={12} className="animate-spin" />}
+                      {verifyBusy ? "Sending" : "Resend verification email"}
+                    </button>
+                    {verifyMessage && (
+                      <p role="status" className="text-xs text-amber-200/80">
+                        {verifyMessage}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-5 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -261,8 +351,10 @@ export default function SettingsPage() {
               <h2 className="text-base font-semibold text-white">Data &amp; privacy</h2>
               <p className="mt-1 text-sm text-slate-400">
                 {reportCount === 0
-                  ? "No saved reports in this browser yet."
-                  : `${reportCount} saved report${reportCount === 1 ? "" : "s"} in this browser.`}
+                  ? "No saved reports yet."
+                  : `${reportCount} saved report${reportCount === 1 ? "" : "s"} cached in this browser${
+                      realAuth ? " and synced to your account" : ""
+                    }.`}
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <button
@@ -287,24 +379,48 @@ export default function SettingsPage() {
 
             {/* DANGER */}
             <section className="rounded-2xl border border-rose-400/20 bg-rose-400/[0.04] p-6">
-              <h2 className="text-base font-semibold text-rose-200">Delete this device session</h2>
+              <h2 className="text-base font-semibold text-rose-200">
+                {realAuth ? "Delete account" : "Delete device data"}
+              </h2>
               <p className="mt-1 text-sm leading-relaxed text-rose-200/70">
-                Removes the account session and every saved report from this browser. Other devices
-                are not affected.
+                {realAuth
+                  ? "Permanently deletes your Vexora account, every synced report, and your sign-in on all devices. This cannot be undone."
+                  : "Removes the preview session and every saved report from this browser."}
               </p>
+
+              {deleteError && (
+                <p role="alert" className="mt-3 text-sm text-rose-300">
+                  {deleteError}
+                </p>
+              )}
+
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleDeleteLocalAccount}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/90 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-500"
+                  onClick={handleDeleteAccount}
+                  disabled={deleting}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/90 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Trash2 size={15} />
-                  {confirmDelete ? "Click again to confirm" : "Delete local data"}
+                  {deleting ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <Trash2 size={15} />
+                  )}
+                  {deleting
+                    ? "Deleting…"
+                    : confirmDelete
+                      ? "Click again to confirm"
+                      : realAuth
+                        ? "Delete my account"
+                        : "Delete local data"}
                 </button>
-                {confirmDelete && (
+                {confirmDelete && !deleting && (
                   <button
                     type="button"
-                    onClick={() => setConfirmDelete(false)}
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      setDeleteError("");
+                    }}
                     className="rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
                   >
                     Cancel

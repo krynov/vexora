@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { clearLocalSession, setSignedIn } from "@/lib/auth/session";
 import { checkAuthBackend, isFirebaseConfigured } from "@/lib/auth/provider";
+import { syncReportsForUser } from "@/lib/report/cloud";
 
 /**
  * Keeps the local UI session in sync with the hosted auth provider. Firebase is
@@ -24,10 +25,16 @@ export function AuthSync() {
 
           if (!active) return;
 
+          let syncedUid: string | null = null;
           unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user?.email) {
               setSignedIn(user.email, user.displayName ?? undefined);
+              if (syncedUid !== user.uid) {
+                syncedUid = user.uid;
+                void syncReportsForUser();
+              }
             } else {
+              syncedUid = null;
               clearLocalSession();
             }
           });

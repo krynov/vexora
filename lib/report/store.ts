@@ -1,7 +1,8 @@
 import type { AuditResult } from "@/lib/audit/types";
 
-// Reports are saved in this browser only. There is no account database yet,
-// so we deliberately avoid pretending these sync across devices.
+// Reports live in this browser for instant, offline-friendly access. When a
+// Firebase account is signed in they are also mirrored to Firestore, so the
+// same list appears on another device after sign-in.
 
 const STORAGE_KEY = "vexora_saved_reports";
 export const REPORTS_EVENT = "vexora:saved-reports";
@@ -13,7 +14,7 @@ export interface SavedReport {
   result: AuditResult;
 }
 
-function isSavedReport(value: unknown): value is SavedReport {
+export function isSavedReport(value: unknown): value is SavedReport {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<SavedReport>;
   return (
@@ -123,4 +124,9 @@ export function removeSavedReport(id: string): void {
 
 export function clearSavedReports(): void {
   write([]);
+}
+
+/** Replace the browser cache with a merged list (used after cloud sync). */
+export function replaceSavedReports(reports: SavedReport[]): void {
+  write(reports);
 }

@@ -5,6 +5,7 @@ import { Bookmark, BookmarkCheck, Download, FileJson, FileText, Loader2 } from "
 import type { AuditResult } from "@/lib/audit/types";
 import { reportFileName, reportToJson, reportToMarkdown } from "@/lib/report/format";
 import { saveReport } from "@/lib/report/store";
+import { saveReportToCloud } from "@/lib/report/cloud";
 
 function download(text: string, filename: string, type: string) {
   const blob = new Blob([text], { type });
@@ -30,7 +31,8 @@ export function ReportActions({ result }: { result: AuditResult }) {
     const report = saveReport(result);
     if (report) {
       setSaved(true);
-      setMessage("Saved in this browser. Open it any time from Saved reports.");
+      setMessage("Saved. It is cached in this browser and synced to your account when signed in.");
+      void saveReportToCloud(report);
     } else {
       setMessage("Couldn't save — this browser's storage is full or blocked.");
     }
