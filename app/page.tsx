@@ -491,7 +491,7 @@ export default function HomePage() {
                 <Layers size={14} /> 18 categories
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Terminal size={14} /> CLI patches
+                <Terminal size={14} /> Copy-ready patches
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <GitBranch size={14} /> Free for open source
