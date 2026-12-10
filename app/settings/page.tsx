@@ -25,6 +25,7 @@ import {
   updateDisplayName,
 } from "@/lib/auth/provider";
 import { clearReportsFromCloud } from "@/lib/report/cloud";
+import { useCloudStatus } from "@/components/use-cloud-status";
 import {
   clearSavedReports,
   getSavedReportsSnapshot,
@@ -62,6 +63,8 @@ export default function SettingsPage() {
   const router = useRouter();
   const { status, session } = useSession();
   const { checking: authChecking, real: realAuth } = useAuthMode();
+  const cloudStatus = useCloudStatus();
+  const synced = Boolean(session) && cloudStatus === "synced";
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -175,7 +178,13 @@ export default function SettingsPage() {
     setDeleting(true);
     try {
       if (realAuth) {
-        await clearReportsFromCloud();
+        // Best-effort cloud cleanup. If Firestore is unavailable, still let the
+        // person delete their account instead of leaving them stuck on
+        // "Deleting…" forever.
+        await Promise.race([
+          clearReportsFromCloud(),
+          new Promise((resolve) => window.setTimeout(resolve, 4000)),
+        ]);
         const result = await deleteFirebaseAccount();
         if (!result.ok) {
           setDeleteError(result.message);
@@ -379,9 +388,14 @@ export default function SettingsPage() {
                 {reportCount === 0
                   ? "No saved reports yet."
                   : `${reportCount} saved report${reportCount === 1 ? "" : "s"} cached in this browser${
-                      realAuth ? " and synced to your account" : ""
+                      synced ? " and synced to your account" : ""
                     }.`}
               </p>
+              {session && cloudStatus === "unavailable" && (
+                <p className="mt-1 text-xs text-amber-300/80">
+                  Cloud sync is unavailable right now, so reports stay in this browser.
+                </p>
+              )}
               <div className="mt-5 flex flex-wrap gap-2">
                 <button
                   type="button"

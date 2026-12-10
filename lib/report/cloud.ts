@@ -12,6 +12,68 @@ import {
 
 const MAX_REPORTS = 25;
 const OWNER_KEY = "vexora_reports_owner";
+const STATUS_KEY = "vexora_cloud_status";
+const STATUS_EVENT = "vexora:cloud-status";
+
+export type CloudStatus = "unknown" | "synced" | "unavailable";
+
+export function getCloudStatus(): CloudStatus {
+  if (typeof window === "undefined") return "unknown";
+  try {
+    const value = window.localStorage.getItem(STATUS_KEY);
+    return value === "synced" || value === "unavailable" ? value : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+export function getServerCloudStatus(): CloudStatus {
+  return "unknown";
+}
+
+export function subscribeCloudStatus(onChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(STATUS_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(STATUS_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function setCloudStatus(status: CloudStatus): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STATUS_KEY, status);
+    window.dispatchEvent(new Event(STATUS_EVENT));
+  } catch {
+    // Status is a UI hint; failing to store it is harmless.
+  }
+}
+
+// Firestore retries a request while the backend is unreachable. Without a cap,
+// a single write can keep the UI on "Deleting…" for a minute. Cloud calls are
+// best-effort, so give each one a short budget and fall back to local data.
+const CLOUD_TIMEOUT_MS = 6000;
+
+function withTimeout<T>(operation: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = globalThis.setTimeout(
+      () => reject(new Error("cloud-timeout")),
+      CLOUD_TIMEOUT_MS
+    );
+    operation.then(
+      (value) => {
+        globalThis.clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        globalThis.clearTimeout(timer);
+        reject(error);
+      }
+    );
+  });
+}
 
 function localCacheBelongsTo(uid: string): boolean {
   if (typeof window === "undefined") return false;
@@ -37,6 +99,8 @@ export function resetReportOwner(): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(OWNER_KEY);
+    window.localStorage.removeItem(STATUS_KEY);
+    window.dispatchEvent(new Event(STATUS_EVENT));
   } catch {
     // Nothing else to clear.
   }
@@ -68,30 +132,27 @@ function byNewest(a: SavedReport, b: SavedReport): number {
 export async function listCloudReports(): Promise<SavedReport[]> {
   const ctx = await context();
   if (!ctx) return [];
-  try {
-    const snapshot = await ctx.fs.getDocs(
-      ctx.fs.collection(ctx.db, "users", ctx.uid, "reports")
-    );
-    return snapshot.docs
-      .map((entry) => entry.data())
-      .filter(isSavedReport)
-      .sort(byNewest)
-      .slice(0, MAX_REPORTS);
-  } catch {
-    return [];
-  }
+  const snapshot = await withTimeout(
+    ctx.fs.getDocs(ctx.fs.collection(ctx.db, "users", ctx.uid, "reports"))
+  );
+  return snapshot.docs
+    .map((entry) => entry.data())
+    .filter(isSavedReport)
+    .sort(byNewest)
+    .slice(0, MAX_REPORTS);
 }
 
 export async function saveReportToCloud(report: SavedReport): Promise<boolean> {
   const ctx = await context();
   if (!ctx) return false;
   try {
-    await ctx.fs.setDoc(
-      ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", report.id),
-      report
+    await withTimeout(
+      ctx.fs.setDoc(ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", report.id), report)
     );
+    setCloudStatus("synced");
     return true;
   } catch {
+    setCloudStatus("unavailable");
     return false;
   }
 }
@@ -100,9 +161,13 @@ export async function removeReportFromCloud(id: string): Promise<boolean> {
   const ctx = await context();
   if (!ctx) return false;
   try {
-    await ctx.fs.deleteDoc(ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", id));
+    await withTimeout(
+      ctx.fs.deleteDoc(ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", id))
+    );
+    setCloudStatus("synced");
     return true;
   } catch {
+    setCloudStatus("unavailable");
     return false;
   }
 }
@@ -111,15 +176,17 @@ export async function clearReportsFromCloud(): Promise<boolean> {
   const ctx = await context();
   if (!ctx) return false;
   try {
-    const snapshot = await ctx.fs.getDocs(
-      ctx.fs.collection(ctx.db, "users", ctx.uid, "reports")
+    const snapshot = await withTimeout(
+      ctx.fs.getDocs(ctx.fs.collection(ctx.db, "users", ctx.uid, "reports"))
     );
     if (snapshot.empty) return true;
     const batch = ctx.fs.writeBatch(ctx.db);
     for (const entry of snapshot.docs) batch.delete(entry.ref);
-    await batch.commit();
+    await withTimeout(batch.commit());
+    setCloudStatus("synced");
     return true;
   } catch {
+    setCloudStatus("unavailable");
     return false;
   }
 }
@@ -154,21 +221,22 @@ export async function syncReportsForUser(): Promise<boolean> {
 
     for (const report of merged) {
       if (!remoteIds.has(report.id)) {
-        await ctx.fs.setDoc(
-          ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", report.id),
-          report
+        await withTimeout(
+          ctx.fs.setDoc(ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", report.id), report)
         );
       }
     }
     for (const report of remote) {
       if (!keepIds.has(report.id)) {
-        await ctx.fs.deleteDoc(
-          ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", report.id)
+        await withTimeout(
+          ctx.fs.deleteDoc(ctx.fs.doc(ctx.db, "users", ctx.uid, "reports", report.id))
         );
       }
     }
+    setCloudStatus("synced");
     return true;
   } catch {
+    setCloudStatus("unavailable");
     return false;
   }
 }

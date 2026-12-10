@@ -16,6 +16,7 @@ import {
   subscribeSavedReports,
 } from "@/lib/report/store";
 import { clearReportsFromCloud, removeReportFromCloud } from "@/lib/report/cloud";
+import { useCloudStatus } from "@/components/use-cloud-status";
 
 const subscribeNothing = () => () => {};
 const getHydrated = () => true;
@@ -29,6 +30,9 @@ function scoreColor(score: number): string {
 
 export default function SavedReportsPage() {
   const { session } = useSession();
+  const cloudStatus = useCloudStatus();
+  const synced = Boolean(session) && cloudStatus === "synced";
+  const syncUnavailable = Boolean(session) && cloudStatus === "unavailable";
   const rawReports = useSyncExternalStore(
     subscribeSavedReports,
     getSavedReportsSnapshot,
@@ -56,13 +60,17 @@ export default function SavedReportsPage() {
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300">
               <Bookmark size={13} />
-              {session ? "Synced to your account" : "Saved on this device"}
+              {synced ? "Synced to your account" : "Saved on this device"}
             </p>
             <h1 className="mt-4 text-3xl font-bold tracking-tight text-white">Saved reports</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
-              {session
+              {synced
                 ? "Reports are cached in this browser and mirrored to your account, so they follow you to another device. Export a PDF, JSON or Markdown copy any time."
-                : "Reports are stored in this browser only. Sign in to sync them to your account, or export a PDF, JSON or Markdown copy to keep them permanently."}
+                : syncUnavailable
+                  ? "Reports are saved in this browser. Account sync isn't available right now, so they will stay on this device until cloud storage is enabled."
+                  : session
+                    ? "Reports are saved in this browser and will sync to your account once cloud storage finishes connecting."
+                    : "Reports are stored in this browser only. Sign in to sync them to your account, or export a PDF, JSON or Markdown copy to keep them permanently."}
             </p>
           </div>
           {hydrated && reports.length > 0 && (

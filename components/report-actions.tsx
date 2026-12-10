@@ -31,7 +31,9 @@ export function ReportActions({ result }: { result: AuditResult }) {
     const report = saveReport(result);
     if (report) {
       setSaved(true);
-      setMessage("Saved. It is cached in this browser and synced to your account when signed in.");
+      setMessage(
+        "Saved in this browser. Account sync runs automatically when cloud storage is available."
+      );
       void saveReportToCloud(report);
     } else {
       setMessage("Couldn't save — this browser's storage is full or blocked.");
