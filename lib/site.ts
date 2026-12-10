@@ -37,9 +37,3 @@ export const proWaitlistHref = `${supportIssueUrl}?title=${encodeURIComponent(
 )}&body=${encodeURIComponent(
   "Hi Vexora team,\n\nI'd like access to the Pro plan when it opens. My site is:\n\n"
 )}`;
-
-/**
- * Optional Stripe / Lemon Squeezy payment link for the Pro plan.
- * Billing stays hidden behind a waitlist until this is configured.
- */
-export const proCheckoutUrl = process.env.NEXT_PUBLIC_PRO_CHECKOUT_URL?.trim() || "";

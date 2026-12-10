@@ -354,8 +354,11 @@ export async function signUpWithEmailPassword(
       }
 
       // Best-effort verification mail. The user is signed in immediately, which
-      // matches Firebase's default email/password behaviour.
-      void sendEmailVerification(credential.user).catch(() => {});
+      // matches Firebase's default email/password behaviour. The continue URL
+      // keeps the branded flow and returns people to their settings page.
+      void sendEmailVerification(credential.user, {
+        url: `${window.location.origin}/settings`,
+      }).catch(() => {});
 
       return {
         ok: true,

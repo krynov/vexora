@@ -1,4 +1,5 @@
 import type { AuditCategory, AuditResult, CheckStatus } from "@/lib/audit/types";
+import { siteUrl } from "@/lib/site";
 
 const STATUS_LABEL: Record<CheckStatus, string> = {
   pass: "PASS",
@@ -39,7 +40,7 @@ export function reportToJson(result: AuditResult): string {
   return JSON.stringify(
     {
       generator: "Vexora",
-      generatorUrl: "https://vexora-wine.vercel.app",
+      generatorUrl: siteUrl,
       exportedAt: new Date().toISOString(),
       report: result,
     },

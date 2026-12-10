@@ -111,36 +111,46 @@ export async function assertPublicHttpUrl(input: string): Promise<string> {
 /** Fixed-window in-memory limiter (used when Upstash isn't configured). */
 const buckets = new Map<string, { count: number; resetAt: number }>();
 
-let distributedLimiter: unknown = undefined;
+type DistributedLimiter = {
+  limit: (key: string) => Promise<{ success: boolean; reset: number; remaining: number }>;
+};
+
+/** One Upstash limiter per configured budget, keyed by "limit:windowMs". */
+const distributedLimiters = new Map<string, DistributedLimiter | null>();
 
 /**
  * Optional distributed limiter. Vercel runs several serverless instances and
  * each has its own memory, so a per-instance counter can be bypassed by
  * landing on a cold instance. Set UPSTASH_REDIS_REST_URL/TOKEN in production
  * to enforce one shared budget across every instance.
+ *
+ * The minute and day budgets are different, so each one gets its own limiter;
+ * sharing a single fixed limiter made the daily cap behave like the minute cap.
  */
-function getDistributedLimiter(): {
-  limit: (key: string) => Promise<{ success: boolean; reset: number; remaining: number }>;
-} | null {
-  if (distributedLimiter !== undefined) {
-    return distributedLimiter as ReturnType<typeof getDistributedLimiter>;
-  }
+function getDistributedLimiter(limit: number, windowMs: number): DistributedLimiter | null {
+  const key = `${limit}:${windowMs}`;
+  const cached = distributedLimiters.get(key);
+  if (cached !== undefined) return cached;
+
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) {
-    distributedLimiter = null;
+    distributedLimiters.set(key, null);
     return null;
   }
+
   try {
-    distributedLimiter = new Ratelimit({
+    const limiter = new Ratelimit({
       redis: new Redis({ url, token }),
-      limiter: Ratelimit.slidingWindow(10, "60 s"),
+      limiter: Ratelimit.slidingWindow(limit, `${Math.max(1, Math.ceil(windowMs / 1000))} s`),
       prefix: "vexora:audit",
     });
+    distributedLimiters.set(key, limiter);
+    return limiter;
   } catch {
-    distributedLimiter = null;
+    distributedLimiters.set(key, null);
+    return null;
   }
-  return distributedLimiter as ReturnType<typeof getDistributedLimiter>;
 }
 
 export async function rateLimit(
@@ -148,7 +158,7 @@ export async function rateLimit(
   limit = 10,
   windowMs = 60_000
 ): Promise<{ allowed: boolean; retryAfter: number; remaining: number }> {
-  const distributed = getDistributedLimiter();
+  const distributed = getDistributedLimiter(limit, windowMs);
   if (distributed) {
     try {
       const result = await distributed.limit(key);

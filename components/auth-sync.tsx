@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { clearLocalSession, setSignedIn } from "@/lib/auth/session";
 import { checkAuthBackend, isFirebaseConfigured } from "@/lib/auth/provider";
-import { syncReportsForUser } from "@/lib/report/cloud";
+import { resetReportOwner, syncReportsForUser } from "@/lib/report/cloud";
+import { clearSavedReports } from "@/lib/report/store";
 
 /**
  * Keeps the local UI session in sync with the hosted auth provider. Firebase is
@@ -35,7 +36,12 @@ export function AuthSync() {
               }
             } else {
               syncedUid = null;
+              // Signed out or the Firebase session expired. The browser cache
+              // belongs to that account, so don't leave it visible to the next
+              // person using this device; the cloud copy returns on sign-in.
               clearLocalSession();
+              clearSavedReports();
+              resetReportOwner();
             }
           });
         } catch {

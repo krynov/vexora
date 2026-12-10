@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Sparkles, X } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
-import { proCheckoutUrl, proWaitlistHref } from "@/lib/site";
+import { proWaitlistHref } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -45,8 +45,8 @@ const PLANS = [
       "Priority support",
     ],
     missing: [],
-    cta: proCheckoutUrl ? "Subscribe to Pro" : "Join the waitlist",
-    href: proCheckoutUrl || proWaitlistHref,
+    cta: "Join the waitlist",
+    href: proWaitlistHref,
     highlight: true,
   },
 ];
@@ -128,7 +128,7 @@ export default function PricingPage() {
               >
                 {plan.highlight && (
                   <span className="absolute -top-3 right-7 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0A0E14]">
-                    {proCheckoutUrl ? "Pro" : "Waitlist"}
+                    Waitlist
                   </span>
                 )}
                 <h2 className="text-lg font-semibold text-white">{plan.name}</h2>

@@ -1,6 +1,31 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== "production";
+
+// Firebase Auth needs its own origins for the popup/iframe flow, and Next.js
+// injects inline bootstrap scripts. Everything else stays on this origin.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  // Local dev runs on http://localhost; only force HTTPS in production.
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://apis.google.com https://www.gstatic.com https://www.google.com`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://www.gstatic.com https://*.googleusercontent.com",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+].join("; ");
+
 const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  // No Cross-Origin-Opener-Policy: Firebase's signInWithPopup polls
+  // window.closed on the opener, which COOP can block mid-flow.
   // Stop browsers from MIME-sniffing responses away from the declared type.
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Don't leak full URLs to third parties.

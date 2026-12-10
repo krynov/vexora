@@ -1,0 +1,6 @@
+Contact: https://github.com/krynov/vexora/security/advisories/new
+Contact: https://github.com/krynov/vexora/issues
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://vexora-wine.vercel.app/.well-known/security.txt
+Policy: https://vexora-wine.vercel.app/security

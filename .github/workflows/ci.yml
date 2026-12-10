@@ -8,7 +8,7 @@ on:
 
 jobs:
   app:
-    name: Website (typecheck, lint, build)
+    name: Website (typecheck, lint, test, build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint
-        continue-on-error: true
+      - run: npm test
       - run: npx next build
         env:
           NEXT_PUBLIC_FIREBASE_API_KEY: ci-placeholder
@@ -30,33 +30,3 @@ jobs:
           NEXT_PUBLIC_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000"
           NEXT_PUBLIC_SUPABASE_URL: "https://ci-placeholder.supabase.co"
           NEXT_PUBLIC_SUPABASE_ANON_KEY: "ci-placeholder-key"
-
-  cli:
-    name: CLI package (build)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: cli
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm init -y || true
-      - run: npm run build || echo "Skipping CLI build"
-
-  vscode-extension:
-    name: VS Code extension (build)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: vscode-extension
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm init -y || true
-      - run: npm run build || echo "Skipping Extension build"

@@ -84,6 +84,7 @@ export default function SettingsPage() {
 
     let active = true;
     let unsubscribe = () => {};
+    let removeRefresh = () => {};
 
     void (async () => {
       try {
@@ -92,9 +93,33 @@ export default function SettingsPage() {
           import("firebase/auth"),
         ]);
         if (!active) return;
+
+        const refresh = () => {
+          const user = auth.currentUser;
+          if (!user) return;
+          void user
+            .reload()
+            .then(() => {
+              if (active) setEmailVerified(auth.currentUser?.emailVerified ?? false);
+            })
+            .catch(() => {});
+        };
+        const refreshWhenVisible = () => {
+          if (document.visibilityState === "visible") refresh();
+        };
+
         unsubscribe = onAuthStateChanged(auth, (user) => {
           if (active) setEmailVerified(user ? user.emailVerified : null);
         });
+
+        // Verification happens in another tab (the inbox), so re-check when the
+        // person comes back instead of making them reload the whole page.
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", refreshWhenVisible);
+        removeRefresh = () => {
+          window.removeEventListener("focus", refresh);
+          document.removeEventListener("visibilitychange", refreshWhenVisible);
+        };
       } catch {
         // The verification badge is best-effort; the rest of settings still works.
       }
@@ -103,6 +128,7 @@ export default function SettingsPage() {
     return () => {
       active = false;
       unsubscribe();
+      removeRefresh();
     };
   }, [realAuth]);
 

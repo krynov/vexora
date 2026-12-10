@@ -46,7 +46,6 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase web config (public identifiers) |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared rate limiting across instances |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional monitored inbox; empty routes to `/contact` |
-| `NEXT_PUBLIC_PRO_CHECKOUT_URL` | Optional Pro checkout link; empty shows the waitlist |
 
 ## Firestore
 
@@ -55,12 +54,22 @@ database in the Firebase console, then publish `firestore.rules` (Rules tab, or
 `firebase deploy --only firestore:rules`). If Firestore is unavailable, reports
 stay in the browser and nothing breaks.
 
+## Billing
+
+Pro is a waitlist, not a checkout. There is deliberately no payment link until an
+entitlement backend exists: taking a payment without upgrading the account would
+be worse than waiting. Billing needs a provider account, a webhook with signature
+verification, and an entitlement record the app can enforce.
+
 ## Checks
 
 ```bash
 npx tsc --noEmit
 npm run lint
+npm test
 npm run build
 ```
 
-CI runs the same three commands on every push and pull request.
+`npm test` runs the Vitest suite in `lib/**/*.test.ts` (report formatting and
+storage parsing, SSRF guard, and rate-limit fallback). CI runs the same four
+commands on every push and pull request.

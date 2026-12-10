@@ -1,0 +1,19 @@
+# Vexora
+
+> Vexora runs a read-only live audit of any public website and returns a prioritised report covering security headers, DNS and TLS, SEO, performance, accessibility and more — with copy-ready fixes.
+
+## Product
+
+- [Home](https://vexora-wine.vercel.app/): what Vexora checks and how it works.
+- [Features](https://vexora-wine.vercel.app/features): every audit category in detail.
+- [Sample report](https://vexora-wine.vercel.app/sample-report): an example result.
+- [Methodology](https://vexora-wine.vercel.app/methodology): how checks are measured.
+- [Pricing](https://vexora-wine.vercel.app/pricing): free plan and Pro waitlist.
+- [Security posture](https://vexora-wine.vercel.app/security): how the scanner is hardened.
+
+## Notes
+
+- Audits are read-only: Vexora never changes the target site.
+- Accounts use Firebase Authentication (email, Google, GitHub).
+- Saved reports sync through Cloud Firestore when enabled.
+- The API accepts `POST /api/audit` with a JSON body `{ "url": "https://example.com" }`, rate limited per client.
