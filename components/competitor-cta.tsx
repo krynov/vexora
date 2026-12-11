@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, Check } from "lucide-react";
+import { ArrowRight, ShieldCheck, Check, Swords } from "lucide-react";
 import { useSession } from "@/components/use-session";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 

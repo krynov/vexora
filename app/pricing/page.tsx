@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Check, X, ShieldCheck } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { LockedProTools } from "@/components/locked-pro-tools";
@@ -105,7 +105,7 @@ export default function PricingPage() {
           />
           <div className="relative mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 sm:py-24 lg:px-8">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
-              <Sparkles size={14} />
+              <ShieldCheck size={14} />
               Simple, transparent pricing
             </span>
             <h1 className="mt-6 text-balance text-4xl font-black tracking-tight text-white sm:text-5xl">

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Bug, Mail, MessageCircle, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bug, Mail, MessageCircle, ShieldAlert, ShieldCheck } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { githubUrl, proWaitlistHref, supportEmail, supportIssueUrl } from "@/lib/site";
@@ -29,7 +29,7 @@ const CHANNELS = [
     external: true,
   },
   {
-    icon: Sparkles,
+    icon: ShieldCheck,
     title: "Pro access",
     body: "Pro opens at launch. Join the waitlist and tell us what you need unlimited scans for.",
     label: "Join the waitlist",

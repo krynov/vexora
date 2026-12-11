@@ -6,6 +6,8 @@ import {
   Check,
   FileCode2,
   Gauge,
+  Radar,
+  Search,
   ShieldCheck,
 } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
@@ -44,7 +46,7 @@ const FEATURES = [
     points: ["Language & viewport", "Image alt coverage", "Heading order & contrast"],
   },
   {
-    icon: Lock,
+    icon: ShieldCheck,
     title: "DNS & TLS verification",
     body: "Resolves DNS live and inspects the certificate chain, expiry window and redirect behaviour from the wire.",
     points: ["Certificate validity", "Expiry warnings", "Redirect chains"],
@@ -160,8 +162,8 @@ export default function FeaturesPage() {
                 locked controls never start a scan, navigate or charge anything.
               </p>
             </div>
-            <div className="mt-8">
-              <LockedProTools />
+            <div className="mt-8 text-center text-sm text-slate-400">
+              Signed-in, verified accounts get 3 competitor audits per 24h. Full-site crawl and scheduled audits are coming in Pro.
             </div>
           </div>
         </section>
