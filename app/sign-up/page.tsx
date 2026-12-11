@@ -182,7 +182,7 @@ function SignUpForm() {
           {/* Show already signed in message ONLY when email is verified */}
           {sessionStatus === "ready" && session && session.emailVerified && (
             <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
-              <p className="text-sm font-semibold text-emerald-300">You're already signed in</p>
+              <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
               <p className="mt-0.5 truncate text-sm text-slate-300">{session.email}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
@@ -368,9 +368,24 @@ function SignUpForm() {
   );
 }
 
+function FormLoading() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 sm:px-6">
+      <div className="flex flex-col items-center gap-4">
+        <Logo className="h-8 w-8" />
+        <span
+          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-amber-400"
+          role="status"
+          aria-label="Loading"
+        />
+      </div>
+    </main>
+  );
+}
+
 export default function SignUpPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<FormLoading />}>
       <SignUpForm />
     </Suspense>
   );

@@ -1,8 +1,15 @@
-"use client";
-
-import { useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
+
+export const metadata: Metadata = {
+  title: "FAQ",
+  description:
+    "Frequently asked questions about Vexora: live scanning, safety, exports, costs and the free plan quota.",
+  alternates: { canonical: "/faq" },
+};
 
 const FAQ_DATA = [
   {
@@ -29,18 +36,27 @@ const FAQ_DATA = [
 
 export default function FaqPage() {
   return (
-    <main className="min-h-screen bg-[#07090e] text-slate-100 px-4 py-12 text-[#E7E9EE] sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8">
+    <div className="min-h-screen bg-[#07090e] text-slate-100">
+      <SiteNav />
+      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm text-slate-400 transition-colors hover:text-white"
+        >
+          <ArrowLeft size={15} />
+          Back to home
+        </Link>
+
+        <div className="mt-8">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">FAQ</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-white">
+          <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Questions, answered.
           </h1>
         </div>
 
-        <div className="space-y-4">
-          {FAQ_DATA.map((item, i) => (
-            <details key={i} className="group px-6 py-5 transition-colors hover:bg-white/[0.015]">
+        <div className="mt-10 divide-y divide-white/10 rounded-2xl border border-white/10 bg-white/[0.02]">
+          {FAQ_DATA.map((item) => (
+            <details key={item.q} className="group px-6 py-5 transition-colors hover:bg-white/[0.015]">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white">
                 {item.q}
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-transform group-open:rotate-45">
@@ -51,7 +67,8 @@ export default function FaqPage() {
             </details>
           ))}
         </div>
-      </div>
-    </main>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

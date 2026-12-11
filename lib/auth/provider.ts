@@ -139,9 +139,9 @@ function friendlyFirebaseError(error: unknown): string {
     case "auth/unauthorized-domain":
       return "This domain isn't authorised in Firebase Authentication settings yet. Use Sign in with Email instead.";
     case "auth/internal-error":
-      // Generic internal error from Google/GitHub popup - usually domain config or popup blocked.
-      // Show guidance and fall back to redirect-based sign-in.
-      return "Sign-in service error. Try 'Sign in with email' below, or allow popups and try again.";
+      // Popup sign-in failing with an internal error is almost always the
+      // domain not being allowed in Firebase's authorized-domains list.
+      return "This domain isn't authorised for that sign-in method in Firebase yet. Try email sign-in, or add the domain to your Firebase project's authorised domains.";
     case "auth/requires-recent-login":
       return "Please sign in again to continue.";
     default:
@@ -203,15 +203,20 @@ export async function startSocialSignIn(
           emailVerified: result.user.emailVerified,
         };
       } catch (popupError) {
-        // If popup fails (blocked, internal error, etc), try redirect flow.
-        const redirectUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-        const { supabase } = await import("@/lib/supabase");
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider,
-          options: { redirectTo: redirectUrl },
-        });
-        if (error) return { started: false, message: friendlyFirebaseError(error) };
-        return { started: true };
+        // A blocked popup or a provider-side internal error (usually the
+        // domain not yet allowed in Firebase's authorized-domains list) means
+        // the popup can't finish, so fall back to the redirect flow — the
+        // /auth/callback page already resolves it via getRedirectResult.
+        const code = firebaseErrorCode(popupError);
+        if (code === "auth/popup-blocked" || code === "auth/internal-error") {
+          try {
+            await authModule.signInWithRedirect(auth, credential);
+            return { started: true, message: "Redirecting to your provider…" };
+          } catch (redirectError) {
+            return { started: false, message: friendlyFirebaseError(redirectError) };
+          }
+        }
+        return { started: false, message: friendlyFirebaseError(popupError) };
       }
     } catch (error) {
       return { started: false, message: friendlyFirebaseError(error) };

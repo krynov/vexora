@@ -26,9 +26,11 @@ function readPayloadFromHash(): SharedReport | null {
 }
 
 export default function SharePage() {
+  // URL hash is client-only data: read it after mount so SSR and the first
+  // client render agree (both `undefined`), avoiding a hydration mismatch.
   const [payload, setPayload] = useState<SharedReport | null | undefined>(undefined);
-
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL hash after mount
     setPayload(readPayloadFromHash());
   }, []);
 
