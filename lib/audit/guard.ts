@@ -8,57 +8,125 @@ import { Redis } from "@upstash/redis";
  * that lets anyone use Vexora to probe internal services (SSRF): localhost,
  * cloud metadata endpoints, private network ranges. We resolve the hostname
  * first and refuse any address that is not publicly routable.
+ *
+ * Redirects are re-validated by the safe fetcher, and the resolved address is
+ * pinned for the actual socket connect so a DNS rebinding answer cannot swap
+ * a public IP for a private one between validation and fetch.
  */
+
+const MAX_URL_LENGTH = 2048;
+const ALLOWED_PORTS = new Set(["", "80", "443"]);
+
+/** Raised when a target is rejected because it could reach a non-public network. */
+export class BlockedUrlError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BlockedUrlError";
+  }
+}
 
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
   "localhost.localdomain",
   "ip6-localhost",
   "ip6-loopback",
+  "metadata",
   "metadata.google.internal",
+  "metadata.google",
+  "instance-data",
 ]);
+
+const BLOCKED_SUFFIXES = [
+  ".localhost",
+  ".local",
+  ".localdomain",
+  ".internal",
+  ".home.arpa",
+  ".lan",
+  ".intranet",
+  ".corp",
+];
 
 function isPrivateIPv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
     return true;
   }
-  const [a, b] = parts;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a === 192 && b === 0) return true;
-  if (a === 198 && (b === 18 || b === 19)) return true;
-  if (a >= 224) return true;
+  const [a, b, c] = parts;
+  if (a === 0) return true; // "this network"
+  if (a === 10) return true; // private
+  if (a === 100 && b >= 64 && b <= 127) return true; // carrier-grade NAT
+  if (a === 127) return true; // loopback
+  if (a === 169 && b === 254) return true; // link-local + cloud metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // private
+  if (a === 192 && b === 168) return true; // private
+  if (a === 192 && b === 0) return true; // reserved / TEST-NET-1
+  if (a === 192 && b === 88 && c === 99) return true; // 6to4 relay anycast
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
+  if (a === 198 && b === 51 && c === 100) return true; // TEST-NET-2
+  if (a === 203 && b === 0 && c === 113) return true; // TEST-NET-3
+  if (a >= 224) return true; // multicast + reserved + broadcast
   return false;
+}
+
+/** Extract the IPv4 address embedded in an IPv4-mapped/compatible IPv6 form. */
+function embeddedIPv4(lower: string): string | null {
+  const dotted = lower.match(/^::(?:ffff:)?(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dotted) return dotted[1];
+
+  const hex = lower.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hex) {
+    const hi = parseInt(hex[1], 16);
+    const lo = parseInt(hex[2], 16);
+    return `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+  }
+  return null;
 }
 
 function isPrivateIPv6(ip: string): boolean {
   const lower = ip.toLowerCase();
-  if (lower === "::" || lower === "::1") return true;
-  if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // fc00::/7
-  if (/^fe[89ab]/.test(lower)) return true; // fe80::/10
-  const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return isPrivateIPv4(mapped[1]);
+
+  if (lower === "::" || lower === "::1") return true; // unspecified + loopback
+  if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // fc00::/7 ULA
+  if (/^fe[89ab]/.test(lower)) return true; // fe80::/10 link-local
+  if (/^fe[c-f]/.test(lower)) return true; // fec0::/10 deprecated site-local
+  if (lower.startsWith("ff")) return true; // ff00::/8 multicast
+  if (lower.startsWith("2002:")) return true; // 2002::/16 6to4 embeds IPv4
+  if (lower.startsWith("2001:0:") || lower.startsWith("2001:db8:")) return true; // Teredo + docs
+  if (lower.startsWith("64:ff9b:")) return true; // NAT64 can map to private IPv4
+
+  const mapped = embeddedIPv4(lower);
+  if (mapped) return isPrivateIPv4(mapped);
+
   return false;
 }
 
-function isPrivateAddress(address: string): boolean {
+export function isPrivateAddress(address: string): boolean {
   const version = isIP(address);
   if (version === 4) return isPrivateIPv4(address);
   if (version === 6) return isPrivateIPv6(address);
   return true;
 }
 
+export function isBlockedHostname(hostname: string): boolean {
+  const bare = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (!bare) return true;
+  if (BLOCKED_HOSTNAMES.has(bare)) return true;
+  return BLOCKED_SUFFIXES.some((suffix) => bare.endsWith(suffix));
+}
+
 /**
- * Validates a user-supplied audit target and returns the URL the engine should
- * use. Throws a user-facing Error when the target is not safe to fetch.
+ * Parse and validate a user-supplied target without doing DNS. Everything
+ * that can be judged from the string alone (protocol, credentials, port,
+ * obvious private hostnames/IPs) is rejected here.
  */
-export async function assertPublicHttpUrl(input: string): Promise<string> {
+export function parsePublicUrl(input: string): URL {
   const trimmed = input.trim();
   if (!trimmed) throw new Error("Enter a website URL to audit.");
+  if (trimmed.length > MAX_URL_LENGTH) throw new Error("That URL is too long to audit.");
 
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
     throw new Error("Only http and https URLs can be audited.");
@@ -77,35 +145,134 @@ export async function assertPublicHttpUrl(input: string): Promise<string> {
   if (url.username || url.password) {
     throw new Error("URLs that contain credentials can't be audited.");
   }
+  if (!ALLOWED_PORTS.has(url.port)) {
+    throw new Error("Only standard web ports (80 and 443) can be audited.");
+  }
 
   const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
   if (!hostname) throw new Error("Enter a valid website URL.");
 
+  if (isBlockedHostname(hostname)) {
+    throw new BlockedUrlError("That host can't be audited. Use a public website URL.");
+  }
+
   const bare = hostname.replace(/^\[|\]$/g, "");
-  if (BLOCKED_HOSTNAMES.has(bare) || bare.endsWith(".local") || bare.endsWith(".internal")) {
-    throw new Error("That host can't be audited. Use a public website URL.");
+  if (isIP(bare) && isPrivateAddress(bare)) {
+    throw new BlockedUrlError("That address is on a private network, so it can't be audited.");
   }
 
-  if (isIP(bare)) {
+  return url;
+}
+
+export interface PublicAddress {
+  address: string;
+  family: number;
+}
+
+/**
+ * Resolve a hostname and return only public addresses. This is the value the
+ * fetcher pins for the socket connect, so a second DNS answer cannot redirect
+ * the request into a private network (DNS rebinding).
+ */
+export async function resolvePublicAddresses(hostname: string): Promise<PublicAddress[]> {
+  const bare = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+
+  const literal = isIP(bare);
+  if (literal) {
     if (isPrivateAddress(bare)) {
-      throw new Error("That address is on a private network, so it can't be audited.");
+      throw new BlockedUrlError("That address is on a private network, so it can't be audited.");
     }
-    return url.toString();
+    return [{ address: bare, family: literal }];
   }
 
-  // Resolve the name and reject if any returned address is private. If DNS
-  // fails we let the audit continue so the report can show the DNS error.
+  let records: PublicAddress[];
   try {
-    const records = await dns.lookup(bare, { all: true, verbatim: true });
-    if (records.some((record) => isPrivateAddress(record.address))) {
-      throw new Error("That host resolves to a private address, so it can't be audited.");
-    }
-  } catch (error) {
-    if (error instanceof Error && error.message.includes("private address")) throw error;
-    // Unresolvable hosts are fine: the audit reports the DNS failure.
+    records = await dns.lookup(bare, { all: true, verbatim: true });
+  } catch {
+    throw new Error("That host could not be resolved.");
   }
 
+  if (!records || records.length === 0) {
+    throw new Error("That host could not be resolved.");
+  }
+  if (records.some((record) => isPrivateAddress(record.address))) {
+    throw new BlockedUrlError("That host resolves to a private address, so it can't be audited.");
+  }
+  return records;
+}
+
+/**
+ * Validates a user-supplied audit target and returns the URL the engine should
+ * use. Throws a user-facing Error when the target is not safe to fetch.
+ *
+ * Unresolvable hosts are allowed through so the report can show the DNS
+ * failure; the safe fetcher resolves again and pins the address before any
+ * connection is opened.
+ */
+export async function assertPublicHttpUrl(input: string): Promise<string> {
+  const url = parsePublicUrl(input);
+  try {
+    await resolvePublicAddresses(url.hostname);
+  } catch (error) {
+    if (error instanceof BlockedUrlError) throw error;
+    // Unresolvable hosts are fine here: the audit reports the DNS failure.
+  }
   return url.toString();
+}
+
+function normalizeIp(value: string): string | null {
+  let candidate = value.trim();
+  if (!candidate) return null;
+
+  if (candidate.startsWith("[")) {
+    const end = candidate.indexOf("]");
+    if (end > 0) candidate = candidate.slice(1, end);
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(candidate)) {
+    candidate = candidate.slice(0, candidate.indexOf(":"));
+  }
+
+  return isIP(candidate) ? candidate.toLowerCase() : null;
+}
+
+function lastValidIp(header: string | null): string | null {
+  if (!header) return null;
+  const parts = header.split(",");
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const ip = normalizeIp(parts[i]);
+    if (ip) return ip;
+  }
+  return null;
+}
+
+/**
+ * Derive a stable rate-limit key from proxy headers.
+ *
+ * Only values that parse as an IP are accepted, so a client cannot rotate an
+ * arbitrary string to get a fresh bucket. We only trust platform headers that
+ * the edge sets itself; `cf-connecting-ip` is ignored because any client can
+ * send it. The right-most forwarded hop is used because the left-most value is
+ * user-controlled.
+ */
+export function clientKeyFromHeaders(
+  headers: Headers,
+  options: { vercel?: boolean } = {}
+): string {
+  const onVercel = options.vercel ?? Boolean(process.env.VERCEL);
+  // `x-forwarded-for` is appended by the edge, so its right-most hop is the
+  // address the platform actually saw. Platform-specific headers come next;
+  // `x-real-ip` is only a last resort because some hosts pass it through.
+  const order = onVercel
+    ? ["x-forwarded-for", "x-vercel-forwarded-for", "x-real-ip"]
+    : ["x-forwarded-for", "x-real-ip"];
+
+  for (const name of order) {
+    const ip = lastValidIp(headers.get(name));
+    if (ip) return ip;
+  }
+  return "unknown";
 }
 
 /** Fixed-window in-memory limiter (used when Upstash isn't configured). */
@@ -153,6 +320,27 @@ function getDistributedLimiter(limit: number, windowMs: number): DistributedLimi
   }
 }
 
+/**
+ * Keep the fallback bucket map bounded even if many distinct keys arrive. The
+ * previous version only deleted expired entries; a burst of fresh keys could
+ * grow the map without limit.
+ */
+function pruneBuckets(now: number): void {
+  if (buckets.size <= 5_000) return;
+  for (const [bucketKey, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(bucketKey);
+  }
+  if (buckets.size <= 5_000) return;
+
+  const excess = buckets.size - 4_500;
+  let removed = 0;
+  for (const bucketKey of buckets.keys()) {
+    buckets.delete(bucketKey);
+    removed += 1;
+    if (removed >= excess) break;
+  }
+}
+
 export async function rateLimit(
   key: string,
   limit = 10,
@@ -173,11 +361,7 @@ export async function rateLimit(
   }
 
   const now = Date.now();
-  if (buckets.size > 5_000) {
-    for (const [bucketKey, bucket] of buckets) {
-      if (bucket.resetAt <= now) buckets.delete(bucketKey);
-    }
-  }
+  pruneBuckets(now);
 
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) {

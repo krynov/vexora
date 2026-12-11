@@ -1,12 +1,17 @@
 import * as cheerio from "cheerio";
 import dns from "node:dns/promises";
+import { isIP } from "node:net";
 import tls from "node:tls";
+import { safeFetch } from "./http";
+import { resolvePublicAddresses } from "./guard";
 import type { AuditCategory, AuditResult, CheckItem, CheckStatus, PriorityFix } from "./types";
 
-const USER_AGENT = "VexoraAuditBot/1.0 (+https://vexora.app/bot)";
 const FETCH_TIMEOUT_MS = 10_000;
 const PROBE_TIMEOUT_MS = 5_000;
 const MAX_LINKS_TO_CHECK = 12;
+// Cap the decompressed HTML we parse. A malicious site can otherwise stream
+// gigabytes into the serverless function and exhaust its memory.
+const MAX_HTML_BYTES = 2_000_000;
 
 // ---------- small helpers ----------
 
@@ -59,11 +64,10 @@ async function probeAttempt(
   method: "GET" | "HEAD" | "OPTIONS"
 ): Promise<ProbeResult> {
   try {
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       method,
-      redirect: "follow",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      headers: { "User-Agent": USER_AGENT },
+      timeoutMs: PROBE_TIMEOUT_MS,
+      readBody: false,
     });
     return { ok: res.ok, status: res.status, headers: res.headers };
   } catch {
@@ -86,24 +90,41 @@ async function probe(
 
 async function fetchText(url: string): Promise<string | null> {
   try {
-    const res = await fetch(url, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      headers: { "User-Agent": USER_AGENT },
+    const res = await safeFetch(url, {
+      method: "GET",
+      timeoutMs: PROBE_TIMEOUT_MS,
+      maxBytes: 512_000,
     });
     if (!res.ok) return null;
-    return await res.text();
+    return res.text ?? "";
   } catch {
     return null;
   }
 }
 
-function getCertInfo(
+async function getCertInfo(
   hostname: string
 ): Promise<{ ok: boolean; validTo?: string; issuer?: string; error?: string }> {
+  // Pin the validated address so the TLS handshake cannot be rebound to an
+  // internal host after the initial check.
+  let address: string;
+  try {
+    const records = await resolvePublicAddresses(hostname);
+    address = records[0].address;
+  } catch {
+    return { ok: false, error: "Host could not be resolved to a public address" };
+  }
+
+  const bare = hostname.replace(/^\[|\]$/g, "");
+
   return new Promise((resolve) => {
     const socket = tls.connect(
-      { host: hostname, port: 443, servername: hostname, timeout: PROBE_TIMEOUT_MS },
+      {
+        host: address,
+        port: 443,
+        timeout: PROBE_TIMEOUT_MS,
+        ...(isIP(bare) ? {} : { servername: bare }),
+      },
       () => {
         const cert = socket.getPeerCertificate();
         const authorized = socket.authorized;
@@ -148,21 +169,30 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   const hostname = new URL(targetUrl).hostname;
 
   const start = Date.now();
-  const res = await fetch(targetUrl, {
-    redirect: "follow",
-    headers: { "User-Agent": USER_AGENT },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  const res = await safeFetch(targetUrl, {
+    method: "GET",
+    timeoutMs: FETCH_TIMEOUT_MS,
+    maxBytes: MAX_HTML_BYTES,
   });
-  const html = await res.text();
+  const html = res.text ?? "";
   const responseTimeMs = Date.now() - start;
-  const finalUrl = res.url || targetUrl;
+  const finalUrl = res.finalUrl || targetUrl;
   const finalHostname = new URL(finalUrl).hostname || hostname;
   const auditHost = finalHostname;
   const origin = new URL(finalUrl).origin;
   const isHttps = new URL(finalUrl).protocol === "https:";
   const $ = cheerio.load(html);
 
-  const [robotsRes, sitemapRes, adsRes, dnsResult] = await Promise.all([
+  const [
+    robotsRes,
+    sitemapRes,
+    adsRes,
+    dnsResult,
+    tlsInfo,
+    optionsProbe,
+    securityTxt,
+    llmsTxt,
+  ] = await Promise.all([
     fetchText(`${origin}/robots.txt`),
     probe(`${origin}/sitemap.xml`),
     probe(`${origin}/ads.txt`),
@@ -171,11 +201,15 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
       dns.resolveTxt(`_dmarc.${auditHost}`),
       dns.resolveCaa(auditHost),
     ]),
+    // Independent probes run together so a slow target can't hold the
+    // serverless function open one timeout at a time.
+    isHttps ? getCertInfo(auditHost) : Promise.resolve(null),
+    probe(finalUrl, "OPTIONS"),
+    probe(`${origin}/.well-known/security.txt`),
+    probe(`${origin}/llms.txt`),
   ]);
 
   const [spfSettled, dmarcSettled, caaSettled] = dnsResult;
-  const tlsInfo = isHttps ? await getCertInfo(auditHost) : null;
-  const optionsProbe = await probe(finalUrl, "OPTIONS");
 
   const categories: AuditCategory[] = [];
 
@@ -681,10 +715,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   );
 
   // --- Trust signals ---
-  const [securityTxt, faviconLinked] = await Promise.all([
-    probe(`${origin}/.well-known/security.txt`),
-    Promise.resolve($('link[rel*="icon"]').length > 0),
-  ]);
+  const faviconLinked = $('link[rel*="icon"]').length > 0;
   categories.push(
     category(
       "trust-signals",
@@ -717,7 +748,6 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   const mentionsAiCrawlers = ["gptbot", "google-extended", "ccbot", "anthropic-ai", "claudebot"].some(
     (bot) => robotsLower.includes(bot)
   );
-  const llmsTxt = await probe(`${origin}/llms.txt`);
   categories.push(
     category(
       "ai-crawler",

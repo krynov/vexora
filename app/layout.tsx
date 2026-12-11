@@ -112,7 +112,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   publisher: { "@id": `${siteUrl}/#organization` },
                 },
               ],
-            }),
+            }).replace(/</g, "\\u003c"),
           }}
         />
       </body>

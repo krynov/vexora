@@ -6,7 +6,7 @@ const isDev = process.env.NODE_ENV !== "production";
 // injects inline bootstrap scripts. Everything else stays on this origin.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "base-uri 'self'",
+  "base-uri 'none'",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
@@ -30,13 +30,19 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Don't leak full URLs to third parties.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // The app is never meant to be framed by another origin.
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  // The app is never meant to be framed by another origin. CSP also sets
+  // frame-ancestors 'none'; X-Frame-Options is the legacy belt-and-braces.
+  { key: "X-Frame-Options", value: "DENY" },
   // Disable powerful browser features we don't use.
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    value:
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=(), interest-cohort=(), browsing-topics=()",
   },
+  // Only this origin may load our subresources.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  // Legacy Flash/PDF policy — no cross-domain policy files are served.
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
   // Force HTTPS for two years (Vercel terminates TLS for all deployments).
   {
     key: "Strict-Transport-Security",
