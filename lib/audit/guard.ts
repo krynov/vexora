@@ -92,11 +92,23 @@ function isPrivateIPv6(ip: string): boolean {
   if (/^fe[c-f]/.test(lower)) return true; // fec0::/10 deprecated site-local
   if (lower.startsWith("ff")) return true; // ff00::/8 multicast
   if (lower.startsWith("2002:")) return true; // 2002::/16 6to4 embeds IPv4
-  if (lower.startsWith("2001:0:") || lower.startsWith("2001:db8:")) return true; // Teredo + docs
+  if (lower.startsWith("2001:0:") || lower.startsWith("2001::")) return true; // Teredo
+  if (lower.startsWith("2001:db8:")) return true; // documentation
   if (lower.startsWith("64:ff9b:")) return true; // NAT64 can map to private IPv4
+
+  // IPv4-compatible (::/96) addresses are deprecated but some stacks still
+  // interpret the low 32 bits as IPv4. Block everything in that prefix except
+  // the explicit ::ffff: mapped form handled below.
+  if (lower.startsWith("::") && !lower.startsWith("::ffff:")) return true;
 
   const mapped = embeddedIPv4(lower);
   if (mapped) return isPrivateIPv4(mapped);
+
+  // Anything under ::ffff: that is not the exact 2-group mapped shape is an
+  // IPv4-translated/reserved form. Treat it as non-public.
+  if (lower.startsWith("::ffff:")) {
+    if (!/^::ffff:[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(lower)) return true;
+  }
 
   return false;
 }

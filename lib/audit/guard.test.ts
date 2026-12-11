@@ -37,6 +37,10 @@ describe("assertPublicHttpUrl", () => {
       "http://[::]",
       "http://[::ffff:127.0.0.1]",
       "http://[::ffff:7f00:1]",
+      "http://[::7f00:1]",
+      "http://[::ffff:0:7f00:1]",
+      "http://[::ffff:0:0:7f00:1]",
+      "http://[2001::1]",
       "http://[fe80::1]",
       "http://[fd00::1]",
       "http://[2002:7f00:1::]",
@@ -86,8 +90,12 @@ describe("isPrivateAddress", () => {
       "192.168.0.1",
       "198.18.0.1",
       "::1",
+      "::7f00:1",
       "::ffff:10.0.0.1",
       "::ffff:a00:1",
+      "::ffff:0:a00:1",
+      "::ffff:0:0:a00:1",
+      "2001::1",
       "fe80::1",
       "fc00::1",
       "ff02::1",
@@ -98,7 +106,13 @@ describe("isPrivateAddress", () => {
       expect(isPrivateAddress(address), address).toBe(true);
     }
 
-    const publicAddresses = ["1.1.1.1", "8.8.8.8", "93.184.216.34", "2606:4700:4700::1111"];
+    const publicAddresses = [
+      "1.1.1.1",
+      "8.8.8.8",
+      "93.184.216.34",
+      "2606:4700:4700::1111",
+      "2001:4860:4860::8888",
+    ];
     for (const address of publicAddresses) {
       expect(isPrivateAddress(address), address).toBe(false);
     }
