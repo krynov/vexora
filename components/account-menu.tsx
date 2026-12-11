@@ -90,6 +90,15 @@ export function AccountMenu({ session }: { session: SessionInfo }) {
               {name}
             </p>
             <p className="mt-0.5 truncate text-xs text-slate-400">{session.email}</p>
+            {session.emailVerified === false && (
+              <Link
+                href="/verify-email"
+                onClick={() => setOpen(false)}
+                className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-400/15"
+              >
+                Verify email to unlock audits
+              </Link>
+            )}
           </div>
 
           <div className="p-1.5">

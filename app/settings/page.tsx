@@ -16,8 +16,14 @@ import {
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/components/use-session";
-import { signOut, updateSessionName, type SessionInfo } from "@/lib/auth/session";
+import {
+  setSessionEmailVerified,
+  signOut,
+  updateSessionName,
+  type SessionInfo,
+} from "@/lib/auth/session";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
+import { refreshVerifiedIdentity } from "@/lib/auth/client-token";
 import {
   deleteFirebaseAccount,
   isFirebaseConfigured,
@@ -103,7 +109,11 @@ export default function SettingsPage() {
           void user
             .reload()
             .then(() => {
-              if (active) setEmailVerified(auth.currentUser?.emailVerified ?? false);
+              const verified = auth.currentUser?.emailVerified ?? false;
+              if (active) {
+                setEmailVerified(verified);
+                setSessionEmailVerified(verified);
+              }
             })
             .catch(() => {});
         };
@@ -151,6 +161,24 @@ export default function SettingsPage() {
     setVerifyMessage(
       result.ok ? "Verification email sent. Check your inbox and spam folder." : result.message
     );
+    setVerifyBusy(false);
+  }
+
+  async function handleCheckVerification() {
+    setVerifyBusy(true);
+    setVerifyMessage("");
+    const identity = await refreshVerifiedIdentity();
+    if (identity) {
+      setEmailVerified(identity.emailVerified);
+      setSessionEmailVerified(identity.emailVerified);
+      setVerifyMessage(
+        identity.emailVerified
+          ? "Email verified. Audits are unlocked."
+          : "Not verified yet. Open the link in your inbox, then check again."
+      );
+    } else {
+      setVerifyMessage("Couldn't check verification state. Sign in again and retry.");
+    }
     setVerifyBusy(false);
   }
 
@@ -344,12 +372,20 @@ export default function SettingsPage() {
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={handleResendVerification}
+                      onClick={handleCheckVerification}
                       disabled={verifyBusy}
                       className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {verifyBusy && <Loader2 size={12} className="animate-spin" />}
-                      {verifyBusy ? "Sending" : "Resend verification email"}
+                      I&apos;ve verified my email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={verifyBusy}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Resend verification email
                     </button>
                     {verifyMessage && (
                       <p role="status" className="text-xs text-amber-200/80">

@@ -18,7 +18,7 @@ const SECTIONS = [
   },
   {
     title: "Abuse and rate limiting",
-    body: "The audit API allows 10 scans per minute and 100 per day per connection. In production this is backed by a shared Redis counter so the limit holds across serverless instances; without Redis it falls back to a per-instance limiter.",
+    body: "Every audit requires a signed-in account with a verified email. The free plan allows 5 audits per account every rolling 24 hours, keyed by the provider's immutable user id. With Upstash Redis configured the counter is shared across all serverless instances; without it a per-instance fallback applies.",
   },
   {
     title: "Injection and SQL safety",
@@ -26,7 +26,7 @@ const SECTIONS = [
   },
   {
     title: "Account security posture",
-    body: "Sign-in currently uses a device-local session stored in this browser. It is not a security boundary and does not claim to be. Before any hosted provider is used, the browser health-checks it so a dead backend can never redirect you into a broken OAuth flow.",
+    body: "Sign-in is handled by Firebase Authentication. The audit API does not trust the browser session: it verifies the signed ID token's signature, issuer, audience, expiry and email_verified claim on every request. Unverified accounts receive 403 until they confirm their email.",
   },
   {
     title: "Response security headers",
@@ -34,7 +34,7 @@ const SECTIONS = [
   },
   {
     title: "Data retention",
-    body: "Audit results are processed in memory to build the report. Saved reports and the preview session live in your browser's local storage and can be deleted at any time from the Saved reports page. We do not sell or share audit data.",
+    body: "Audit results are processed in memory to build the report. Saved reports sync to your signed-in account through Firestore, with a browser cache that can be cleared at any time from Settings or the Saved reports page. We do not sell or share audit data.",
   },
 ];
 

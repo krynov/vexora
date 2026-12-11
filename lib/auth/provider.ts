@@ -68,7 +68,13 @@ export function checkAuthBackend(): Promise<boolean> {
 }
 
 export type AuthResult =
-  | { ok: true; email: string; name?: string }
+  | {
+      ok: true;
+      email: string;
+      name?: string;
+      uid?: string;
+      emailVerified?: boolean;
+    }
   | { ok: false; message: string };
 
 function friendlySupabaseError(message: string): string {
@@ -126,7 +132,13 @@ function friendlyFirebaseError(error: unknown): string {
 
 function fromSupabaseUser(user: SupabaseUser, fallbackEmail: string): AuthResult {
   const name = typeof user.user_metadata?.name === "string" ? user.user_metadata.name : undefined;
-  return { ok: true, email: user.email ?? fallbackEmail, name };
+  return {
+    ok: true,
+    email: user.email ?? fallbackEmail,
+    name,
+    uid: user.id,
+    emailVerified: Boolean(user.email_confirmed_at ?? user.confirmed_at),
+  };
 }
 
 export type SocialSignInResult = {
@@ -134,6 +146,8 @@ export type SocialSignInResult = {
   message?: string;
   email?: string;
   name?: string;
+  uid?: string;
+  emailVerified?: boolean;
 };
 
 export async function startSocialSignIn(
@@ -163,6 +177,9 @@ export async function startSocialSignIn(
         started: true,
         email: result.user.email ?? undefined,
         name: result.user.displayName ?? undefined,
+        uid: result.user.uid,
+        // Google/GitHub only return verified mailbox addresses here.
+        emailVerified: result.user.emailVerified,
       };
     } catch (error) {
       return { started: false, message: friendlyFirebaseError(error) };
@@ -312,6 +329,8 @@ export async function signInWithEmailPassword(email: string, password: string): 
         ok: true,
         email: credential.user.email ?? email,
         name: credential.user.displayName ?? undefined,
+        uid: credential.user.uid,
+        emailVerified: credential.user.emailVerified,
       };
     } catch (error) {
       return { ok: false, message: friendlyFirebaseError(error) };
@@ -357,13 +376,15 @@ export async function signUpWithEmailPassword(
       // matches Firebase's default email/password behaviour. The continue URL
       // keeps the branded flow and returns people to their settings page.
       void sendEmailVerification(credential.user, {
-        url: `${window.location.origin}/settings`,
+        url: `${window.location.origin}/verify-email`,
       }).catch(() => {});
 
       return {
         ok: true,
         email: credential.user.email ?? email,
         name: trimmedName || undefined,
+        uid: credential.user.uid,
+        emailVerified: credential.user.emailVerified,
       };
     } catch (error) {
       return { ok: false, message: friendlyFirebaseError(error) };

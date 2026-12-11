@@ -68,9 +68,18 @@ function SignInForm() {
       return;
     }
     if (result.email) {
-      setSignedIn(result.email, result.name);
+      setSignedIn(result.email, result.name, {
+        uid: result.uid,
+        emailVerified: result.emailVerified,
+      });
       const next = safeNextPath(params.get("next"));
       const targetUrl = params.get("url");
+      if (result.emailVerified === false) {
+        const query = new URLSearchParams({ next });
+        if (targetUrl) query.set("url", targetUrl);
+        router.push(`/verify-email?${query.toString()}`);
+        return;
+      }
       router.push(
         next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next
       );
@@ -101,13 +110,19 @@ function SignInForm() {
 
     setLoading(true);
     try {
+      let needsVerification = false;
+
       if (realAuth) {
         const result = await signInWithEmailPassword(trimmedEmail, password);
         if (!result.ok) {
           setError(result.message);
           return;
         }
-        setSignedIn(result.email, result.name);
+        setSignedIn(result.email, result.name, {
+          uid: result.uid,
+          emailVerified: result.emailVerified,
+        });
+        needsVerification = result.emailVerified === false;
       } else {
         // Preview build: session is stored on this device (see lib/auth/session.ts).
         await new Promise((resolve) => setTimeout(resolve, 400));
@@ -116,6 +131,13 @@ function SignInForm() {
 
       const next = safeNextPath(params.get("next"));
       const targetUrl = params.get("url");
+      if (needsVerification) {
+        const query = new URLSearchParams({ next });
+        if (targetUrl) query.set("url", targetUrl);
+        router.push(`/verify-email?${query.toString()}`);
+        return;
+      }
+
       const destination =
         next === "/audit" && targetUrl ? `/audit?url=${encodeURIComponent(targetUrl)}` : next;
       router.push(destination);
@@ -191,7 +213,8 @@ function SignInForm() {
           {!authChecking && !realAuth && (
             <p className="mt-4 rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
               The hosted sign-in service is unavailable, so this page is using a device-local
-              preview session. Audits and exports still work; accounts stay in this browser.
+              preview session. Audits need hosted Firebase sign-in and stay disabled in this
+              preview build; saved reports remain in this browser.
             </p>
           )}
 

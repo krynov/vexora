@@ -1,20 +1,26 @@
 import { NextResponse } from "next/server";
 import { runAudit } from "@/lib/audit/engine";
-import { assertPublicHttpUrl, BlockedUrlError, clientKeyFromHeaders, rateLimit } from "@/lib/audit/guard";
+import { assertPublicHttpUrl, BlockedUrlError } from "@/lib/audit/guard";
+import {
+  auditQuotaHeaders,
+  consumeAuditQuota,
+  formatQuotaWait,
+  type AuditQuota,
+} from "@/lib/audit/quota";
 import {
   PayloadTooLargeError,
   readJsonBody,
   UnsupportedMediaTypeError,
 } from "@/lib/audit/request";
+import { AuthVerificationError, verifyRequestUser } from "@/lib/auth/token";
 
-// DNS + TLS checks need Node's built-in modules — not available on Edge.
+// DNS + TLS + token verification need Node's built-in modules — not available
+// on Edge.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_URL_LENGTH = 2048;
 const MAX_BODY_BYTES = 4_096;
-const MINUTE_LIMIT = 10;
-const DAY_LIMIT = 100;
 
 function json(
   body: unknown,
@@ -31,74 +37,58 @@ function json(
   });
 }
 
-function minuteHeaders(remaining: number): Record<string, string> {
+function quotaBody(quota: AuditQuota): Record<string, string | number> {
   return {
-    "X-RateLimit-Limit": String(MINUTE_LIMIT),
-    "X-RateLimit-Remaining": String(Math.max(0, remaining)),
+    error: `You've used all ${quota.limit} free audits for this account. Your next scan unlocks in ${formatQuotaWait(
+      quota.retryAfter
+    )}.`,
+    limit: quota.limit,
+    remaining: 0,
+    retryAfter: quota.retryAfter,
   };
 }
 
 export async function POST(req: Request) {
-  // Access model: the audit endpoint is public and read-only, protected by
-  // URL validation (SSRF guard) and request rate limiting. It stores nothing,
-  // so there is no tenant data to authorize.
-  //
-  // Rate limiting runs before the body is read so a bad payload still costs
-  // the caller a slot. The key only accepts parsed IPs from platform headers,
-  // so rotating a spoofed header cannot buy a fresh bucket.
-
-  const client = clientKeyFromHeaders(req.headers);
-
-  const perMinute = await rateLimit(`audit:minute:${client}`, MINUTE_LIMIT, 60_000);
-  if (!perMinute.allowed) {
+  // 1. Identity first. A signed token from the auth provider — not the local
+  //    UI mirror — decides who is calling, whether the email is verified, and
+  //    which account quota to charge.
+  let user;
+  try {
+    user = await verifyRequestUser(req);
+  } catch (error) {
+    if (error instanceof AuthVerificationError) {
+      return json({ error: error.message }, error.status);
+    }
+    console.error(
+      "[audit] auth check failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
     return json(
-      {
-        error: `You're scanning too fast. Try again in ${perMinute.retryAfter}s — the limit is ${MINUTE_LIMIT} audits per minute.`,
-      },
-      429,
-      {
-        ...minuteHeaders(0),
-        "Retry-After": String(perMinute.retryAfter),
-      }
+      { error: "Couldn't verify your session. Sign in again and retry." },
+      503
     );
   }
 
-  const perDay = await rateLimit(`audit:day:${client}`, DAY_LIMIT, 86_400_000);
-  if (!perDay.allowed) {
-    return json(
-      {
-        error: "You've reached the daily audit limit for this connection. Try again tomorrow.",
-      },
-      429,
-      {
-        "Retry-After": String(perDay.retryAfter),
-      }
-    );
-  }
-
+  // 2. Validate the request payload before touching the network.
   let body: unknown;
   try {
     body = await readJsonBody(req, MAX_BODY_BYTES);
   } catch (error) {
     if (error instanceof PayloadTooLargeError) {
-      return json({ error: error.message }, 413, minuteHeaders(perMinute.remaining));
+      return json({ error: error.message }, 413);
     }
     if (error instanceof UnsupportedMediaTypeError) {
-      return json({ error: error.message }, 415, minuteHeaders(perMinute.remaining));
+      return json({ error: error.message }, 415);
     }
-    return json({ error: "Invalid request body." }, 400, minuteHeaders(perMinute.remaining));
+    return json({ error: "Invalid request body." }, 400);
   }
 
   const url = (body as { url?: unknown } | null)?.url;
   if (!url || typeof url !== "string") {
-    return json(
-      { error: "A 'url' field is required." },
-      400,
-      minuteHeaders(perMinute.remaining)
-    );
+    return json({ error: "A 'url' field is required." }, 400);
   }
   if (url.length > MAX_URL_LENGTH) {
-    return json({ error: "That URL is too long to audit." }, 400, minuteHeaders(perMinute.remaining));
+    return json({ error: "That URL is too long to audit." }, 400);
   }
 
   let target: string;
@@ -106,17 +96,28 @@ export async function POST(req: Request) {
     target = await assertPublicHttpUrl(url);
   } catch (error) {
     const message = error instanceof Error ? error.message : "That URL can't be audited.";
-    return json({ error: message }, 400, minuteHeaders(perMinute.remaining));
+    return json({ error: message }, 400);
+  }
+
+  // 3. Charge one scan only after the target passed validation. Reservations
+  //    are atomic, so parallel requests cannot overspend the account quota.
+  const quota = await consumeAuditQuota(user.uid);
+  if (!quota.allowed) {
+    return json(quotaBody(quota), 429, auditQuotaHeaders(quota));
   }
 
   try {
     const result = await runAudit(target);
-    return json(result, 200, minuteHeaders(perMinute.remaining));
+    return json(result, 200, auditQuotaHeaders(quota));
   } catch (error) {
     if (error instanceof BlockedUrlError) {
       // A redirect tried to leave the public network. Keep the reason generic
       // so the endpoint can't be used to probe for internal hosts.
-      return json({ error: "That URL redirects to an address that can't be audited." }, 400);
+      return json(
+        { error: "That URL redirects to an address that can't be audited." },
+        400,
+        auditQuotaHeaders(quota)
+      );
     }
 
     // Don't return raw socket/DNS errors: they can disclose internal
@@ -130,7 +131,8 @@ export async function POST(req: Request) {
         error:
           "Couldn't fetch that URL. Check that the site is online and publicly reachable.",
       },
-      502
+      502,
+      auditQuotaHeaders(quota)
     );
   }
 }

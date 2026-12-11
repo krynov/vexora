@@ -11,7 +11,7 @@ to ship. Reports can be exported as PDF, JSON or Markdown.
 - **Next.js 16** (App Router, Turbopack) + **React 19** + **Tailwind CSS 4**
 - **Firebase Authentication** — email/password, Google and GitHub
 - **Cloud Firestore** — per-account saved reports (optional; browser fallback)
-- **Upstash Redis** — distributed rate limiting (optional; in-memory fallback)
+- **Upstash Redis** — shared per-account audit quota (optional; in-memory fallback)
 - **Vercel** — hosting and automatic deploys from `main`
 
 ## Project layout
@@ -44,8 +44,23 @@ All values are documented in `.env.example`. The important ones:
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase web config (public identifiers) |
-| `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared rate limiting across instances |
+| `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared 5-audits-per-24h quota across instances |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional monitored inbox; empty routes to `/contact` |
+
+## Audit access and quota
+
+Every audit request must carry the auth provider's signed token. The API verifies
+the Firebase ID token (signature against Google's published certificates, issuer,
+audience, expiry) and requires a verified email before any scan starts:
+
+- no token or an invalid token → `401`
+- signed in but email not verified → `403`
+- verified account over quota → `429` with `Retry-After`
+
+The free plan allows **5 audits per account per rolling 24 hours**, keyed by the
+provider's immutable user id. With `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` set, the counter is shared across every serverless
+instance. Without them the in-memory fallback resets when an instance cold-starts.
 
 ## Firestore
 

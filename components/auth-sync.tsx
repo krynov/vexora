@@ -29,7 +29,10 @@ export function AuthSync() {
           let syncedUid: string | null = null;
           unsubscribe = onAuthStateChanged(auth, (user) => {
             if (user?.email) {
-              setSignedIn(user.email, user.displayName ?? undefined);
+              setSignedIn(user.email, user.displayName ?? undefined, {
+                uid: user.uid,
+                emailVerified: user.emailVerified,
+              });
               if (syncedUid !== user.uid) {
                 syncedUid = user.uid;
                 void syncReportsForUser();
@@ -59,7 +62,10 @@ export function AuthSync() {
         if (user?.email) {
           const name =
             typeof user.user_metadata?.name === "string" ? user.user_metadata.name : undefined;
-          setSignedIn(user.email, name);
+          setSignedIn(user.email, name, {
+            uid: user.id,
+            emailVerified: Boolean(user.email_confirmed_at ?? user.confirmed_at),
+          });
         }
 
         const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -69,7 +75,12 @@ export function AuthSync() {
               typeof nextUser.user_metadata?.name === "string"
                 ? (nextUser.user_metadata.name as string)
                 : undefined;
-            setSignedIn(nextUser.email, name);
+            setSignedIn(nextUser.email, name, {
+              uid: nextUser.id,
+              emailVerified: Boolean(
+                nextUser.email_confirmed_at ?? nextUser.confirmed_at
+              ),
+            });
           } else {
             clearLocalSession();
           }

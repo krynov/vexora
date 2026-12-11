@@ -41,7 +41,8 @@ export default function TermsPage() {
             <p className="mt-2">
               Only scan sites you own or have permission to test. Do not use Vexora to probe internal
               networks, bypass access controls, overload a target, or resell the service as your own.
-              Automated abuse is rate limited and may be blocked.
+              Audits require a signed-in account with a verified email, and the free plan is limited
+              to 5 audits per account every rolling 24 hours. Automated abuse is blocked.
             </p>
           </section>
 
@@ -57,9 +58,10 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-white">Accounts and billing</h2>
             <p className="mt-2">
-              The current sign-in is a browser-local preview. Paid plans are not being charged yet;
-              the Pro card is a waitlist until checkout is enabled. If billing launches, prices and
-              cancellation terms will be shown before payment.
+              Sign-in uses Firebase Authentication, and audits are available only after your email
+              is verified. The free plan includes 5 audits per account every rolling 24 hours. Paid
+              plans are not being charged yet; the Pro card is a waitlist until checkout is enabled.
+              If billing launches, prices and cancellation terms will be shown before payment.
             </p>
           </section>
 

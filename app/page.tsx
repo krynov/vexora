@@ -18,6 +18,7 @@ import {
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
+import { LockedProTools } from "@/components/locked-pro-tools";
 import { proWaitlistHref } from "@/lib/site";
 
 const STATS = [
@@ -89,7 +90,7 @@ const PLANS = [
     cadence: "forever",
     blurb: "For side projects and first launches.",
     features: [
-      "Fair-use free scans",
+      "5 audits per verified account / 24h",
       "18 live checks",
       "PDF, JSON & Markdown export",
       "Saved reports synced to your account",
@@ -130,7 +131,7 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever with fair-use limits (10 scans a minute, 100 a day). Pro is a waitlist until billing opens.",
+    a: "Community is free forever: sign in, verify your email, and run 5 audits per rolling 24 hours. The quota is enforced server-side per account. Pro is a waitlist until billing opens.",
   },
 ];
 
@@ -235,6 +236,28 @@ export default function HomePage() {
                 <p className="mt-2 text-sm leading-relaxed text-slate-400">{body}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* LOCKED PRO CONTROLS */}
+      <section className="border-t border-white/5 py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300">
+              <Lock size={13} className="text-amber-400" />
+              Advanced controls — locked
+            </span>
+            <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Competitor comparison and crawling are not live yet.
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              These Pro controls are shown as locked states on purpose. Hovering or clicking only
+              explains the lock — no scan starts, no navigation, no charge.
+            </p>
+          </div>
+          <div className="mt-7">
+            <LockedProTools compact />
           </div>
         </div>
       </section>
@@ -468,7 +491,7 @@ export default function HomePage() {
               Find out what your site is hiding.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              One free scan. Real findings, ready-to-ship fixes.
+              Five free audits a day. Real findings, ready-to-ship fixes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link

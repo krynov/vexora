@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Sparkles, X } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { LockedProTools } from "@/components/locked-pro-tools";
 import { proWaitlistHref } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ const PLANS = [
     cadence: "forever",
     blurb: "Everything you need to fix your first site.",
     features: [
-      "Fair-use free scans (10/min, 100/day)",
+      "5 audits per verified account / 24h",
       "All 18 live checks",
       "Priority fixes with diffs",
       "PDF, JSON & Markdown export",
@@ -57,7 +58,7 @@ const COMPARISON = [
   { feature: "Copy-ready fix diffs", community: true, pro: true },
   { feature: "PDF, JSON & Markdown export", community: true, pro: true },
   { feature: "Saved reports (synced to your account)", community: true, pro: true },
-  { feature: "Free scan limits", community: "10/min · 100/day", pro: "Unlimited" },
+  { feature: "Free scan limits", community: "5 / 24h per account", pro: "Unlimited" },
   { feature: "Priority scan queue", community: false, pro: true },
   { feature: "Shareable report links", community: false, pro: "At launch" },
   { feature: "Team seats", community: false, pro: true },
@@ -66,7 +67,7 @@ const COMPARISON = [
 const FAQ = [
   {
     q: "Is the free plan really free?",
-    a: "Yes. Community is free forever and includes the full audit engine with fair-use rate limits: 10 scans a minute and 100 a day. No card required.",
+    a: "Yes. Community is free forever and includes the full audit engine, limited to 5 audits per verified account every rolling 24 hours. Sign-in and email verification are required. No card required.",
   },
   {
     q: "Can I buy Pro today?",
@@ -208,6 +209,21 @@ export default function PricingPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-t border-white/5 py-16 sm:py-20">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              Pro controls are visible, locked and inert
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
+              These are the features planned for Pro. Until billing and entitlements are wired,
+              every control is disabled: hover or click shows a lock message and starts nothing.
+            </p>
+            <div className="mt-8">
+              <LockedProTools />
             </div>
           </div>
         </section>

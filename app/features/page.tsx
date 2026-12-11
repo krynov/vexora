@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { LockedProTools } from "@/components/locked-pro-tools";
 
 export const metadata: Metadata = {
   title: "Features",
@@ -144,6 +145,27 @@ export default function FeaturesPage() {
                 </ul>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section className="border-t border-white/5 py-16 sm:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300">
+                <Lock size={13} className="text-amber-400" />
+                Pro tools — locked
+              </span>
+              <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                Advanced controls, clearly unavailable.
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">
+                Competitor comparison, crawling and scheduled scans are not part of the free plan
+                yet. Locked controls never start a scan, navigate or charge anything.
+              </p>
+            </div>
+            <div className="mt-8">
+              <LockedProTools />
+            </div>
           </div>
         </section>
 

@@ -16,7 +16,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
-import { isSignedIn } from "@/lib/auth/session";
+import { getAuthHeaders } from "@/lib/auth/client-token";
 import {
   getSavedReportsSnapshot,
   getServerSavedReportsSnapshot,
@@ -226,6 +226,11 @@ function AuditContent() {
   const [now, setNow] = useState(() => Date.now());
 
   const usingSaved = Boolean(savedId);
+  const sessionEmail = session?.email ?? null;
+  const sessionVerified = session?.emailVerified;
+  // Saved reports are read-only and stay visible; only running a new scan needs
+  // a verified email.
+  const needsVerification = sessionVerified === false && !usingSaved;
   const fetchKey = !usingSaved && url ? url : "";
   const fetching = Boolean(fetchKey) && doneKey !== fetchKey;
 
@@ -241,15 +246,18 @@ function AuditContent() {
     : doneKey === fetchKey
       ? fetchError
       : "";
-  const loading = usingSaved ? !hydrated : fetching;
+  const loading = needsVerification ? false : usingSaved ? !hydrated : fetching;
 
   useEffect(() => {
-    if (!isSignedIn()) {
+    if (status !== "ready") return;
+
+    if (!sessionEmail) {
       const next = savedId ? `/audit?saved=${encodeURIComponent(savedId)}` : "/audit";
       router.replace(`/sign-in?next=${encodeURIComponent(next)}&url=${encodeURIComponent(url)}`);
       return;
     }
 
+    if (sessionVerified === false) return;
     if (savedId) return;
     if (!url) {
       router.replace("/");
@@ -259,47 +267,66 @@ function AuditContent() {
     let cancelled = false;
     const controller = new AbortController();
 
-    fetch("/api/audit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        const remainingHeader = res.headers.get("X-RateLimit-Remaining");
-        if (remainingHeader !== null && !Number.isNaN(Number(remainingHeader))) {
-          setRemaining(Number(remainingHeader));
-        }
-        if (!res.ok) {
-          const retryAfter = Number(res.headers.get("Retry-After") ?? 0);
-          if (res.status === 429 && retryAfter > 0) {
-            const resetAt = Date.now();
-            setNow(resetAt);
-            setRetryAt(resetAt + retryAfter * 1000);
+    void (async () => {
+      const authHeaders = await getAuthHeaders();
+      if (cancelled) return;
+
+      fetch("/api/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({ url }),
+        signal: controller.signal,
+      })
+        .then(async (res) => {
+          const data = await res.json();
+          const remainingHeader = res.headers.get("X-Audit-Quota-Remaining");
+          if (remainingHeader !== null && !Number.isNaN(Number(remainingHeader))) {
+            setRemaining(Number(remainingHeader));
           }
-          throw new Error(data.error || "Audit failed.");
-        }
-        return data as AuditResult;
-      })
-      .then((data) => {
-        if (cancelled) return;
-        setFetched(data);
-        setFetchError("");
-        setDoneKey(url);
-      })
-      .catch((err) => {
-        const aborted = err instanceof DOMException && err.name === "AbortError";
-        if (cancelled || aborted) return;
-        setFetchError(err instanceof Error ? err.message : "Something went wrong.");
-        setDoneKey(url);
-      });
+          if (!res.ok) {
+            const retryAfter = Number(res.headers.get("Retry-After") ?? 0);
+            if (res.status === 429 && retryAfter > 0) {
+              const resetAt = Date.now();
+              setNow(resetAt);
+              setRetryAt(resetAt + retryAfter * 1000);
+            }
+
+            // The server rejected the session, not the URL. Send the person to
+            // the right recovery step instead of showing a dead-end error.
+            const query = new URLSearchParams({ next: "/audit" });
+            if (url) query.set("url", url);
+            if (res.status === 401) {
+              router.replace(`/sign-in?${query.toString()}`);
+            } else if (res.status === 403) {
+              router.replace(`/verify-email?${query.toString()}`);
+            }
+
+            throw new Error(data.error || "Audit failed.");
+          }
+          return data as AuditResult;
+        })
+        .then((data) => {
+          if (cancelled) return;
+          setFetched(data);
+          setFetchError("");
+          setDoneKey(url);
+        })
+        .catch((err) => {
+          const aborted = err instanceof DOMException && err.name === "AbortError";
+          if (cancelled || aborted) return;
+          setFetchError(err instanceof Error ? err.message : "Something went wrong.");
+          setDoneKey(url);
+        });
+    })();
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [url, savedId, router]);
+    // Depend on stable identity fields, not the session object: AuthSync writes
+    // a fresh object after sign-in/token refresh, and rerunning this effect
+    // would launch (and charge) a second audit for the same URL.
+  }, [url, savedId, router, status, sessionEmail, sessionVerified]);
 
   useEffect(() => {
     if (!retryAt) return;
@@ -340,7 +367,25 @@ function AuditContent() {
             Back to home
           </Link>
 
-          {loading && (
+          {needsVerification && (
+            <div className="mx-auto mt-16 max-w-xl rounded-xl border border-amber-400/20 bg-amber-400/[0.06] p-6 text-center">
+              <p className="text-sm font-semibold text-amber-200">Verify your email to run audits</p>
+              <p className="mt-2 text-sm leading-relaxed text-amber-200/75">
+                Audits are limited to verified accounts. Confirm the link we sent to{" "}
+                <span className="font-medium text-amber-100">{session?.email}</span>, then come
+                back here.
+              </p>
+              <Link
+                href={`/verify-email?next=${encodeURIComponent("/audit")}&url=${encodeURIComponent(url)}`}
+                className="ux-press group mt-5 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
+              >
+                Verify email
+                <ArrowRight size={15} className="ux-arrow" />
+              </Link>
+            </div>
+          )}
+
+          {!needsVerification && loading && (
             <div className="mt-24 flex flex-col items-center gap-3 text-center">
               <Loader2 size={28} className="animate-spin text-amber-400" />
               <p className="max-w-lg text-sm text-[#8B93A7]">
@@ -356,7 +401,7 @@ function AuditContent() {
             </div>
           )}
 
-          {!loading && error && (
+          {!needsVerification && !loading && error && (
             <div
               aria-live="polite"
               className="mx-auto mt-16 max-w-xl rounded-xl border border-rose-400/20 bg-rose-400/5 p-6 text-center"
@@ -379,7 +424,7 @@ function AuditContent() {
             </div>
           )}
 
-          {!loading && result && (
+          {!needsVerification && !loading && result && (
             <>
               <div className="mt-8 rounded-xl border border-white/10 bg-white/[0.02] p-6">
                 <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
@@ -394,7 +439,9 @@ function AuditContent() {
                     <p className="mt-2 text-sm text-[#8B93A7]">
                       Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked
                       live
-                      {remaining !== null ? ` · ${remaining} scan${remaining === 1 ? "" : "s"} left this minute` : ""}.
+                      {remaining !== null
+                        ? ` · ${remaining} of 5 free scan${remaining === 1 ? "" : "s"} left in this 24-hour window`
+                        : ""}.
                     </p>
                     <ReportActions result={result} />
                   </div>

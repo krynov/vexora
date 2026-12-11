@@ -31,8 +31,14 @@ function CallbackContent() {
           const user = result?.user ?? auth.currentUser;
 
           if (user?.email) {
-            setSignedIn(user.email, user.displayName ?? undefined);
-            if (!cancelled) router.replace(safeNextPath(params.get("next")));
+            setSignedIn(user.email, user.displayName ?? undefined, {
+              uid: user.uid,
+              emailVerified: user.emailVerified,
+            });
+            if (!cancelled) {
+              const next = safeNextPath(params.get("next"));
+              router.replace(user.emailVerified ? next : `/verify-email?next=${encodeURIComponent(next)}`);
+            }
             return;
           }
 
@@ -59,8 +65,12 @@ function CallbackContent() {
           if (user) {
             const name =
               typeof user.user_metadata?.name === "string" ? user.user_metadata.name : undefined;
-            setSignedIn(user.email ?? "", name);
-            if (!cancelled) router.replace(safeNextPath(params.get("next")));
+            const verified = Boolean(user.email_confirmed_at ?? user.confirmed_at);
+            setSignedIn(user.email ?? "", name, { uid: user.id, emailVerified: verified });
+            if (!cancelled) {
+              const next = safeNextPath(params.get("next"));
+              router.replace(verified ? next : `/verify-email?next=${encodeURIComponent(next)}`);
+            }
             return;
           }
           await new Promise((resolve) => setTimeout(resolve, 250));
