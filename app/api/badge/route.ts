@@ -1,0 +1,42 @@
+import { badgeColor, normaliseBadgeScore } from "@/lib/report/badge";
+
+export const runtime = "nodejs";
+
+const WIDTH = 320;
+const HEIGHT = 64;
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export async function GET(request: Request) {
+  const score = normaliseBadgeScore(new URL(request.url).searchParams.get("score"));
+  const colour = badgeColor(score);
+  const label = `${score.toFixed(1)}/10`;
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" role="img" aria-label="${escapeXml(
+    `Audited by Vexora: ${label}`
+  )}">
+  <rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${HEIGHT - 1}" rx="10" fill="#0A0E14" stroke="#2A3242"/>
+  <rect x="0.5" y="0.5" width="8" height="${HEIGHT - 1}" rx="4" fill="${colour}"/>
+  <path d="M30 20 L43 46 L56 20" fill="none" stroke="#F0B429" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="70" y="27" fill="#8B93A7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11" font-weight="600" letter-spacing="1.5">AUDITED BY VEXORA</text>
+  <text x="70" y="48" fill="#FFFFFF" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="700">${label}</text>
+  <text x="${WIDTH - 18}" y="40" text-anchor="end" fill="#8B93A7" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="11">Live checks</text>
+</svg>`;
+
+  return new Response(svg, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}

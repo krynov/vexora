@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Bug, Mail, MessageCircle, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bug, Mail, MessageCircle, ShieldAlert } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { githubUrl, proWaitlistHref, supportEmail, supportIssueUrl } from "@/lib/site";

@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn, signOut } from "@/lib/auth/session";
-import { signUpWithEmailPassword, startSocialSignIn } from "@/lib/auth/provider";
+import {
+  AUTH_CODE_EMAIL_IN_USE,
+  signUpWithEmailPassword,
+  startSocialSignIn,
+} from "@/lib/auth/provider";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { useSession } from "@/components/use-session";
@@ -57,10 +61,14 @@ function SignUpForm() {
   const [error, setError] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
+  // Filled when the provider says this email is already registered, so we can
+  // hand the person a one-click path to sign in (with their email prefilled).
+  const [existingEmail, setExistingEmail] = useState("");
   const { checking: authChecking, real: realAuth, provider: authProvider } = useAuthMode();
 
   async function handleSocialClick(provider: "google" | "github") {
     setError("");
+    setExistingEmail("");
     setSocialNotice("Opening secure sign-in…");
     const result = await startSocialSignIn(
       provider,
@@ -96,6 +104,7 @@ function SignUpForm() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setExistingEmail("");
     setSocialNotice("");
 
     if (authChecking) {
@@ -124,6 +133,7 @@ function SignUpForm() {
         const result = await signUpWithEmailPassword(name.trim(), email.trim(), password);
         if (!result.ok) {
           setError(result.message);
+          if (result.code === AUTH_CODE_EMAIL_IN_USE) setExistingEmail(email.trim());
           return;
         }
         if ("needsConfirmation" in result) {
@@ -241,6 +251,42 @@ function SignUpForm() {
             </div>
           )}
 
+          {existingEmail && (
+            <div className="mt-4 rounded-lg border border-amber-400/25 bg-amber-400/[0.08] p-4">
+              <p className="text-sm font-semibold text-amber-200">
+                This email already has an account
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Sign in with <span className="font-medium text-white">{existingEmail}</span> below.
+                If you originally used Google or GitHub, use those buttons instead — or reset a
+                password to add email sign-in.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/sign-in?email=${encodeURIComponent(existingEmail)}${
+                    params.get("next")
+                      ? `&next=${encodeURIComponent(safeNextPath(params.get("next")))}`
+                      : ""
+                  }${
+                    params.get("url")
+                      ? `&url=${encodeURIComponent(params.get("url")!)}`
+                      : ""
+                  }`}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] hover:bg-amber-300"
+                >
+                  Sign in with this email
+                  <ArrowRight size={13} />
+                </Link>
+                <Link
+                  href={`/forgot-password?email=${encodeURIComponent(existingEmail)}`}
+                  className="rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+                >
+                  Set / reset password
+                </Link>
+              </div>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
             <div>
               <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-[#C6CAD6]">
@@ -320,7 +366,7 @@ function SignUpForm() {
               </div>
             </div>
 
-            {error && (
+            {error && !existingEmail && (
               <p role="alert" className="text-sm text-rose-400">
                 {error}
               </p>

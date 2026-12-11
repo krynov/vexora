@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn, signOut } from "@/lib/auth/session";
-import { signInWithEmailPassword, startSocialSignIn } from "@/lib/auth/provider";
+import {
+  AUTH_CODE_INVALID_CREDENTIAL,
+  signInWithEmailPassword,
+  startSocialSignIn,
+} from "@/lib/auth/provider";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
@@ -46,16 +50,21 @@ function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { status: sessionStatus, session } = useSession();
-  const [email, setEmail] = useState("");
+  // Sign-up sends people here with their email prefilled after
+  // auth/email-already-in-use, so they don't retype it.
+  const [email, setEmail] = useState(() => params.get("email")?.trim() ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorCode, setErrorCode] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
+  const resetNotice = params.get("reset") === "1";
   const { checking: authChecking, real: realAuth, provider: authProvider } = useAuthMode();
 
   async function handleSocialClick(provider: "google" | "github") {
     setError("");
+    setErrorCode("");
     setSocialNotice("Opening secure sign-in…");
     const result = await startSocialSignIn(
       provider,
@@ -91,6 +100,7 @@ function SignInForm() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    setErrorCode("");
     setSocialNotice("");
 
     if (authChecking) {
@@ -116,6 +126,7 @@ function SignInForm() {
         const result = await signInWithEmailPassword(trimmedEmail, password);
         if (!result.ok) {
           setError(result.message);
+          setErrorCode(result.code ?? "");
           return;
         }
         setSignedIn(result.email, result.name, {
@@ -218,6 +229,16 @@ function SignInForm() {
             </p>
           )}
 
+          {resetNotice && !error && (
+            <p
+              role="status"
+              className="mt-4 rounded-md border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-emerald-200/90"
+            >
+              Password reset finished. Sign in below with your new password — Google/GitHub
+              accounts can use this flow to add an email + password login too.
+            </p>
+          )}
+
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#C6CAD6]">
@@ -283,9 +304,25 @@ function SignInForm() {
             </div>
 
             {error && (
-              <p role="alert" className="text-sm text-rose-400">
-                {error}
-              </p>
+              <div
+                role="alert"
+                className="rounded-md border border-rose-400/25 bg-rose-400/[0.06] p-3"
+              >
+                <p className="text-sm leading-relaxed text-rose-300">{error}</p>
+                {errorCode === AUTH_CODE_INVALID_CREDENTIAL && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                    <Link
+                      href={`/forgot-password?email=${encodeURIComponent(email.trim())}`}
+                      className="font-semibold text-amber-300 underline-offset-2 hover:underline"
+                    >
+                      Reset password
+                    </Link>
+                    <span className="text-slate-400">
+                      or pick Google/GitHub below if that&apos;s how you signed up.
+                    </span>
+                  </div>
+                )}
+              </div>
             )}
 
             <button

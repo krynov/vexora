@@ -16,6 +16,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
+import { fixSnippetsFor, type FixSnippet } from "@/lib/audit/snippets";
 import { getAuthHeaders } from "@/lib/auth/client-token";
 import {
   getSavedReportsSnapshot,
@@ -70,7 +71,48 @@ function ScoreRing({ score }: { score: number }) {
   );
 }
 
-function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
+function SnippetBlock({ snippet }: { snippet: FixSnippet }) {
+  const [copied, setCopied] = useState(false);
+
+  function copy() {
+    navigator.clipboard.writeText(snippet.code).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }
+
+  return (
+    <details className="group rounded-md border border-white/10 bg-black/30">
+      <summary className="cursor-pointer list-none px-3 py-2 text-[11px] font-medium text-slate-300 transition-colors hover:text-white [&::-webkit-details-marker]:hidden">
+        <span className="mr-1.5 text-amber-400">+</span>
+        {snippet.label}
+      </summary>
+      <div className="border-t border-white/10">
+        <pre className="max-h-56 overflow-auto p-3 text-[11px] leading-relaxed text-[#C6CAD6]">
+          <code>{snippet.code}</code>
+        </pre>
+        <div className="border-t border-white/10 px-3 py-1.5">
+          <button
+            type="button"
+            onClick={copy}
+            className="inline-flex items-center gap-1 text-[11px] text-slate-400 transition-colors hover:text-white"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+            {copied ? "Copied" : "Copy Fix"}
+          </button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function CategoryCard({
+  cat,
+  url,
+}: {
+  cat: AuditResult["categories"][number];
+  url: string;
+}) {
   const [open, setOpen] = useState(false);
   const skipped = cat.score < 0;
   const warnings = cat.items.filter((item) => item.status === "warn").length;
@@ -136,15 +178,28 @@ function CategoryCard({ cat }: { cat: AuditResult["categories"][number] }) {
 
       {open && (
         <ul className="divide-y divide-white/[0.06] border-t border-white/[0.06] px-5">
-          {cat.items.map((item) => (
-            <li key={item.label} className="flex items-start gap-2.5 py-3">
-              <StatusIcon status={item.status} />
-              <div>
-                <p className="text-sm text-[#C6CAD6]">{item.label}</p>
-                <p className="mt-0.5 text-xs text-[#8B93A7]">{item.detail}</p>
-              </div>
-            </li>
-          ))}
+          {cat.items.map((item) => {
+            const snippets =
+              item.status === "fail" || item.status === "warn"
+                ? fixSnippetsFor(cat.id, item.label, url)
+                : [];
+            return (
+              <li key={item.label} className="flex items-start gap-2.5 py-3">
+                <StatusIcon status={item.status} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-[#C6CAD6]">{item.label}</p>
+                  <p className="mt-0.5 text-xs text-[#8B93A7]">{item.detail}</p>
+                  {snippets.length > 0 && (
+                    <div className="mt-2 space-y-1.5">
+                      {snippets.map((snippet) => (
+                        <SnippetBlock key={snippet.label} snippet={snippet} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -247,6 +302,21 @@ function AuditContent() {
       ? fetchError
       : "";
   const loading = needsVerification ? false : usingSaved ? !hydrated : fetching;
+
+  // Top three moves with the biggest score upside. A ready-to-paste fix counts
+  // as a quick win; anything needing manual investigation is a deep fix.
+  const roadmap = useMemo(() => {
+    if (!result) return [];
+    return result.fixes
+      .map((fix) => {
+        const category = result.categories.find((item) => item.id === fix.categoryId);
+        const gap = category && category.score >= 0 ? 10 - category.score : 0;
+        const quickWin = Boolean(fix.diff);
+        return { fix, quickWin, impact: gap + (quickWin ? 2 : 0) };
+      })
+      .sort((a, b) => b.impact - a.impact)
+      .slice(0, 3);
+  }, [result]);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -448,9 +518,44 @@ function AuditContent() {
                 </div>
               </div>
 
+              {roadmap.length > 0 && (
+                <section className="mt-8 rounded-xl border border-amber-400/15 bg-amber-400/[0.03] p-5 sm:p-6">
+                  <h2 className="text-lg font-semibold text-white">Priority roadmap</h2>
+                  <p className="mt-1 text-sm text-[#8B93A7]">
+                    The top three moves that raise this score fastest, ordered by impact.
+                  </p>
+                  <ol className="mt-4 space-y-3">
+                    {roadmap.map(({ fix, quickWin }, index) => (
+                      <li key={fix.title} className="flex gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-xs font-bold text-amber-300">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-white">
+                            {fix.title}
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                                quickWin
+                                  ? "bg-emerald-400/10 text-emerald-300"
+                                  : "bg-sky-400/10 text-sky-300"
+                              }`}
+                            >
+                              {quickWin ? "Quick win" : "Deep fix"}
+                            </span>
+                          </p>
+                          <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
+                            {fix.recommendation}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+
               {result.fixes.length > 0 && (
                 <section className="mt-12">
-                  <h2 className="text-xl font-semibold text-white">Fix this first</h2>
+                  <h2 className="text-xl font-semibold text-white">Every recommended fix</h2>
                   <p className="mt-1 text-sm text-[#8B93A7]">
                     Your lowest-scoring, highest-impact items — with evidence and the exact change
                     to ship.
@@ -470,7 +575,7 @@ function AuditContent() {
                 </p>
                 <div className="mt-6 grid gap-4 sm:grid-cols-2">
                   {result.categories.map((cat) => (
-                    <CategoryCard key={cat.id} cat={cat} />
+                    <CategoryCard key={cat.id} cat={cat} url={result.finalUrl} />
                   ))}
                 </div>
               </section>

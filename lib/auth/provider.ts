@@ -75,7 +75,22 @@ export type AuthResult =
       uid?: string;
       emailVerified?: boolean;
     }
-  | { ok: false; message: string };
+  | {
+      ok: false;
+      message: string;
+      /** Provider error code (e.g. auth/invalid-credential) so the UI can offer the right next step. */
+      code?: string;
+    };
+
+/** Stable, UI-friendly error codes for flows that need a recovery action. */
+export const AUTH_CODE_INVALID_CREDENTIAL = "auth/invalid-credential";
+export const AUTH_CODE_EMAIL_IN_USE = "auth/email-already-in-use";
+
+function firebaseErrorCode(error: unknown): string {
+  return typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code?: unknown }).code ?? "")
+    : "";
+}
 
 function friendlySupabaseError(message: string): string {
   const lower = message.toLowerCase();
@@ -90,10 +105,7 @@ function friendlySupabaseError(message: string): string {
 }
 
 function friendlyFirebaseError(error: unknown): string {
-  const code =
-    typeof error === "object" && error !== null && "code" in error
-      ? String((error as { code?: unknown }).code ?? "")
-      : "";
+  const code = firebaseErrorCode(error);
 
   switch (code) {
     case "auth/invalid-email":
@@ -103,11 +115,12 @@ function friendlyFirebaseError(error: unknown): string {
     case "auth/weak-password":
       return "Use a password with at least 8 characters.";
     case "auth/email-already-in-use":
-      return "That email already has an account. Sign in instead.";
+      return "An account already exists for this email. Sign in instead, or continue with the Google/GitHub button if that's how you signed up.";
     case "auth/invalid-credential":
     case "auth/user-not-found":
     case "auth/wrong-password":
-      return "Incorrect email or password.";
+    case "auth/invalid-login-credentials":
+      return "Email or password didn't match. If you created this account with Google or GitHub, use those buttons below. To set or reset a password, choose Forgot password.";
     case "auth/too-many-requests":
       return "Too many attempts. Wait a minute and try again.";
     case "auth/network-request-failed":
@@ -240,7 +253,7 @@ export async function resendVerificationEmail(): Promise<AuthResult> {
     if (!user?.email) return { ok: false, message: "Sign in first to verify your email." };
     if (user.emailVerified) return { ok: true, email: user.email };
     await sendEmailVerification(user, {
-      url: `${window.location.origin}/settings`,
+      url: `${window.location.origin}/verify-email`,
     });
     return { ok: true, email: user.email };
   } catch (error) {
@@ -283,12 +296,17 @@ export async function sendPasswordResetEmail(email: string): Promise<AuthResult>
       const [{ auth }, { sendPasswordResetEmail: firebaseSendPasswordResetEmail }] =
         await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
       await firebaseSendPasswordResetEmail(auth, email, {
-        url: `${window.location.origin}/sign-in`,
+        url: `${window.location.origin}/sign-in?reset=1`,
         handleCodeInApp: false,
       });
       return { ok: true, email };
     } catch (error) {
-      return { ok: false, message: friendlyFirebaseError(error) };
+      const code = firebaseErrorCode(error);
+      // With email-enumeration protection Firebase reports success even for
+      // unknown addresses. Match that here so the form can't be used to probe
+      // which emails have accounts.
+      if (code === "auth/user-not-found") return { ok: true, email };
+      return { ok: false, message: friendlyFirebaseError(error), code: code || undefined };
     }
   }
 
@@ -333,7 +351,11 @@ export async function signInWithEmailPassword(email: string, password: string): 
         emailVerified: credential.user.emailVerified,
       };
     } catch (error) {
-      return { ok: false, message: friendlyFirebaseError(error) };
+      return {
+        ok: false,
+        message: friendlyFirebaseError(error),
+        code: firebaseErrorCode(error) || undefined,
+      };
     }
   }
 
@@ -387,7 +409,11 @@ export async function signUpWithEmailPassword(
         emailVerified: credential.user.emailVerified,
       };
     } catch (error) {
-      return { ok: false, message: friendlyFirebaseError(error) };
+      return {
+        ok: false,
+        message: friendlyFirebaseError(error),
+        code: firebaseErrorCode(error) || undefined,
+      };
     }
   }
 

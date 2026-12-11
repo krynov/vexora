@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { LockedProTools } from "@/components/locked-pro-tools";
@@ -56,11 +56,13 @@ const COMPARISON = [
   { feature: "Live security, DNS & TLS checks", community: true, pro: true },
   { feature: "SEO, performance & accessibility", community: true, pro: true },
   { feature: "Copy-ready fix diffs", community: true, pro: true },
+  { feature: "Competitor VS Battle", community: "1 competitor", pro: "Multi-site comparisons" },
+  { feature: "Public report links & score badges", community: true, pro: true },
   { feature: "PDF, JSON & Markdown export", community: true, pro: true },
   { feature: "Saved reports (synced to your account)", community: true, pro: true },
   { feature: "Free scan limits", community: "5 / 24h per account", pro: "Unlimited" },
   { feature: "Priority scan queue", community: false, pro: true },
-  { feature: "Shareable report links", community: false, pro: "At launch" },
+  { feature: "Shareable report links", community: true, pro: true },
   { feature: "Team seats", community: false, pro: true },
 ];
 

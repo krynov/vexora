@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, Mail, MessageSquare } from "lucide-react";
 import { LogoMark } from "@/components/logo";
 import { sendPasswordResetEmail } from "@/lib/auth/provider";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 
-export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
+function ForgotPasswordForm() {
+  const params = useSearchParams();
+  const [email, setEmail] = useState(() => params.get("email")?.trim() ?? "");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [sent, setSent] = useState(false);
@@ -84,6 +86,11 @@ export default function ForgotPasswordPage() {
               <p className="mt-2 text-sm leading-relaxed text-[#C6CAD6]">
                 If an account exists for <span className="text-white">{email.trim()}</span>, a
                 password reset link is on its way. Check your inbox and spam folder.
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-[#8B93A7]">
+                Signed up with Google or GitHub? Open the reset link to set a password, then sign
+                in with that email and password. You can always use the Google/GitHub buttons
+                instead.
               </p>
               <Link
                 href="/sign-in"
@@ -192,5 +199,13 @@ export default function ForgotPasswordPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordForm />
+    </Suspense>
   );
 }

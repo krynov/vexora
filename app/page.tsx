@@ -11,13 +11,13 @@ import {
   Radar,
   Search,
   ShieldCheck,
-  Sparkles,
   Terminal,
   Zap,
 } from "lucide-react";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
+import { CompetitorCta } from "@/components/competitor-cta";
 import { LockedProTools } from "@/components/locked-pro-tools";
 import { proWaitlistHref } from "@/lib/site";
 
@@ -163,7 +163,6 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:px-8">
           <div className="ux-enter mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
-              <Sparkles size={14} />
               Live audits in about 15 seconds
             </span>
 
@@ -181,6 +180,7 @@ export default function HomePage() {
 
             <div id="audit" className="mt-9 flex flex-col items-center">
               <AuditLauncher />
+              <CompetitorCta />
             </div>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-400">
@@ -249,11 +249,12 @@ export default function HomePage() {
               Advanced controls — locked
             </span>
             <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Competitor comparison and crawling are not live yet.
+              Competitor VS Battle is live. Crawling and scheduling are locked.
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              These Pro controls are shown as locked states on purpose. Hovering or clicking only
-              explains the lock — no scan starts, no navigation, no charge.
+              Verified accounts can put their site against one competitor right now. Full-site
+              crawl, scheduled audits and advanced scan options stay locked until Pro launches —
+              locked controls never start a scan, navigate or charge.
             </p>
           </div>
           <div className="mt-7">
