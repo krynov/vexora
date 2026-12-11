@@ -70,11 +70,11 @@ export function SiteNav() {
 
   return (
     <header
-      className={`sticky top-0 z-50 border-b transition-colors duration-300 ${
+      className={`relative z-50 border-b transition-colors duration-300 rounded-2xl ${
         scrolled || open
           ? "border-white/10 bg-[#07090e]/90 backdrop-blur-xl"
           : "border-transparent bg-transparent"
-      }`}
+      } bg-gradient-to-b from-[#0A0E14] via-transparent to-[#0A0E14]`}
     >
       <nav
         aria-label="Main navigation"

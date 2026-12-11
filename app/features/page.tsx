@@ -24,37 +24,43 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: "Security architecture",
-    body: "Deep checks for CSP, HSTS, X-Frame-Options, referrer policy, permissions policy and common CORS misconfigurations.",
+    body:
+      "Deep checks for CSP, HSTS, X-Frame-Options, referrer policy, permissions policy and common CORS misconfigurations.",
     points: ["Content-Security-Policy", "Strict-Transport-Security", "Frame & MIME protections"],
   },
   {
     icon: Search,
     title: "SEO & metadata",
-    body: "Makes sure search engines and social platforms can read, index and preview every page correctly.",
+    body:
+      "Makes sure search engines and social platforms can read, index and preview every page correctly.",
     points: ["Title & meta description", "Canonicals & robots", "Open Graph & structured data"],
   },
   {
     icon: Gauge,
     title: "Speed & performance",
-    body: "Measures what actually affects load time on a real request, not a synthetic lab score.",
+    body:
+      "Measures what actually affects load time on a real request, not a synthetic lab score.",
     points: ["Time to first byte", "Compression & caching", "Render-blocking assets"],
   },
   {
     icon: Accessibility,
     title: "UX & accessibility",
-    body: "Catches the structural issues that lock real users out and hurt your search ranking.",
+    body:
+      "Catches the structural issues that lock real users out and hurt your search ranking.",
     points: ["Language & viewport", "Image alt coverage", "Heading order & contrast"],
   },
   {
     icon: ShieldCheck,
     title: "DNS & TLS verification",
-    body: "Resolves DNS live and inspects the certificate chain, expiry window and redirect behaviour from the wire.",
+    body:
+      "Resolves DNS live and inspects the certificate chain, expiry window and redirect behaviour from the wire.",
     points: ["Certificate validity", "Expiry warnings", "Redirect chains"],
   },
   {
     icon: FileCode2,
     title: "Actionable fixes",
-    body: "Every finding comes with evidence and a concrete patch — a diff, a header, or a config snippet.",
+    body:
+      "Every finding comes with evidence and a concrete patch — a diff, a header, or a config snippet.",
     points: ["Copy-ready diffs", "Evidence for every finding", "Re-scan to verify"],
   },
 ];
@@ -126,7 +132,8 @@ export default function FeaturesPage() {
             {FEATURES.map(({ icon: Icon, title, body, points }) => (
               <div
                 key={title}
-                className="ux-lift group rounded-2xl border border-white/10 bg-white/[0.02] p-6 hover:border-amber-400/30"
+                className="ux-lift group rounded-2xl border border-white/10 bg-white/[0.02] p-6 hover:border-amber-400/30 hover:bg-white/[0.04] transition-all duration-300 group-hover:scale-105"
+                style={{ touchAction: "pan-y pinch-zoom" }}
               >
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400 transition-transform duration-200 group-hover:scale-105">
                   <Icon size={20} />
@@ -150,8 +157,7 @@ export default function FeaturesPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300">
-              <ShieldCheck size={13} className="text-emerald-400" />
-              Advanced controls
+              <ShieldCheck size={13} className="text-emerald-400" /> Advanced controls
             </span>
               <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 Competitor battles are live. The rest is still locked.

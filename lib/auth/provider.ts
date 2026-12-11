@@ -78,8 +78,10 @@ export type AuthResult =
   | {
       ok: false;
       message: string;
-      /** Provider error code (e.g. auth/invalid-credential) so the UI can offer the right next step. */
-      code?: string;
+      code?: string | "auth/email-not-verified";
+      /** Optional email/name when verification is required */
+      email?: string;
+      name?: string;
     };
 
 /** Stable, UI-friendly error codes for flows that need a recovery action. */
@@ -385,7 +387,16 @@ export async function signInWithEmailPassword(email: string, password: string): 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { ok: false, message: friendlySupabaseError(error.message) };
     if (!data.user) return { ok: false, message: "Sign-in failed. Try again." };
-    return fromSupabaseUser(data.user, email);
+    const user = fromSupabaseUser(data.user, email);
+    // In preview mode, enforce email verification gate even for password sign-in
+    if (user.ok === true && user.emailVerified === false) {
+      return {
+        ok: false,
+        message: "Verify your email first — audits are disabled until you verify your email.",
+        code: "auth/email-not-verified",
+      };
+    }
+    return user;
   } catch {
     return { ok: false, message: "Couldn't reach the auth service. Try again in a moment." };
   }
@@ -455,7 +466,17 @@ export async function signUpWithEmailPassword(
       };
     }
     if (!data.user) return { ok: false, message: "Couldn't create the account. Try again." };
-    return fromSupabaseUser(data.user, email);
+    const user = fromSupabaseUser(data.user, email);
+    // In preview mode, newly signed-up users must verify email before access
+    if (user.ok === true && user.emailVerified === false) {
+      return {
+        ok: true,
+        needsConfirmation: true,
+        email: user.email,
+        name: user.name,
+      };
+    }
+    return user;
   } catch {
     return { ok: false, message: "Couldn't reach the auth service. Try again in a moment." };
   }

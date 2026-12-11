@@ -4,6 +4,7 @@ import { Suspense, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { setSignedIn, signOut } from "@/lib/auth/session";
 import {
   AUTH_CODE_EMAIL_IN_USE,
@@ -40,11 +41,7 @@ function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
 function GithubIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
-      />
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
     </svg>
   );
 }
@@ -61,8 +58,6 @@ function SignUpForm() {
   const [error, setError] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
   const [pendingEmail, setPendingEmail] = useState("");
-  // Filled when the provider says this email is already registered, so we can
-  // hand the person a one-click path to sign in (with their email prefilled).
   const [existingEmail, setExistingEmail] = useState("");
   const { checking: authChecking, real: realAuth, provider: authProvider } = useAuthMode();
 
@@ -72,9 +67,7 @@ function SignUpForm() {
     setSocialNotice("Opening secure sign-in…");
     const result = await startSocialSignIn(
       provider,
-      `${safeNextPath(params.get("next"))}${
-        params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""
-      }`
+      `${safeNextPath(params.get("next"))}${params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""}`
     );
     if (!result.started) {
       setSocialNotice(result.message ?? "Single sign-on isn't available right now.");
@@ -186,9 +179,10 @@ function SignUpForm() {
         </div>
 
         <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
-          {sessionStatus === "ready" && session && (
+          {/* Show already signed in message ONLY when email is verified */}
+          {sessionStatus === "ready" && session && session.emailVerified && (
             <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
-              <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
+              <p className="text-sm font-semibold text-emerald-300">You're already signed in</p>
               <p className="mt-0.5 truncate text-sm text-slate-300">{session.email}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
@@ -219,74 +213,7 @@ function SignUpForm() {
             Start scanning sites in under a minute.
           </p>
 
-          {authChecking && (
-            <p className="mt-4 flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-slate-400">
-              <Loader2 size={13} className="animate-spin" />
-              Checking the sign-in service…
-            </p>
-          )}
-
-          {!authChecking && !realAuth && (
-            <p className="mt-4 rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
-              The hosted sign-in service is unavailable, so this page is using a device-local
-              preview session. Audits need hosted Firebase sign-in and stay disabled in this
-              preview build; saved reports remain in this browser.
-            </p>
-          )}
-
-          {pendingEmail && (
-            <div className="mt-4 rounded-lg border border-emerald-400/25 bg-emerald-400/[0.08] p-4">
-              <p className="text-sm font-semibold text-emerald-300">Check your inbox</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                We sent a confirmation link to <span className="font-medium">{pendingEmail}</span>.
-                Open it, then come back and sign in.
-              </p>
-              <Link
-                href="/sign-in"
-                className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] hover:bg-amber-300"
-              >
-                Go to sign in
-                <ArrowRight size={13} />
-              </Link>
-            </div>
-          )}
-
-          {existingEmail && (
-            <div className="mt-4 rounded-lg border border-amber-400/25 bg-amber-400/[0.08] p-4">
-              <p className="text-sm font-semibold text-amber-200">
-                This email already has an account
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                Sign in with <span className="font-medium text-white">{existingEmail}</span> below.
-                If you originally used Google or GitHub, use those buttons instead — or reset a
-                password to add email sign-in.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/sign-in?email=${encodeURIComponent(existingEmail)}${
-                    params.get("next")
-                      ? `&next=${encodeURIComponent(safeNextPath(params.get("next")))}`
-                      : ""
-                  }${
-                    params.get("url")
-                      ? `&url=${encodeURIComponent(params.get("url")!)}`
-                      : ""
-                  }`}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-3 py-1.5 text-xs font-semibold text-[#0A0E14] hover:bg-amber-300"
-                >
-                  Sign in with this email
-                  <ArrowRight size={13} />
-                </Link>
-                <Link
-                  href={`/forgot-password?email=${encodeURIComponent(existingEmail)}`}
-                  className="rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white"
-                >
-                  Set / reset password
-                </Link>
-              </div>
-            </div>
-          )}
-
+          {/* Always show the form when not already verified in */}
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
             <div>
               <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-[#C6CAD6]">
@@ -374,15 +301,10 @@ function SignUpForm() {
 
             <button
               type="submit"
-              disabled={loading || authChecking}
-              className="ux-press mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
+              disabled={loading}
+              className="ux-press mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {authChecking ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  Checking service
-                </>
-              ) : loading ? (
+              {loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
                   Creating account
@@ -408,16 +330,14 @@ function SignUpForm() {
               onClick={() => handleSocialClick("google")}
               className="ux-press inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
-              <GoogleIcon />
-              Google
+              <GoogleIcon /> Google
             </button>
             <button
               type="button"
               onClick={() => handleSocialClick("github")}
               className="ux-press inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14]"
             >
-              <GithubIcon className="h-4 w-4 fill-current" />
-              GitHub
+              <GithubIcon className="h-4 w-4 fill-current" /> GitHub
             </button>
           </div>
 
@@ -438,7 +358,7 @@ function SignUpForm() {
         </p>
 
         <p className="mt-5 text-center text-sm text-[#8B93A7]">
-          Already have an account?{" "}
+          Already have an account?{" "}{" "}
           <Link href="/sign-in" className="font-medium text-amber-400 hover:text-amber-300">
             Sign in
           </Link>
@@ -453,35 +373,5 @@ export default function SignUpPage() {
     <Suspense fallback={null}>
       <SignUpForm />
     </Suspense>
-  );
-}
-
-function Logo({ className = "h-8 w-8" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
-      <path
-        d="M4 6 L16 26 L28 6"
-        fill="none"
-        stroke="url(#vexora-mark-signup)"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M11 6 L16 14.5 L21 6"
-        fill="none"
-        stroke="currentColor"
-        className="text-amber-400/40"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <defs>
-        <linearGradient id="vexora-mark-signup" x1="4" y1="6" x2="28" y2="26">
-          <stop offset="0" stopColor="#F0B429" />
-          <stop offset="1" stopColor="#F0B429" stopOpacity="0.55" />
-        </linearGradient>
-      </defs>
-    </svg>
   );
 }

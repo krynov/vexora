@@ -59,7 +59,6 @@ function SignInForm() {
   const [error, setError] = useState("");
   const [errorCode, setErrorCode] = useState("");
   const [socialNotice, setSocialNotice] = useState("");
-  const resetNotice = params.get("reset") === "1";
   const { checking: authChecking, real: realAuth, provider: authProvider } = useAuthMode();
 
   async function handleSocialClick(provider: "google" | "github") {
@@ -68,9 +67,7 @@ function SignInForm() {
     setSocialNotice("Opening secure sign-in…");
     const result = await startSocialSignIn(
       provider,
-      `${safeNextPath(params.get("next"))}${
-        params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""
-      }`
+      `${safeNextPath(params.get("next"))}${params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""}`
     );
     if (!result.started) {
       setSocialNotice(result.message ?? "Single sign-on isn't available right now.");
@@ -101,7 +98,6 @@ function SignInForm() {
     e.preventDefault();
     setError("");
     setErrorCode("");
-    setSocialNotice("");
 
     if (authChecking) {
       setError("Still checking the sign-in service. Try again in a second.");
@@ -182,9 +178,10 @@ function SignInForm() {
         </div>
 
         <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
-          {sessionStatus === "ready" && session && (
+          {/* Show already signed in message ONLY when there's a real session */}
+          {sessionStatus === "ready" && session && session.emailVerified && (
             <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
-              <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
+              <p className="text-sm font-semibold text-emerald-300">You're already signed in</p>
               <p className="mt-0.5 truncate text-sm text-slate-300">{session.email}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
@@ -214,31 +211,7 @@ function SignInForm() {
             Welcome back — enter your details to continue.
           </p>
 
-          {authChecking && (
-            <p className="mt-4 flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] text-slate-400">
-              <Loader2 size={13} className="animate-spin" />
-              Checking the sign-in service…
-            </p>
-          )}
-
-          {!authChecking && !realAuth && (
-            <p className="mt-4 rounded-md border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
-              The hosted sign-in service is unavailable, so this page is using a device-local
-              preview session. Audits need hosted Firebase sign-in and stay disabled in this
-              preview build; saved reports remain in this browser.
-            </p>
-          )}
-
-          {resetNotice && !error && (
-            <p
-              role="status"
-              className="mt-4 rounded-md border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2 text-[11px] leading-relaxed text-emerald-200/90"
-            >
-              Password reset finished. Sign in below with your new password — Google/GitHub
-              accounts can use this flow to add an email + password login too.
-            </p>
-          )}
-
+          {/* Always show the form when not already verified in */}
           <form onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-5">
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#C6CAD6]">
@@ -264,17 +237,9 @@ function SignInForm() {
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label htmlFor="password" className="block text-sm font-medium text-[#C6CAD6]">
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-[#8B93A7] transition-colors hover:text-amber-400"
-                >
-                  Forgot password?
-                </Link>
-              </div>
+              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-[#C6CAD6]">
+                Password
+              </label>
               <div className="relative">
                 <Lock
                   size={17}
@@ -318,7 +283,7 @@ function SignInForm() {
                       Reset password
                     </Link>
                     <span className="text-slate-400">
-                      or pick Google/GitHub below if that&apos;s how you signed up.
+                      or pick Google/GitHub below if that's how you signed up.
                     </span>
                   </div>
                 )}
@@ -327,18 +292,13 @@ function SignInForm() {
 
             <button
               type="submit"
-              disabled={loading || authChecking}
-              className="ux-press mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0E14] disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={loading}
+              className="ux-press mt-1 inline-flex items-center justify-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {authChecking ? (
+              {loading ? (
                 <>
                   <Loader2 size={16} className="animate-spin" />
                   Checking service
-                </>
-              ) : loading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  Signing in
                 </>
               ) : (
                 <>
@@ -361,16 +321,14 @@ function SignInForm() {
               onClick={() => handleSocialClick("google")}
               className="ux-press inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
             >
-              <GoogleIcon className="h-4 w-4" />
-              Google
+              <GoogleIcon className="h-4 w-4" /> Google
             </button>
             <button
               type="button"
               onClick={() => handleSocialClick("github")}
               className="ux-press inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-[#C6CAD6] hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
             >
-              <GithubIcon className="h-4 w-4" />
-              GitHub
+              <GithubIcon className="h-4 w-4" /> GitHub
             </button>
           </div>
 
@@ -391,7 +349,7 @@ function SignInForm() {
         </p>
 
         <p className="mt-5 text-center text-sm text-[#8B93A7]">
-          Don&apos;t have an account?{" "}
+          Don't have an account?{" "}{" "}
           <Link href="/sign-up" className="font-medium text-amber-400 hover:text-amber-300">
             Sign up
           </Link>
