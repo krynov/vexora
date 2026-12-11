@@ -14,6 +14,8 @@ const NAV_LINKS = [
   { label: "Methodology", href: "/methodology" },
   { label: "Sample report", href: "/sample-report" },
   { label: "Pricing", href: "/pricing" },
+  { label: "What we check", href: "/what-we-check" },
+  { label: "FAQ", href: "/faq" },
 ];
 
 export function SiteNav() {

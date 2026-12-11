@@ -99,6 +99,11 @@ export function AccountMenu({ session }: { session: SessionInfo }) {
                 Verify email to unlock audits
               </Link>
             )}
+            {session.emailVerified === false && (
+              <p className="mt-2 text-xs text-amber-300">
+                Audits are disabled until you verify your email. Saved reports remain in this browser.
+              </p>
+            )}
           </div>
 
           <div className="p-1.5">

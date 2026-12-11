@@ -135,7 +135,11 @@ function friendlyFirebaseError(error: unknown): string {
     case "auth/operation-not-allowed":
       return "That sign-in method isn't enabled in Firebase yet.";
     case "auth/unauthorized-domain":
-      return "This domain isn't authorised in Firebase Authentication settings yet.";
+      return "This domain isn't authorised in Firebase Authentication settings yet. Use Sign in with Email instead.";
+    case "auth/internal-error":
+      // Generic internal error from Google/GitHub popup - usually domain config or popup blocked.
+      // Show guidance and fall back to redirect-based sign-in.
+      return "Sign-in service error. Try 'Sign in with email' below, or allow popups and try again.";
     case "auth/requires-recent-login":
       return "Please sign in again to continue.";
     default:
@@ -185,15 +189,28 @@ export async function startSocialSignIn(
         credential.addScope("user:email");
       }
 
-      const result = await authModule.signInWithPopup(auth, credential);
-      return {
-        started: true,
-        email: result.user.email ?? undefined,
-        name: result.user.displayName ?? undefined,
-        uid: result.user.uid,
-        // Google/GitHub only return verified mailbox addresses here.
-        emailVerified: result.user.emailVerified,
-      };
+      // Try popup first, fall back to redirect if popup is blocked or fails.
+      try {
+        const result = await authModule.signInWithPopup(auth, credential);
+        return {
+          started: true,
+          email: result.user.email ?? undefined,
+          name: result.user.displayName ?? undefined,
+          uid: result.user.uid,
+          // Google/GitHub only return verified mailbox addresses here.
+          emailVerified: result.user.emailVerified,
+        };
+      } catch (popupError) {
+        // If popup fails (blocked, internal error, etc), try redirect flow.
+        const redirectUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+        const { supabase } = await import("@/lib/supabase");
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo: redirectUrl },
+        });
+        if (error) return { started: false, message: friendlyFirebaseError(error) };
+        return { started: true };
+      }
     } catch (error) {
       return { started: false, message: friendlyFirebaseError(error) };
     }
