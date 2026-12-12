@@ -183,6 +183,96 @@ details > summary::-webkit-details-marker {
   transform: scaleX(1);
 }
 
+/* Scroll-reveal: content fades/slides up on first entry, slides back out on
+   exit, so scrolling either direction re-triggers it (interruptible). */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.reveal-d1 {
+  transition-delay: 0.06s;
+}
+.reveal-d2 {
+  transition-delay: 0.12s;
+}
+.reveal-d3 {
+  transition-delay: 0.18s;
+}
+
+/* Swipeable card rows: scroll horizontally, hide the scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Liquid glass (HM-dev3/liquid-glass) — CSS glassmorphism baseline.
+   Every .lg-surface renders as a real glass card by default (backdrop-filter).
+   When the WebGL engine mounts on a capable device it flips
+   <html data-lg="webgl"> and the surface goes transparent so the refracting
+   GL layer paints it instead. On low-end devices / reduced motion the engine
+   never flips the flag, so the CSS fallback stays — that is the "glassmorphism
+   fallback for low end devices".
+   --------------------------------------------------------------------------- */
+:root {
+  --lg-fallback-blur: 16px;
+  --lg-surface-bg: rgba(24, 28, 38, 0.5);
+  --lg-surface-border: rgba(255, 255, 255, 0.14);
+}
+
+.lg-surface {
+  position: relative;
+  z-index: 30;
+  background: var(--lg-surface-bg);
+  -webkit-backdrop-filter: blur(var(--lg-fallback-blur)) saturate(160%);
+  backdrop-filter: blur(var(--lg-fallback-blur)) saturate(160%);
+  border: 1px solid var(--lg-surface-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 32px -14px rgba(0, 0, 0, 0.6);
+}
+
+/* A solid-fill button that also gets a glass frame. */
+.lg-surface--solid {
+  background: #f0b429;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 12px 32px -14px rgba(240, 180, 41, 0.45);
+}
+
+/* Layering (all canvases are fixed, pointer-events none):
+   page content (z auto) → bg canvas (z 0, ambient scene) → gl canvas (z 1,
+   refraction painted only inside each surface rect, transparent elsewhere)
+   → .lg-surface (z 30, its text sits above the refraction). */
+
+/* WebGL engine is live: the GL canvas paints the refraction, so drop the CSS
+   fill/blur to avoid a double layer. */
+html[data-lg="webgl"] .lg-surface {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-lg="webgl"] .lg-surface--solid {
+  background: rgba(240, 180, 41, 0.18);
+  border-color: rgba(240, 180, 41, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 12px 32px -14px rgba(240, 180, 41, 0.4);
+}
+
 /* Respect the visitor's motion preference. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -197,6 +287,12 @@ details > summary::-webkit-details-marker {
   .ux-lift:hover,
   .ux-press:hover,
   .ux-press:active {
+    transform: none;
+  }
+
+  /* The reveal observer no-ops under reduced motion, so keep content visible. */
+  .reveal {
+    opacity: 1;
     transform: none;
   }
 }
