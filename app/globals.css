@@ -183,6 +183,227 @@ details > summary::-webkit-details-marker {
   transform: scaleX(1);
 }
 
+/* ---------------------------------------------------------------------------
+   Living details — hand-tuned ambient motion.
+   Each one is deliberately slow and low-amplitude so pages feel alive without
+   pulling attention away from content.
+   --------------------------------------------------------------------------- */
+
+@keyframes vexora-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0);
+  }
+}
+
+@keyframes vexora-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, 10px, 0) scale(1.04);
+  }
+}
+
+@keyframes vexora-pulse-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes vexora-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes vexora-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes vexora-gradient-pan {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes vexora-scan {
+  0% {
+    top: 4%;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: 96%;
+    opacity: 0;
+  }
+}
+
+@keyframes vexora-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes vexora-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.ux-float {
+  animation: vexora-float 7s ease-in-out infinite;
+}
+.ux-float-slow {
+  animation: vexora-float-slow 11s ease-in-out infinite;
+}
+.ux-blink {
+  animation: vexora-blink 1.8s steps(2, start) infinite;
+}
+.ux-marquee-track {
+  animation: vexora-marquee 38s linear infinite;
+}
+.ux-pause-on-hover:hover .ux-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Radar pulse rings used behind icon badges. */
+.ux-pulse {
+  position: relative;
+}
+.ux-pulse::before,
+.ux-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(240, 180, 41, 0.55);
+  animation: vexora-pulse-ring 2.6s ease-out infinite;
+  pointer-events: none;
+}
+.ux-pulse::after {
+  animation-delay: 1.3s;
+}
+
+/* Animated gradient text that drifts slowly. */
+.ux-gradient-text {
+  background: linear-gradient(
+    100deg,
+    #f5d061,
+    #f0b429,
+    #fb923c,
+    #f0b429,
+    #f5d061
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vexora-gradient-pan 9s ease-in-out infinite;
+}
+
+/* Sheen that sweeps across a button on hover. */
+.ux-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ux-sheen::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+.ux-sheen:hover::after {
+  animation: vexora-sheen 0.75s ease;
+}
+
+/* Shimmering skeleton / placeholder gradient. */
+.ux-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.09) 37%,
+    rgba(255, 255, 255, 0.04) 63%
+  );
+  background-size: 400% 100%;
+  animation: vexora-shimmer 1.6s ease infinite;
+}
+
+/* Live scanning line across a panel. */
+.ux-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(240, 180, 41, 0.7),
+    transparent
+  );
+  animation: vexora-scan 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Link rows that slide their icon on hover. */
+.ux-link-row {
+  transition: color 0.18s ease, transform 0.18s ease;
+}
+.ux-link-row .ux-link-icon {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+.ux-link-row:hover .ux-link-icon {
+  transform: translateX(2px) scale(1.06);
+  color: var(--brand);
+}
+
 /* Respect the visitor's motion preference. */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -18,6 +18,7 @@ import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
 import { CompetitorCta } from "@/components/competitor-cta";
+import { CompetitorShowcase } from "@/components/competitor-showcase";
 import { LockedProTools } from "@/components/locked-pro-tools";
 import { proWaitlistHref } from "@/lib/site";
 
@@ -157,18 +158,30 @@ export default function HomePage() {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-amber-400/[0.09] blur-[120px]"
+          className="ux-float pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-amber-400/[0.09] blur-[120px]"
+        />
+        <div
+          aria-hidden="true"
+          className="ux-float-slow pointer-events-none absolute -right-24 top-24 h-64 w-64 rounded-full bg-orange-500/[0.06] blur-[90px]"
+        />
+        <div
+          aria-hidden="true"
+          className="ux-float pointer-events-none absolute -left-20 top-48 h-56 w-56 rounded-full bg-emerald-400/[0.05] blur-[90px]"
         />
 
         <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:px-8">
           <div className="ux-enter mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-400" />
+              </span>
               Live audits in about 15 seconds
             </span>
 
             <h1 className="mt-6 text-balance text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-6xl">
               Ship sites that pass{" "}
-              <span className="bg-gradient-to-r from-amber-200 via-amber-400 to-orange-500 bg-clip-text text-transparent">
+              <span className="ux-gradient-text">
                 every check
               </span>
               .
@@ -239,6 +252,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* COMPETITOR SHOWCASE */}
+      <CompetitorShowcase />
 
       {/* LOCKED PRO CONTROLS */}
       <section className="border-t border-white/5 py-16 sm:py-20">
