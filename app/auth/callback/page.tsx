@@ -119,24 +119,9 @@ function CallbackContent() {
   );
 }
 
-function CallbackLoading() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 sm:px-6">
-      <div className="flex flex-col items-center gap-4">
-        <LogoMark className="h-10 w-10" />
-        <span
-          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-amber-400"
-          role="status"
-          aria-label="Loading"
-        />
-      </div>
-    </main>
-  );
-}
-
 export default function AuthCallbackPage() {
   return (
-    <Suspense fallback={<CallbackLoading />}>
+    <Suspense fallback={null}>
       <CallbackContent />
     </Suspense>
   );

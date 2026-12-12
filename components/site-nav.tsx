@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Mail, Menu, X } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
-import { useLiquidGlass } from "@/components/liquid-glass";
 import { useSession } from "@/components/use-session";
 import { signOut } from "@/lib/auth/session";
 
@@ -23,8 +22,15 @@ export function SiteNav() {
   const pathname = usePathname();
   const { status, session } = useSession();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const glassRef = useLiquidGlass<HTMLDivElement>();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // The mobile drawer is a real overlay: close it when the route changes and
   // stop the page behind it from scrolling. Route changes reset during render
@@ -63,88 +69,78 @@ export function SiteNav() {
   }
 
   return (
-    <header className="sticky top-3 z-50 px-3 sm:px-4">
-      <div
-        ref={glassRef}
-        className="lg-surface mx-auto max-w-5xl rounded-full shadow-2xl shadow-black/40"
+    <header
+      className={`relative z-50 border-b transition-colors duration-300 rounded-2xl ${
+        scrolled || open
+          ? "border-white/10 bg-[#07090e]/90 backdrop-blur-xl"
+          : "border-transparent bg-transparent"
+      } bg-gradient-to-b from-[#0A0E14] via-transparent to-[#0A0E14]`}
+    >
+      <nav
+        aria-label="Main navigation"
+        className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8"
       >
-        <nav
-          aria-label="Main navigation"
-          className="flex h-14 items-center justify-between gap-2 px-2.5 sm:h-14 sm:px-3 md:gap-3"
-        >
-          <Logo onClick={handleLogoClick} />
+        <Logo onClick={handleLogoClick} />
 
-          <div className="hidden items-center gap-1 lg:flex">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-white/[0.06] text-white"
-                      : "text-slate-300 hover:bg-white/5 hover:text-white"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </div>
-
-          <div className="hidden items-center gap-2 md:flex">
-            {status === "loading" && (
-              <span
-                aria-hidden="true"
-                className="h-9 w-24 animate-pulse rounded-full bg-white/[0.04]"
-              />
-            )}
-
-            {status === "ready" && !session && (
+        <div className="hidden items-center gap-1 md:flex">
+          {NAV_LINKS.map((link) => {
+            const active = pathname === link.href;
+            return (
               <Link
-                href="/sign-in"
-                className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:text-white"
+                key={link.href}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-white/[0.06] text-white"
+                    : "text-slate-300 hover:bg-white/5 hover:text-white"
+                }`}
               >
-                Sign in
+                {link.label}
               </Link>
-            )}
+            );
+          })}
+        </div>
 
+        <div className="hidden items-center gap-2 md:flex">
+          {status === "loading" && (
+            <span
+              aria-hidden="true"
+              className="h-9 w-24 animate-pulse rounded-full bg-white/[0.04]"
+            />
+          )}
+
+          {status === "ready" && !session && (
             <Link
-              href="/#audit"
-              className="ux-press group inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
+              href="/sign-in"
+              className="rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:text-white"
             >
-              Run free audit
-              <ArrowRight size={15} className="ux-arrow" />
+              Sign in
             </Link>
+          )}
 
-            {status === "ready" && session && session.emailVerified === false ? (
-              <Link
-                href="/verify-email"
-                className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/15"
-              >
-                <Mail size={13} />
-                Verify email
-              </Link>
-            ) : (
-              status === "ready" &&
-              session && <AccountMenu session={session} />
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-label={open ? "Close menu" : "Open menu"}
-            aria-expanded={open}
-            aria-controls="mobile-menu"
-            className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 lg:hidden"
+          <Link
+            href="/#audit"
+            className="ux-press group inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
           >
-            {open ? <X size={22} /> : <Menu size={22} />}
-          </button>
-        </nav>
-      </div>
+            Run free audit
+            <ArrowRight size={15} className="ux-arrow" />
+          </Link>
+
+          {status === "ready" && session && <AccountMenu session={session} />}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 md:hidden"
+        >
+          {open ? <X size={22} /> : <Menu size={22} />}
+        </button>
+      </nav>
 
       {open && (
         <>
@@ -152,13 +148,13 @@ export function SiteNav() {
             type="button"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
-            className="fixed inset-x-0 top-20 bottom-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 backdrop-blur-sm md:hidden"
           />
           <div
             ref={menuRef}
             id="mobile-menu"
             aria-label="Mobile navigation"
-            className="ux-pop fixed inset-x-0 top-20 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl lg:hidden"
+            className="ux-pop fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl md:hidden"
           >
             <div className="flex flex-col gap-1">
               {NAV_LINKS.map((link) => {
@@ -170,9 +166,7 @@ export function SiteNav() {
                     onClick={() => setOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={`rounded-md px-3 py-2.5 text-sm font-medium ${
-                      active
-                        ? "bg-white/[0.06] text-white"
-                        : "text-slate-300 hover:bg-white/5"
+                      active ? "bg-white/[0.06] text-white" : "text-slate-300 hover:bg-white/5"
                     }`}
                   >
                     {link.label}
@@ -200,19 +194,7 @@ export function SiteNav() {
                     <p className="truncate text-sm font-medium text-white">
                       {session.name?.trim() || session.email.split("@")[0]}
                     </p>
-                    <p className="truncate text-xs text-slate-400">
-                      {session.email}
-                    </p>
-                    {session.emailVerified === false && (
-                      <Link
-                        href="/verify-email"
-                        onClick={() => setOpen(false)}
-                        className="mt-2 inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200"
-                      >
-                        <Mail size={11} />
-                        Verify email
-                      </Link>
-                    )}
+                    <p className="truncate text-xs text-slate-400">{session.email}</p>
                   </div>
                   <Link
                     href="/settings"

@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Standalone CommonJS dev utility, not part of the app build.
-    "self-audit.js",
   ]),
 ]);
 
