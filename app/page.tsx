@@ -23,7 +23,7 @@ import { LockedProTools } from "@/components/locked-pro-tools";
 import { proWaitlistHref } from "@/lib/site";
 
 const STATS = [
-  { value: "18", label: "live check areas" },
+  { value: "20", label: "check categories" },
   { value: "~15s", label: "per scan" },
   { value: "PDF", label: "export included" },
   { value: "0", label: "cached results" },
@@ -91,8 +91,8 @@ const PLANS = [
     cadence: "forever",
     blurb: "For side projects and first launches.",
     features: [
-      "5 audits per verified account / 24h",
-      "18 live checks",
+      "5 free audits, then a 24h cooldown",
+      "400 live checks",
       "PDF, JSON & Markdown export",
       "Saved reports synced to your account",
     ],
@@ -132,7 +132,7 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever: sign in, verify your email, and run 5 audits per rolling 24 hours. The quota is enforced server-side per account. Pro is a waitlist until billing opens.",
+    a: "Community is free forever: sign in, verify your email, and run 5 audits. After the fifth scan a strict 24-hour cooldown starts, enforced server-side per account. Pro is a waitlist until billing opens.",
   },
 ];
 
@@ -232,7 +232,8 @@ export default function HomePage() {
               One scan. The whole picture.
             </h2>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              18 checks, each backed by a real request. Graded, explained, and paired with a fix.
+              400 checks across 20 categories, each backed by a real request. Graded, explained,
+              and paired with a fix.
             </p>
           </div>
 
@@ -508,7 +509,7 @@ export default function HomePage() {
               Find out what your site is hiding.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              Five free audits a day. Real findings, ready-to-ship fixes.
+              Five free audits, then a 24-hour cooldown. Real findings, ready-to-ship fixes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
@@ -528,7 +529,7 @@ export default function HomePage() {
 
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-slate-400">
               <span className="inline-flex items-center gap-1.5">
-                <Layers size={14} /> 18 categories
+                <Layers size={14} /> 20 categories · 400 checks
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Terminal size={14} /> Copy-ready patches

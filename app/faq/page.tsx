@@ -19,7 +19,7 @@ const FAQ_DATA = [
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever: sign in, verify your email, and run 5 audits per rolling 24 hours. The quota is enforced server-side per account. Pro is a waitlist until billing opens.",
+    a: "Community is free forever: sign in, verify your email, and run 5 audits. After the fifth scan a strict 24-hour cooldown starts, enforced server-side per account. Pro is a waitlist until billing opens.",
   },
   {
     q: "How accurate are the scores?",

@@ -105,7 +105,7 @@ export default function FeaturesPage() {
                 The whole surface area, in one scan.
               </h1>
               <p className="mt-4 max-w-xl text-balance text-base leading-relaxed text-slate-400">
-                Most audits stop at a score. Vexora grades eighteen categories, explains every finding
+                Most audits stop at a score. Vexora grades twenty categories with 400 live checks, explains every finding
                 with live evidence, and gives you the exact change to ship.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">

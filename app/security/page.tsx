@@ -18,7 +18,7 @@ const SECTIONS = [
   },
   {
     title: "Abuse and rate limiting",
-    body: "Every audit requires a signed-in account with a verified email. The free plan allows 5 audits per account every rolling 24 hours, keyed by the provider's immutable user id. With Upstash Redis configured the counter is shared across all serverless instances; without it a per-instance fallback applies.",
+    body: "Every audit requires a signed-in account with a verified email. The free plan allows 5 audits, after which a strict 24-hour cooldown begins, keyed by the provider's immutable user id. With Upstash Redis configured the counter is shared across all serverless instances; without it a per-instance fallback applies.",
   },
   {
     title: "Injection and SQL safety",

@@ -77,7 +77,7 @@ export function renderOgImage() {
           }}
         >
           <div style={{ display: "flex" }}>{siteUrl.replace(/^https?:\/\//, "")}</div>
-          <div style={{ display: "flex", color: "#F0B429" }}>18 categories · one live scan</div>
+          <div style={{ display: "flex", color: "#F0B429" }}>20 categories · 400 live checks</div>
         </div>
       </div>
     ),

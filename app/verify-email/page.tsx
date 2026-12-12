@@ -111,8 +111,8 @@ function VerifyEmailContent() {
               Free plan quota
             </p>
             <p className="mt-1.5 text-sm text-slate-300">
-              5 audits per verified account, every rolling 24 hours. The count is enforced on
-              the server and persists across devices.
+              5 free audits per verified account. After the fifth scan a strict 24-hour cooldown
+              starts, enforced on the server and shared across devices.
             </p>
           </div>
 

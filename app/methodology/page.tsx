@@ -126,19 +126,22 @@ export default function MethodologyPage() {
           <div className="mt-10 rounded-2xl border border-white/10 bg-[#080b11] p-6 sm:p-8">
             <h2 className="text-base font-semibold text-white">How the score is calculated</h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Each of the eighteen categories contains a fixed set of individual checks. A category
-              score is the share of non-skipped checks that passed, scaled to ten. The overall
-              score is the average across categories that could run.
+              Each of the twenty categories contains a fixed set of twenty individual checks — 400
+              checks in total. A category score is the share of non-skipped checks that passed,
+              scaled to ten. The overall score is a weighted average across categories that could
+              run, with security, TLS and accessibility weighted slightly above cosmetic polish.
             </p>
             <div className="mt-5 overflow-hidden rounded-lg border border-white/10 bg-black/40">
               <pre className="overflow-x-auto p-4 text-xs leading-relaxed text-slate-300">
-                <code>{`categoryScore = (passed / (total - skipped)) * 10
-overallScore  = mean(categoryScores where score >= 0)`}</code>
+                <code>{`categoryScore = (passed + 0.5 * warnings) / (total - skipped) * 10
+overallScore  = sum(categoryScore * weight) / sum(weight)
+                  where score >= 0`}</code>
               </pre>
             </div>
             <p className="mt-4 text-xs text-slate-400">
               A category that cannot be evaluated (for example, a TLS probe against a plain HTTP
-              host) is marked skipped and excluded from the average rather than penalised.
+              host) is marked skipped and excluded from the weighted average rather than penalised.
+              Warnings count as half a point so one optional hardening item cannot zero a category.
             </p>
           </div>
         </section>

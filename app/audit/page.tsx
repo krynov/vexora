@@ -16,6 +16,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
+import { formatQuotaCountdown } from "@/lib/audit/quota-format";
 import { fixSnippetsFor, type FixSnippet } from "@/lib/audit/snippets";
 import { getAuthHeaders } from "@/lib/auth/client-token";
 import {
@@ -478,10 +479,15 @@ function AuditContent() {
             >
               <p className="text-sm text-rose-300">{error}</p>
               {retryIn > 0 ? (
-                <p className="mt-4 inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-slate-300">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
-                  Rate limit resets in {retryIn}s
-                </p>
+                <div className="mt-4">
+                  <p className="inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-4 py-2 font-mono text-sm tabular-nums text-slate-300">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
+                    Next scan unlocks in {formatQuotaCountdown(retryIn)}
+                  </p>
+                  <p className="mt-2 text-xs text-slate-500">
+                    Your five free audits refresh 24 hours after the fifth scan.
+                  </p>
+                </div>
               ) : (
                 <Link
                   href="/#audit"
@@ -507,10 +513,11 @@ function AuditContent() {
                       {result.hostname}
                     </h1>
                     <p className="mt-2 text-sm text-[#8B93A7]">
-                      Fetched in {result.responseTimeMs}ms · {result.categories.length} areas checked
-                      live
+                      Fetched in {result.responseTimeMs}ms · {result.categories.length} categories ·{" "}
+                      {result.categories.reduce((sum, category) => sum + category.items.length, 0)}{" "}
+                      checks run live
                       {remaining !== null
-                        ? ` · ${remaining} of 5 free scan${remaining === 1 ? "" : "s"} left in this 24-hour window`
+                        ? ` · ${remaining} of 5 free scan${remaining === 1 ? "" : "s"} left before a 24-hour cooldown`
                         : ""}.
                     </p>
                     <ReportActions result={result} />

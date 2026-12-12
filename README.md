@@ -57,7 +57,7 @@ audience, expiry) and requires a verified email before any scan starts:
 - signed in but email not verified → `403`
 - verified account over quota → `429` with `Retry-After`
 
-The free plan allows **5 audits per account per rolling 24 hours**, keyed by the
+The free plan allows **5 audits per account, then a strict 24-hour cooldown**, keyed by the
 provider's immutable user id. With `UPSTASH_REDIS_REST_URL` and
 `UPSTASH_REDIS_REST_TOKEN` set, the counter is shared across every serverless
 instance. Without them the in-memory fallback resets when an instance cold-starts.

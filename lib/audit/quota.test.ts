@@ -8,7 +8,7 @@ import {
 } from "./quota";
 
 describe("audit quota", () => {
-  it("uses a strict five-scan rolling day per account", () => {
+  it("uses a strict 24-hour cooldown after five scans per account", () => {
     expect(AUDIT_QUOTA_LIMIT).toBe(5);
     expect(AUDIT_QUOTA_WINDOW_MS).toBe(24 * 60 * 60 * 1_000);
   });
@@ -43,5 +43,7 @@ describe("audit quota", () => {
     expect(formatQuotaWait(60)).toBe("1 minute");
     expect(formatQuotaWait(3_600)).toBe("1 hour");
     expect(formatQuotaWait(86_400)).toBe("24 hours");
+    expect(formatQuotaWait(86_399)).toBe("24 hours");
+    expect(formatQuotaWait(89_000)).toBe("25 hours");
   });
 });

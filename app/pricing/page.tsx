@@ -10,8 +10,8 @@ const COMMUNITY_PLAN = {
   cadence: "forever",
   blurb: "For side projects and first launches.",
   features: [
-    "5 audits per verified account / 24h",
-    "18 live checks",
+    "5 free audits, then a 24h cooldown",
+    "400 live checks across 20 categories",
     "PDF, JSON & Markdown export",
     "Saved reports synced to your account",
   ],
