@@ -35,6 +35,32 @@ const subscribeNothing = () => () => {};
 const getHydrated = () => true;
 const getServerHydrated = () => false;
 
+// Animation styles (injected once on mount)
+useEffect(() => {
+  if (typeof document === "undefined") return;
+  const style = document.createElement("style");
+  style.textContent = `
+    .bg-animate-gradient {
+      background-size: 400% 400%;
+      animation: gradient-animation 15s ease infinite;
+    }
+    @keyframes gradient-animation {
+      0% { background-position: 0% 85%; }
+      50% { background-position: 100% 15%; }
+      100% { background-position: 0% 85%; }
+    }
+    @keyframes confetti-burst {
+      0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(300px) rotate(${Math.random() * 360}deg); opacity: 0; }
+    }
+    .no-anim * {
+      animation: none !important;
+      transition: none !important;
+    }
+  `;
+  document.head.appendChild(style);
+}, []);
+
 function StatusIcon({ status }: { status: CheckStatus }) {
   if (status === "pass") return <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />;
   if (status === "fail") return <XCircle size={16} className="shrink-0 text-rose-400" />;
