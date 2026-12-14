@@ -1,12 +1,9 @@
 import {
-  anchorHrefs,
   count,
   fail,
-  has,
   header,
   pass,
   present,
-  prop,
   securityTxtField,
   skip,
   warn,
@@ -191,101 +188,6 @@ export const trustSignals: CatalogCategory = {
   ],
 };
 
-const AI_BOTS = [
-  ["GPTBot", /gptbot/i],
-  ["Google-Extended", /google-extended/i],
-  ["CCBot", /ccbot/i],
-  ["ClaudeBot", /claudebot/i],
-  ["anthropic-ai", /anthropic-ai/i],
-  ["PerplexityBot", /perplexitybot/i],
-  ["Bytespider", /bytespider/i],
-  ["Amazonbot", /amazonbot/i],
-  ["Applebot-Extended", /applebot-extended/i],
-] as const;
-
-export const aiCrawler: CatalogCategory = {
-  id: "ai-crawler",
-  title: "AI Crawler Readiness",
-  description: "Optional controls and discovery files for AI answer engines. Missing entries are informational.",
-  checks: [
-    {
-      label: "robots.txt",
-      hint: "The first place crawlers look.",
-      run: (s) => (s.robots ? pass("Present.") : fail("Not found.")),
-    },
-    ...AI_BOTS.map(([name, pattern]) => ({
-      label: `${name} rule`,
-      hint: `Explicit allow/deny for ${name}.`,
-      run: (s: Signals) => {
-        if (!s.robots) return skip("No robots.txt.");
-        return pattern.test(s.robots) ? pass(`${name} is named in robots.txt.`) : skip(`No ${name} rule — the default (allow) applies.`);
-      },
-    })),
-    {
-      label: "meta noai",
-      hint: "Opts content out of AI training in supporting tools.",
-      run: (s) => {
-        const value = `${s.$('meta[name="robots"]').attr("content") ?? ""} ${s.$('meta[name="noai"]').attr("content") ?? ""}`;
-        return /noai/i.test(value) ? pass("noai directive found.") : skip("No noai directive.");
-      },
-    },
-    {
-      label: "meta noimageai",
-      hint: "Opts images out of AI training.",
-      run: (s) => {
-        const value = `${s.$('meta[name="robots"]').attr("content") ?? ""} ${s.$('meta[name="noimageai"]').attr("content") ?? ""}`;
-        return /noimageai/i.test(value) ? pass("noimageai directive found.") : skip("No noimageai directive.");
-      },
-    },
-    {
-      label: "llms.txt",
-      hint: "Emerging summary file for LLMs.",
-      run: (s) => (s.llmsTxtOk ? pass("Found at /llms.txt.") : skip("Not found (optional convention).")),
-    },
-    {
-      label: "llms-full.txt",
-      hint: "Expanded machine-readable site content.",
-      run: (s) => (s.llmsFullOk ? pass("Found at /llms-full.txt.") : skip("Not found (optional convention).")),
-    },
-    {
-      label: "ai.txt",
-      hint: "Early convention for AI usage rules.",
-      run: (s) => (s.aiTxtOk ? pass("Found at /ai.txt.") : skip("Not found (optional convention).")),
-    },
-    {
-      label: "sitemap in robots.txt",
-      hint: "Points AI and search crawlers at the sitemap.",
-      run: (s) => (s.robots && /sitemap\s*:/i.test(s.robots) ? pass("Sitemap directive found.") : warn("No sitemap directive in robots.txt.")),
-    },
-    {
-      label: "crawl-delay",
-      hint: "Politeness setting for crawlers.",
-      run: (s) => (s.robots && /crawl-delay/i.test(s.robots) ? pass("crawl-delay is set.") : skip("No crawl-delay (not required).")),
-    },
-    {
-      label: "Schema.org JSON-LD",
-      hint: "Structured facts AI engines can quote.",
-      run: (s) => (count(s, 'script[type="application/ld+json"]') > 0 ? pass("JSON-LD present.") : warn("No JSON-LD.")),
-    },
-    {
-      label: "Semantic landmarks",
-      hint: "Clean structure helps extraction.",
-      run: (s) => {
-        const n = count(s, "main, article, section, nav, header, footer");
-        return n >= 4 ? pass(`${n} semantic element(s).`) : warn(`${n} semantic element(s).`);
-      },
-    },
-    {
-      label: "TDM reservation",
-      hint: "Reserves text and data mining rights where supported.",
-      run: (s) => {
-        const value = `${s.$('meta[name="tdm-reservation"]').attr("content") ?? ""} ${header(s, "tdm-reservation")} ${s.robots ?? ""}`;
-        return /tdm-reservation/i.test(value) ? pass("TDM reservation declared.") : skip("No TDM reservation declared (optional).");
-      },
-    },
-  ],
-};
-
 export const monetization: CatalogCategory = {
   id: "monetization",
   title: "Monetization Setup",
@@ -423,7 +325,9 @@ export const monetization: CatalogCategory = {
       hint: "Ad cookies normally require consent.",
       run: (s) => {
         const banner = count(s, '[class*="cookie" i], [id*="cookie" i], [class*="consent" i], [id*="consent" i]');
-        return banner > 0 ? pass("Consent UI marker found.") : warn("No consent UI marker found alongside ads.");
+        const ads = s.adsTxt || /doubleclick|googlesyndication|adsystem|adnxs|criteo|adsbygoogle/i.test(s.html);
+        if (banner > 0) return pass("Consent UI marker found.");
+        return ads ? warn("No consent UI marker found alongside ads.") : skip("No ad inventory — ad consent is not applicable.");
       },
     },
     {
@@ -435,103 +339,6 @@ export const monetization: CatalogCategory = {
       label: "Ad inventory declared",
       hint: "ads.txt or ad slots should declare monetised inventory.",
       run: (s) => (s.adsTxt || count(s, ".adsbygoogle, ins.adsbygoogle") > 0 ? pass("Ad inventory detected.") : skip("No ad inventory detected.")),
-    },
-  ],
-};
-
-const AI_SIGNATURES = [
-  ["Lovable builder fingerprint", /lovable\.dev|lovableproject/i],
-  ["Bolt.new fingerprint", /bolt\.new/i],
-  ["v0 fingerprint", /v0\.dev|v0-generated/i],
-  ["Same.new fingerprint", /same\.new/i],
-  ["Lorem Ipsum placeholder", /lorem ipsum/i],
-  ["TODO/FIXME comment", /todo:|fixme:/i],
-  ["Placeholder # links", /href=["']#["']/i],
-  ["example.com placeholder", /example\.com/i],
-  ['"coming soon" copy', /coming soon/i],
-  ['"under construction" copy', /under construction/i],
-  ["console.log in shipped HTML", /console\.log\s*\(/i],
-] as const;
-
-export const aiPattern: CatalogCategory = {
-  id: "ai-pattern",
-  title: "AI-Generated Pattern Signals",
-  description: "Heuristic scan for builder fingerprints and leftover placeholder content.",
-  checks: [
-    ...AI_SIGNATURES.map(([name, pattern]) => ({
-      label: name,
-      hint: "A common unfinished or generated-code signal.",
-      run: (s: Signals) => (pattern.test(s.html) ? warn(`Found: ${name}.`) : pass("Not found.")),
-    })),
-    {
-      label: "Duplicate meta tags",
-      hint: "Generated heads often repeat title/description tags.",
-      run: (s) => {
-        const titles = count(s, "title");
-        const descs = count(s, 'meta[name="description"]');
-        return titles <= 1 && descs <= 1 ? pass("No duplicate core meta tags.") : warn(`title:${titles}, description:${descs}.`);
-      },
-    },
-    {
-      label: "Generic page title",
-      hint: "Default titles like \"Home\" or \"Untitled\" appear in AI scaffolds.",
-      run: (s) => {
-        const title = s.$("title").first().text().trim().toLowerCase();
-        return ["", "home", "untitled", "new page", "index"].includes(title) ? warn(`Title is "${title || "(empty)"}".`) : pass("Title looks specific.");
-      },
-    },
-    {
-      label: "Placeholder phone number",
-      hint: "555 numbers are placeholders.",
-      run: (s) => (/\b555[-.\s]?\d{3}[-.\s]?\d{4}\b/.test(s.text) ? warn("A 555 placeholder phone number was found.") : pass("No placeholder phone number.")),
-    },
-    {
-      label: "Default favicon",
-      hint: "A stock /favicon.ico can signal an unconfigured build.",
-      run: (s) => {
-        const href = String(s.$('link[rel*="icon"]').first().attr("href") ?? "");
-        return /favicon\.ico$/i.test(href) ? warn("Only the default favicon.ico is linked.") : pass(href || "No default favicon.");
-      },
-    },
-    {
-      label: "Dev server markers",
-      hint: "HMR/webpack dev markers should never ship.",
-      run: (s) => (/webpackHotUpdate|__NEXT_HMR|vite\/client|@vite\/client/i.test(s.html) ? fail("Development server markers found in production HTML.") : pass("No dev markers.")),
-    },
-    {
-      label: "Source maps exposed",
-      hint: ".map references expose original source.",
-      run: (s) => (/sourceMappingURL=.*\.map/i.test(s.html) ? warn("A source map is referenced.") : pass("No source map reference.")),
-    },
-    {
-      label: "Unminified assets",
-      hint: "Readable variable-heavy scripts usually mean an unminified build.",
-      run: (s) => {
-        const suspicious = (s.html.match(/\b(function|const|let)\s+[A-Za-z_$][\w$]*\s*=\s*/g) ?? []).length;
-        return suspicious > 40 ? warn(`${suspicious} unminified declarations in HTML.`) : pass("No heavy unminified code in HTML.");
-      },
-    },
-    {
-      label: "Base64 images",
-      hint: "Generated scaffolds often inline large base64 images.",
-      run: (s) => {
-        const n = (s.html.match(/data:image\/[a-z]+;base64,/gi) ?? []).length;
-        return n <= 2 ? pass(`${n} base64 image(s).`) : warn(`${n} base64 images bloat the document.`);
-      },
-    },
-    {
-      label: "Broken in-page anchors",
-      hint: "Anchors should point at an existing id.",
-      run: (s) => {
-        let broken = 0;
-        s.$('a[href^="#"]').each((_: number, el: unknown) => {
-          const href = String(s.$(el).attr("href") ?? "");
-          if (href.length <= 1) return;
-          const id = href.slice(1);
-          if (!s.$(`[id="${id}"], [name="${id}"]`).length) broken += 1;
-        });
-        return broken === 0 ? pass("All in-page anchors resolve.") : warn(`${broken} anchor(s) point at missing ids.`);
-      },
     },
   ],
 };
@@ -616,7 +423,9 @@ export const privacy: CatalogCategory = {
       hint: "Non-essential cookies need consent in many regions.",
       run: (s) => {
         const n = count(s, '[class*="cookie" i], [id*="cookie" i], [class*="consent" i], [id*="consent" i], [class*="gdpr" i]');
-        return n > 0 ? pass(`${n} consent marker(s).`) : warn("No consent UI marker found.");
+        if (n > 0) return pass(`${n} consent marker(s).`);
+        const trackers = s.cookies.length > 0 || /google-analytics|googletagmanager|doubleclick|googlesyndication|facebook\.net\/tr|hotjar|clarity/i.test(s.html);
+        return trackers ? warn("No consent UI marker found.") : skip("No cookies or trackers — a consent banner is not required.");
       },
     },
     {
@@ -748,12 +557,18 @@ export const caching: CatalogCategory = {
     {
       label: "Last-Modified",
       hint: "Timestamp-based validation.",
-      run: (s) => present(header(s, "last-modified"), "No Last-Modified."),
+      run: (s) => {
+        const value = header(s, "last-modified");
+        return value ? pass(value) : skip("No Last-Modified (ETag or Cache-Control is sufficient).");
+      },
     },
     {
       label: "Expires",
       hint: "Legacy cache expiry header.",
-      run: (s) => present(header(s, "expires"), "No Expires header."),
+      run: (s) => {
+        const value = header(s, "expires");
+        return value ? pass(value) : skip("No Expires header (Cache-Control supersedes it).");
+      },
     },
     {
       label: "Vary",
@@ -773,28 +588,40 @@ export const caching: CatalogCategory = {
       hint: "Identifies an edge network in front of the origin.",
       run: (s) => {
         const signal = ["cf-ray", "x-vercel-id", "x-cache", "x-amz-cf-id", "x-fastly-request-id"].find((name) => Boolean(header(s, name))) ?? (header(s, "server").toLowerCase().includes("cloudflare") ? "server: cloudflare" : "");
-        return signal ? pass(`Detected ${signal}.`) : warn("No common CDN header detected.");
+        return signal ? pass(`Detected ${signal}.`) : skip("No common CDN header detected (direct origin is fine).");
       },
     },
     {
       label: "Via",
       hint: "Proxy/CDN hop information.",
-      run: (s) => present(header(s, "via"), "No Via header."),
+      run: (s) => {
+        const value = header(s, "via");
+        return value ? pass(value) : skip("No Via header (optional proxy metadata).");
+      },
     },
     {
       label: "x-cache",
       hint: "HIT/MISS status from a CDN.",
-      run: (s) => present(header(s, "x-cache"), "No x-cache header."),
+      run: (s) => {
+        const value = header(s, "x-cache");
+        return value ? pass(value) : skip("No x-cache header (vendor-specific).");
+      },
     },
     {
       label: "cf-ray",
       hint: "Cloudflare edge request id.",
-      run: (s) => present(header(s, "cf-ray"), "Not served by Cloudflare."),
+      run: (s) => {
+        const value = header(s, "cf-ray");
+        return value ? pass(value) : skip("Not served by Cloudflare (vendor-specific).");
+      },
     },
     {
       label: "x-vercel-id",
       hint: "Vercel edge/deployment id.",
-      run: (s) => present(header(s, "x-vercel-id"), "Not served by Vercel."),
+      run: (s) => {
+        const value = header(s, "x-vercel-id");
+        return value ? pass(value) : skip("Not served by Vercel (vendor-specific).");
+      },
     },
     {
       label: "immutable",

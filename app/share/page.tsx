@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ExternalLink, ShieldCheck, Trophy } from "lucide-react";
 import { LogoMark } from "@/components/logo";
@@ -14,9 +14,9 @@ function barColour(score: number): string {
   return score >= 8 ? "bg-emerald-400" : score >= 5 ? "bg-amber-400" : "bg-rose-400";
 }
 
-function readPayloadFromHash(): SharedReport | null {
-  const hash = window.location.hash.replace(/^#/, "");
-  const match = /(?:^|&)r=([^&]+)/.exec(hash);
+function readPayloadFromHash(hash: string): SharedReport | null {
+  const clean = hash.replace(/^#/, "");
+  const match = /(?:^|&)r=([^&]+)/.exec(clean);
   if (!match) return null;
   try {
     return decodeShare(decodeURIComponent(match[1]));
@@ -25,18 +25,37 @@ function readPayloadFromHash(): SharedReport | null {
   }
 }
 
-export default function SharePage() {
-  const [payload, setPayload] = useState<SharedReport | null | undefined>(undefined);
+function subscribeHash(callback: () => void): () => void {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
 
-  useEffect(() => {
-    setPayload(readPayloadFromHash());
-  }, []);
+function getHashSnapshot(): string {
+  return window.location.hash;
+}
+
+function getServerHashSnapshot(): string {
+  return "";
+}
+
+// Stable no-op subscription so hydration can be read without an effect.
+const subscribeNothing = () => () => {};
+const getHydrated = () => true;
+const getServerHydrated = () => false;
+
+export default function SharePage() {
+  // The payload travels in the URL hash. useSyncExternalStore keeps the server
+  // render empty and picks up the hash after hydration without a state-setting
+  // effect (and follows in-page hash changes).
+  const hash = useSyncExternalStore(subscribeHash, getHashSnapshot, getServerHashSnapshot);
+  const hydrated = useSyncExternalStore(subscribeNothing, getHydrated, getServerHydrated);
+  const payload = useMemo(() => readPayloadFromHash(hash), [hash]);
 
   const date = payload?.d ? new Date(payload.d) : null;
   const validDate = date && !Number.isNaN(date.getTime());
 
   return (
-    <main className="min-h-screen bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
+    <main id="main-content" className="min-h-screen bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
@@ -56,13 +75,13 @@ export default function SharePage() {
           </Link>
         </div>
 
-        {payload === undefined && (
+        {!hydrated && (
           <div className="rounded-xl border border-white/10 bg-white/[0.02] p-8 text-center text-sm text-slate-400">
             Reading the shared scorecard…
           </div>
         )}
 
-        {payload === null && (
+        {hydrated && payload === null && (
           <div className="rounded-xl border border-rose-400/20 bg-rose-400/[0.05] p-8 text-center">
             <p className="text-sm font-semibold text-rose-200">This share link is incomplete</p>
             <p className="mt-2 text-sm text-slate-400">

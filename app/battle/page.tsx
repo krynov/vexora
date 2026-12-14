@@ -147,7 +147,7 @@ function BattleContent() {
         </div>
       </header>
 
-      <main className="px-4 py-10 sm:px-6 lg:px-8">
+      <main id="main-content" className="px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/[0.06] px-3 py-1 text-xs font-medium text-amber-200">
             <Swords size={13} />

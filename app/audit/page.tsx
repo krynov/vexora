@@ -1,6 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -35,11 +42,13 @@ const subscribeNothing = () => () => {};
 const getHydrated = () => true;
 const getServerHydrated = () => false;
 
-// Animation styles (injected once on mount)
-useEffect(() => {
-  if (typeof document === "undefined") return;
-  const style = document.createElement("style");
-  style.textContent = `
+// Animation styles, injected once. Kept in a hook so they are attached from a
+// real component (a module-level useEffect is never a valid hook call).
+function useScanAnimations() {
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const style = document.createElement("style");
+    style.textContent = `
     .bg-animate-gradient {
       background-size: 400% 400%;
       animation: gradient-animation 15s ease infinite;
@@ -50,16 +59,44 @@ useEffect(() => {
       100% { background-position: 0% 85%; }
     }
     @keyframes confetti-burst {
-      0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
-      100% { transform: translateY(300px) rotate(${Math.random() * 360}deg); opacity: 0; }
+      0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+      100% { transform: translate3d(var(--drift, 0px), 320px, 0) rotate(540deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      top: -12px;
+      width: 7px;
+      height: 7px;
+      border-radius: 1px;
+      opacity: 0;
+      animation: confetti-burst 1500ms cubic-bezier(0.2, 0.6, 0.4, 1) forwards;
+    }
+    .check-row {
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+    .check-row:hover {
+      background-color: rgba(255, 255, 255, 0.03);
     }
     .no-anim * {
       animation: none !important;
       transition: none !important;
     }
+    @media (prefers-reduced-motion: reduce) {
+      .bg-animate-gradient,
+      .confetti-piece {
+        animation: none !important;
+      }
+      .confetti-piece {
+        display: none;
+      }
+    }
   `;
-  document.head.appendChild(style);
-}, []);
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, []);
+}
 
 function StatusIcon({ status }: { status: CheckStatus }) {
   if (status === "pass") return <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />;
@@ -94,6 +131,48 @@ function ScoreRing({ score }: { score: number }) {
         <span className="text-2xl font-semibold text-white">{score.toFixed(1)}</span>
         <span className="text-[10px] uppercase tracking-wide text-[#8B93A7]">/ 10</span>
       </div>
+    </div>
+  );
+}
+
+const CONFETTI_COLORS = ["#34D399", "#F0B429", "#60A5FA", "#FB7185", "#A78BFA", "#F9FAFB"];
+
+/**
+ * A small burst of confetti for high scores. Purely decorative (`aria-hidden`)
+ * and fully disabled under `prefers-reduced-motion`.
+ */
+function ScoreConfetti({ active }: { active: boolean }) {
+  const pieces = useMemo(
+    () =>
+      Array.from({ length: 26 }, (_, index) => ({
+        left: `${(index * 3.7 + ((index * 13) % 7)) % 100}%`,
+        delay: `${(index % 10) * 60}ms`,
+        drift: `${((index % 5) - 2) * 30}px`,
+        spin: `${(index % 2 === 0 ? 1 : -1) * (index * 23)}deg`,
+        color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+      })),
+    []
+  );
+
+  if (!active) return null;
+
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {pieces.map((piece, index) => (
+        <span
+          key={`${piece.left}-${index}`}
+          className="confetti-piece"
+          style={
+            {
+              left: piece.left,
+              backgroundColor: piece.color,
+              animationDelay: piece.delay,
+              transform: `rotate(${piece.spin})`,
+              "--drift": piece.drift,
+            } as CSSProperties
+          }
+        />
+      ))}
     </div>
   );
 }
@@ -211,7 +290,7 @@ function CategoryCard({
                 ? fixSnippetsFor(cat.id, item.label, url)
                 : [];
             return (
-              <li key={item.label} className="flex items-start gap-2.5 py-3">
+              <li key={item.label} className="check-row -mx-2 flex items-start gap-2.5 rounded-md px-2 py-3">
                 <StatusIcon status={item.status} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-[#C6CAD6]">{item.label}</p>
@@ -276,6 +355,7 @@ function FixCard({ fix }: { fix: AuditResult["fixes"][number] }) {
 }
 
 function AuditContent() {
+  useScanAnimations();
   const router = useRouter();
   const params = useSearchParams();
   const url = params.get("url") || "";
@@ -434,7 +514,15 @@ function AuditContent() {
   const retryIn = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
 
   return (
-    <div className="min-h-screen bg-[#0A0E14] text-[#E7E9EE]">
+    <div className="relative isolate min-h-screen overflow-hidden bg-[#0A0E14] text-[#E7E9EE]">
+      <div
+        aria-hidden
+        className="bg-animate-gradient pointer-events-none absolute inset-0 -z-10 opacity-70"
+        style={{
+          backgroundImage:
+            "radial-gradient(55% 45% at 15% 0%, rgba(240,180,41,0.12), transparent 70%), radial-gradient(45% 40% at 95% 15%, rgba(52,211,153,0.10), transparent 70%), radial-gradient(50% 40% at 50% 100%, rgba(96,165,250,0.08), transparent 70%)",
+        }}
+      />
       <header className="border-b border-white/10 bg-[#07090e]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="inline-flex items-center gap-2.5">
@@ -528,8 +616,9 @@ function AuditContent() {
 
           {!needsVerification && !loading && result && (
             <>
-              <div className="mt-8 rounded-xl border border-white/10 bg-white/[0.02] p-6">
-                <div className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+              <div className="relative mt-8 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] p-6">
+                <ScoreConfetti active={result.overallScore >= 8} />
+                <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-center">
                   <ScoreRing score={result.overallScore} />
                   <div className="min-w-0">
                     <p className="text-xs uppercase tracking-wide text-[#8B93A7]">

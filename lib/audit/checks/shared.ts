@@ -58,9 +58,14 @@ export interface TlsInfo {
 }
 
 export interface DnsInfo {
+  /** Registrable domain used for zone-level records (NS, SOA, SPF, DMARC). */
+  zone: string;
+  /** Domain that carries the email policy — usually the zone apex. */
+  emailDomain: string;
   resolvable: boolean;
   a: string[];
   aaaa: string[];
+  apexResolves: boolean;
   mx: { exchange: string; priority: number }[];
   ns: string[];
   soa: boolean;
@@ -99,6 +104,9 @@ export interface Signals {
   status: number;
   html: string;
   text: string;
+  // Cheerio's overloads reject the loosely typed node callbacks used across the
+  // catalog; keep the escape hatch explicit and local to this field.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   $: any;
   headers: Headers;
   responseTimeMs: number;

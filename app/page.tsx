@@ -149,7 +149,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
 
-      <main>
+      <main id="main-content">
       {/* HERO */}
       <section className="relative overflow-hidden">
         <div

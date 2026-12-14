@@ -90,9 +90,12 @@ function fixture(overrides: Partial<Signals> = {}): Signals {
       backgroundColor: "#ffffff",
     },
     dns: {
+      zone: "example.com",
+      emailDomain: "example.com",
       resolvable: true,
       a: ["93.184.216.34", "93.184.216.35"],
       aaaa: ["2606:2800:220:1:248:1893:25c8:1946"],
+      apexResolves: true,
       mx: [
         { exchange: "mx1.example.com", priority: 10 },
         { exchange: "mx2.example.com", priority: 20 },
@@ -226,9 +229,12 @@ describe("check catalog", () => {
       links: [],
       notFoundStatus: 0,
       dns: {
+        zone: "example.com",
+        emailDomain: "example.com",
         resolvable: false,
         a: [],
         aaaa: [],
+        apexResolves: false,
         mx: [],
         ns: [],
         soa: false,

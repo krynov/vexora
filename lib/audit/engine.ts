@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import dns from "node:dns/promises";
 import { isIP } from "node:net";
 import tls from "node:tls";
+import type { DetailedPeerCertificate } from "node:tls";
 import { safeFetch } from "./http";
 import { resolvePublicAddresses } from "./guard";
 import { categoryWeight, evaluateCategories, CHECK_CATALOG } from "./checks";
@@ -69,9 +70,12 @@ function settle<T>(promise: Promise<T>, fallback: T): Promise<T> {
 
 // ---------- TLS ----------
 
-function countChain(cert: { issuerCertificate?: unknown }, seen = new Set<unknown>()): number {
+function countChain(
+  cert: DetailedPeerCertificate,
+  seen = new Set<unknown>()
+): number {
   let depth = 1;
-  let current: any = cert;
+  let current: DetailedPeerCertificate | undefined = cert;
   while (current && current.issuerCertificate && !seen.has(current.issuerCertificate)) {
     seen.add(current.issuerCertificate);
     depth += 1;
@@ -103,7 +107,7 @@ async function getCertInfo(hostname: string): Promise<TlsInfo> {
         ...(isIP(bare) ? {} : { servername: bare }),
       },
       () => {
-        const cert = socket.getPeerCertificate(true) as any;
+        const cert = socket.getPeerCertificate(true) as DetailedPeerCertificate;
         const authorized = socket.authorized;
         const protocol = socket.getProtocol() ?? "";
         const cipher = socket.getCipher();
@@ -151,6 +155,49 @@ async function getCertInfo(hostname: string): Promise<TlsInfo> {
 
 // ---------- DNS ----------
 
+/**
+ * Registrable-domain heuristic for zone-level DNS queries.
+ *
+ * NS/SOA/SPF/DMARC live on the zone apex, not on `www.` or another subdomain.
+ * Querying `dns.resolveNs("www.example.com")` returns ENOTFOUND even though the
+ * zone is healthy, so we normalise to the registrable domain first. A short
+ * list of common multi-part suffixes covers the usual co.uk-style cases
+ * without pulling a full public-suffix list into the serverless bundle.
+ */
+const MULTI_PART_SUFFIXES = new Set([
+  "co.uk",
+  "org.uk",
+  "ac.uk",
+  "gov.uk",
+  "com.au",
+  "net.au",
+  "org.au",
+  "co.nz",
+  "co.in",
+  "com.br",
+  "com.mx",
+  "co.jp",
+  "co.kr",
+  "com.cn",
+  "com.tr",
+  "com.sg",
+  "com.hk",
+  "co.za",
+  "com.ar",
+  "com.pl",
+  "co.il",
+]);
+
+export function registrableDomain(host: string): string {
+  const normalized = host.toLowerCase().replace(/\.$/, "");
+  if (isIP(normalized)) return normalized;
+  const parts = normalized.split(".").filter(Boolean);
+  if (parts.length <= 2) return normalized;
+  const lastTwo = parts.slice(-2).join(".");
+  if (MULTI_PART_SUFFIXES.has(lastTwo)) return parts.slice(-3).join(".");
+  return lastTwo;
+}
+
 function firstTxt(rows: string[][]): string | undefined {
   for (const row of rows) {
     const joined = row.join("");
@@ -166,10 +213,12 @@ function dkimRecord(rows: string[][]): string | undefined {
 }
 
 async function gatherDns(host: string): Promise<DnsInfo> {
-  const wwwHost = host.startsWith("www.") ? host : `www.${host}`;
+  const zone = registrableDomain(host);
+  const wwwHost = host.startsWith("www.") ? host : `www.${zone}`;
   const [
     a,
     aaaa,
+    apex,
     mx,
     ns,
     soa,
@@ -187,20 +236,21 @@ async function gatherDns(host: string): Promise<DnsInfo> {
   ] = await Promise.all([
     settle(dns.resolve4(host), [] as string[]),
     settle(dns.resolve6(host), [] as string[]),
-    settle(dns.resolveMx(host), [] as { exchange: string; priority: number }[]),
-    settle(dns.resolveNs(host), [] as string[]),
-    settle(dns.resolveSoa(host), null as unknown),
-    settle(dns.resolveTxt(host), [] as string[][]),
-    settle(dns.resolveCaa(host), [] as { issue?: string; iodef?: string }[]),
+    settle(dns.resolve4(zone), [] as string[]),
+    settle(dns.resolveMx(zone), [] as { exchange: string; priority: number }[]),
+    settle(dns.resolveNs(zone), [] as string[]),
+    settle(dns.resolveSoa(zone), null as unknown),
+    settle(dns.resolveTxt(zone), [] as string[][]),
+    settle(dns.resolveCaa(zone), [] as { issue?: string; iodef?: string }[]),
     settle(dns.resolve4(wwwHost), [] as string[]),
-    settle(dns.resolveTxt(`_dmarc.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`default._domainkey.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`google._domainkey.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`selector1._domainkey.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`selector2._domainkey.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`_mta-sts.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`_smtp._tls.${host}`), [] as string[][]),
-    settle(dns.resolveTxt(`default._bimi.${host}`), [] as string[][]),
+    settle(dns.resolveTxt(`_dmarc.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`default._domainkey.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`google._domainkey.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`selector1._domainkey.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`selector2._domainkey.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`_mta-sts.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`_smtp._tls.${zone}`), [] as string[][]),
+    settle(dns.resolveTxt(`default._bimi.${zone}`), [] as string[][]),
   ]);
 
   const flatTxt = txt.map((row) => row.join(""));
@@ -211,9 +261,12 @@ async function gatherDns(host: string): Promise<DnsInfo> {
     : 0;
 
   return {
-    resolvable: a.length > 0 || aaaa.length > 0,
+    zone,
+    emailDomain: zone,
+    resolvable: a.length > 0 || aaaa.length > 0 || apex.length > 0,
     a,
     aaaa,
+    apexResolves: apex.length > 0,
     mx,
     ns,
     soa: Boolean(soa),
@@ -324,7 +377,7 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   // ---- links: probe a capped sample so one page can't hold the function ----
   const seen = new Set<string>();
   const linkUrls: string[] = [];
-  $("a[href]").each((_: number, el: any) => {
+  $("a[href]").each((_, el) => {
     const raw = String($(el).attr("href") ?? "").trim();
     if (!raw || raw.startsWith("#") || raw.startsWith("mailto:") || raw.startsWith("tel:") || raw.startsWith("javascript:")) return;
     try {

@@ -297,18 +297,18 @@ export function fixSnippetsFor(categoryId: string, label: string, url: string): 
           code: `if ($request_method !~ ^(GET|HEAD|POST|OPTIONS)$) {\n  return 405;\n}`,
         },
       ];
-    case "ai-crawler|AI crawler rules in robots.txt":
+    case "structured-data|JSON-LD present":
       return [
         {
-          label: "public/robots.txt",
-          code: `User-agent: GPTBot\nAllow: /\n\nUser-agent: Google-Extended\nAllow: /\n\nUser-agent: ClaudeBot\nAllow: /`,
+          label: "Plain HTML (JSON-LD)",
+          code: `<script type="application/ld+json">\n{\n  "@context": "https://schema.org",\n  "@graph": [\n    { "@type": "Organization", "name": "Your site", "url": "${origin}/", "logo": "${origin}/icon.svg" },\n    { "@type": "WebSite", "name": "Your site", "url": "${origin}/" }\n  ]\n}\n</script>`,
         },
       ];
-    case "ai-crawler|llms.txt":
+    case "structured-data|Organization schema":
       return [
         {
-          label: "public/llms.txt",
-          code: `# Your site\n\n> One sentence describing what this site offers.\n\n## Pages\n- [Home](${origin}/): What the home page covers.\n- [Pricing](${origin}/pricing): Plans and limits.`,
+          label: "Organization JSON-LD",
+          code: `<script type="application/ld+json">\n{\n  "@context": "https://schema.org",\n  "@type": "Organization",\n  "name": "Your site",\n  "url": "${origin}/",\n  "logo": "${origin}/icon.svg",\n  "sameAs": ["https://github.com/your-org"]\n}\n</script>`,
         },
       ];
     case "trust-signals|security.txt":

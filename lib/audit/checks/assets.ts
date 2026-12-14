@@ -2,8 +2,6 @@ import {
   anchorHrefs,
   count,
   fail,
-  has,
-  header,
   headingLevels,
   headingOrderIssue,
   meta,
@@ -183,12 +181,11 @@ export const htmlStructure: CatalogCategory = {
     },
     {
       label: "Subresource integrity",
-      hint: "integrity= protects external scripts from tampering.",
+      hint: "integrity= protects cross-origin scripts from tampering.",
       run: (s) => {
-        const scripts = s.$("script[src]");
-        if (scripts.length === 0) return skip("No external scripts.");
-        const withSri = scripts.filter((_: number, el: unknown) => Boolean(s.$(el).attr("integrity"))).length;
-        return withSri === scripts.length ? pass(`All ${scripts.length} scripts use SRI.`) : warn(`${withSri}/${scripts.length} external scripts use integrity.`);
+        const { length, withSri } = thirdPartyScriptElements(s);
+        if (length === 0) return skip("No cross-origin scripts to pin.");
+        return withSri === length ? pass(`All ${length} cross-origin scripts use SRI.`) : warn(`${withSri}/${length} cross-origin scripts use integrity.`);
       },
     },
     {
@@ -196,8 +193,8 @@ export const htmlStructure: CatalogCategory = {
       hint: "Inline styles are hard to override and cache.",
       run: (s) => {
         const n = count(s, "[style]");
-        if (n <= 5) return pass(`${n} element(s) with inline style.`);
-        if (n <= 20) return warn(`${n} inline style attributes.`);
+        if (n <= 20) return pass(`${n} element(s) with inline style.`);
+        if (n <= 50) return warn(`${n} inline style attributes.`);
         return fail(`${n} inline style attributes.`);
       },
     },
@@ -430,6 +427,26 @@ function scriptSources(s: Signals): string[] {
   return out;
 }
 
+/** Scripts loaded from another origin — the only ones SRI realistically covers. */
+function thirdPartyScriptElements(s: Signals): { length: number; withSri: number } {
+  let length = 0;
+  let withSri = 0;
+  s.$("script[src]").each((_: number, el: unknown) => {
+    const src = String(s.$(el).attr("src") ?? "");
+    if (!src) return;
+    let host = "";
+    try {
+      host = new URL(src, s.finalUrl).hostname;
+    } catch {
+      return;
+    }
+    if (!host || host === s.hostname) return;
+    length += 1;
+    if (s.$(el).attr("integrity")) withSri += 1;
+  });
+  return { length, withSri };
+}
+
 function hostOf(value: string, base: string): string | null {
   try {
     const url = new URL(value, base);
@@ -466,10 +483,12 @@ export const thirdParty: CatalogCategory = {
     },
     {
       label: "Total external scripts",
-      hint: "More scripts means more requests and failure modes.",
+      hint: "More third-party scripts means more requests and failure modes.",
       run: (s) => {
-        const n = scriptSources(s).length;
-        return n <= 8 ? pass(`${n} external script(s).`) : warn(`${n} external scripts.`);
+        const n = thirdPartyScriptElements(s).length;
+        if (n <= 8) return pass(`${n} third-party script(s).`);
+        if (n <= 15) return warn(`${n} third-party scripts.`);
+        return fail(`${n} third-party scripts — trim unused vendors.`);
       },
     },
     {
@@ -583,22 +602,25 @@ export const thirdParty: CatalogCategory = {
     },
     {
       label: "Subresource integrity",
-      hint: "SRI pins the exact bytes of a script.",
+      hint: "SRI pins the exact bytes of a cross-origin script.",
       run: (s) => {
-        const scripts = s.$("script[src]");
-        if (scripts.length === 0) return skip("No external scripts.");
-        const withSri = scripts.filter((_: number, el: unknown) => Boolean(s.$(el).attr("integrity"))).length;
-        return withSri === scripts.length ? pass("All scripts use SRI.") : warn(`${withSri}/${scripts.length} scripts use integrity.`);
+        const { length, withSri } = thirdPartyScriptElements(s);
+        if (length === 0) return skip("No cross-origin scripts to pin.");
+        return withSri === length ? pass(`All ${length} cross-origin scripts use SRI.`) : warn(`${withSri}/${length} cross-origin scripts use integrity.`);
       },
     },
     {
       label: "async / defer coverage",
-      hint: "Non-blocking scripts improve first paint.",
+      hint: "Non-blocking scripts improve first paint (type=module is deferred).",
       run: (s) => {
         const scripts = s.$("script[src]");
         if (scripts.length === 0) return skip("No external scripts.");
-        const blocking = scripts.filter((_: number, el: unknown) => s.$(el).attr("async") === undefined && s.$(el).attr("defer") === undefined).length;
-        return blocking === 0 ? pass("All external scripts are non-blocking.") : warn(`${blocking}/${scripts.length} scripts block parsing.`);
+        const blocking = scripts.filter((_: number, el: unknown) => {
+          const $el = s.$(el);
+          const isModule = String($el.attr("type") ?? "").toLowerCase() === "module";
+          return !isModule && $el.attr("async") === undefined && $el.attr("defer") === undefined;
+        }).length;
+        return blocking <= 1 ? pass(`${blocking} script(s) block parsing.`) : warn(`${blocking}/${scripts.length} scripts block parsing.`);
       },
     },
     {
@@ -612,10 +634,17 @@ export const thirdParty: CatalogCategory = {
     },
     {
       label: "Scripts in <head>",
-      hint: "Head scripts delay rendering.",
+      hint: "Head scripts delay rendering unless deferred (type=module defers automatically).",
       run: (s) => {
-        const n = s.$("head script").length;
-        return n === 0 ? pass("No scripts in <head>.") : warn(`${n} script(s) in <head>.`);
+        let n = 0;
+        s.$("head script[src]").each((_: number, el: unknown) => {
+          const $el = s.$(el);
+          const isModule = String($el.attr("type") ?? "").toLowerCase() === "module";
+          if (!isModule && $el.attr("async") === undefined && $el.attr("defer") === undefined) n += 1;
+        });
+        if (n <= 1) return pass(`${n} blocking script(s) in <head>.`);
+        if (n <= 3) return warn(`${n} blocking script(s) in <head>.`);
+        return fail(`${n} blocking scripts in <head>.`);
       },
     },
     {
@@ -639,10 +668,10 @@ export const thirdParty: CatalogCategory = {
       label: "Third-party request count",
       hint: "A high count increases latency and privacy risk.",
       run: (s) => {
-        const scripts = scriptSources(s).length;
+        const scripts = thirdPartyScriptElements(s).length;
         const frames = s.$("iframe[src]").length;
         const n = scripts + frames;
-        return n <= 10 ? pass(`${n} request(s).`) : warn(`${n} third-party request(s).`);
+        return n <= 10 ? pass(`${n} third-party request(s).`) : warn(`${n} third-party requests.`);
       },
     },
   ],
@@ -742,7 +771,10 @@ export const imageOptimization: CatalogCategory = {
     {
       label: "<picture> element",
       hint: "<picture> enables format and art-direction fallbacks.",
-      run: (s) => (count(s, "picture") > 0 ? pass(`${count(s, "picture")} <picture> element(s).`) : warn("No <picture> elements.")),
+      run: (s) => {
+        if (imageInfo(s).total === 0) return skip("No images to art-direct.");
+        return count(s, "picture") > 0 ? pass(`${count(s, "picture")} <picture> element(s).`) : warn("No <picture> elements.");
+      },
     },
     {
       label: "decoding=async",

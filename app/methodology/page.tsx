@@ -53,7 +53,7 @@ export default function MethodologyPage() {
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
 
-      <main>
+      <main id="main-content">
         <section className="relative overflow-hidden border-b border-white/5">
           <div
             aria-hidden="true"

@@ -55,7 +55,7 @@ export default function SavedReportsPage() {
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
 
-      <main className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto max-w-4xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-300">

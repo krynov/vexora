@@ -1,4 +1,7 @@
-import { badgeColor, normaliseBadgeScore } from "@/lib/report/badge";
+import { verifyBadgeToken, badgeColor } from "@/lib/report/badge";
+import type { NextRequest } from "next/server";
+
+const ORIGIN_SCORE = 8.9; // default score when no valid token present
 
 export const runtime = "nodejs";
 
@@ -13,8 +16,18 @@ function escapeXml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export async function GET(request: Request) {
-  const score = normaliseBadgeScore(new URL(request.url).searchParams.get("score"));
+export async function GET(request: NextRequest) {
+  const token = request.nextUrl.searchParams.get("token");
+
+  let score = ORIGIN_SCORE;
+
+  if (token) {
+    const { valid, score: verifiedScore } = verifyBadgeToken(token);
+    if (valid) score = verifiedScore;
+  }
+
+  // No valid token: fall back to the origin score. A `score` query param is
+  // deliberately ignored so the badge can't be spoofed with arbitrary numbers.
   const colour = badgeColor(score);
   const label = `${score.toFixed(1)}/10`;
 

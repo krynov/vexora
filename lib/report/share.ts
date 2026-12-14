@@ -1,4 +1,5 @@
 import type { AuditResult } from "@/lib/audit/types";
+import { createBadgeToken } from "./badge";
 
 /**
  * Public share card payload.
@@ -31,12 +32,12 @@ export function toSharePayload(result: AuditResult): SharedReport {
       .slice(0, 24)
       .map((category) => ({
         i: category.id,
-        t: category.title,
+        t: category.title.length > 40 ? category.title.slice(0, 37) + "..." : category.title,
         s: Math.round(category.score * 10) / 10,
       })),
     f: result.fixes.slice(0, 3).map((fix) => ({
-      t: fix.title,
-      r: fix.recommendation,
+      t: fix.title.length > 80 ? fix.title.slice(0, 77) + "..." : fix.title,
+      r: fix.recommendation.length > 180 ? fix.recommendation.slice(0, 177) + "..." : fix.recommendation,
     })),
   };
 }
@@ -122,7 +123,7 @@ export function shareUrl(origin: string, result: AuditResult): string {
 
 export function badgeImageUrl(origin: string, score: number): string {
   const safe = Math.max(0, Math.min(10, Math.round(score * 10) / 10));
-  return `${origin}/api/badge?score=${safe.toFixed(1)}`;
+  return `${origin}/api/badge?token=${createBadgeToken(safe)}`;
 }
 
 export function markdownBadge(origin: string, result: AuditResult, link: string): string {

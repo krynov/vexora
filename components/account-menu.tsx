@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, ChevronDown, LogOut, Radar, Settings, UserRound } from "lucide-react";
+import { Bookmark, ChevronDown, LayoutDashboard, LogOut, Radar, Settings, UserRound } from "lucide-react";
 import { signOut, type SessionInfo } from "@/lib/auth/session";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 
@@ -115,6 +115,15 @@ export function AccountMenu({ session }: { session: SessionInfo }) {
             >
               <Radar size={15} className="text-slate-400" />
               Run a new audit
+            </Link>
+            <Link
+              href="/dashboard"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/60"
+            >
+              <LayoutDashboard size={15} className="text-slate-400" />
+              Dashboard
             </Link>
             <Link
               href="/reports"

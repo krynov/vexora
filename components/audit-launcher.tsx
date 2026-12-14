@@ -2,17 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import {
-  ArrowRight,
-  Globe,
-  Loader2,
-  Lock,
-  ScanLine,
-  ShieldCheck,
-  TimerReset,
-  UserRound,
-} from "lucide-react";
+import { ArrowRight, Globe, Loader2, Lock } from "lucide-react";
 import { useSession } from "@/components/use-session";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 
@@ -141,6 +131,11 @@ export function AuditLauncher({ compact = false }: { compact?: boolean }) {
           )}
         </button>
       </form>
+      {error && (
+        <p role="alert" className="mt-2 px-1 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

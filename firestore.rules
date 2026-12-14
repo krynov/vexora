@@ -11,6 +11,24 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['id', 'savedAt', 'result']);
     }
 
+    // Audit history is written by the server (Admin SDK bypasses rules) and is
+    // read-only for its owner. Users cannot forge or edit their history.
+    match /users/{userId}/audits/{auditId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    match /users/{userId}/auditResults/{auditId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    // API keys are top-level and admin-only. Never readable or writable from
+    // the browser, even by their owner: only the hash lives here.
+    match /apiKeys/{keyId} {
+      allow read, write: if false;
+    }
+
     // Everything else is closed by default.
     match /{document=**} {
       allow read, write: if false;

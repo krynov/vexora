@@ -99,6 +99,7 @@ function SignUpForm() {
     setError("");
     setExistingEmail("");
     setSocialNotice("");
+    setPendingEmail("");
 
     if (authChecking) {
       setError("Still checking the sign-in service. Try again in a second.");
@@ -164,7 +165,7 @@ function SignUpForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
@@ -182,7 +183,7 @@ function SignUpForm() {
           {/* Show already signed in message ONLY when email is verified */}
           {sessionStatus === "ready" && session && session.emailVerified && (
             <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
-              <p className="text-sm font-semibold text-emerald-300">You're already signed in</p>
+              <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
               <p className="mt-0.5 truncate text-sm text-slate-300">{session.email}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
@@ -296,6 +297,17 @@ function SignUpForm() {
             {error && !existingEmail && (
               <p role="alert" className="text-sm text-rose-400">
                 {error}
+              </p>
+            )}
+
+            {pendingEmail && !error && (
+              <p
+                role="status"
+                className="rounded-md border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2 text-sm text-emerald-200"
+              >
+                We sent a confirmation link to{" "}
+                <span className="font-medium text-white">{pendingEmail}</span>. Open it to finish
+                creating your account.
               </p>
             )}
 

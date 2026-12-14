@@ -197,6 +197,17 @@ export function SiteNav() {
                     <p className="truncate text-xs text-slate-400">{session.email}</p>
                   </div>
                   <Link
+                    href="/dashboard"
+                    onClick={() => setOpen(false)}
+                    className={`rounded-md px-3 py-2.5 text-sm font-medium ${
+                      pathname.startsWith("/dashboard")
+                        ? "bg-white/[0.06] text-white"
+                        : "text-slate-300 hover:bg-white/5"
+                    }`}
+                  >
+                    Dashboard
+                  </Link>
+                  <Link
                     href="/settings"
                     onClick={() => setOpen(false)}
                     className={`rounded-md px-3 py-2.5 text-sm font-medium ${

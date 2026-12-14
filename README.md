@@ -69,6 +69,44 @@ database in the Firebase console, then publish `firestore.rules` (Rules tab, or
 `firebase deploy --only firestore:rules`). If Firestore is unavailable, reports
 stay in the browser and nothing breaks.
 
+Audit history and the developer API need the **server-side Admin SDK**. Add a
+service account in Firebase console → Project settings → Service accounts →
+Generate new private key, then set either `FIREBASE_SERVICE_ACCOUNT_JSON` or the
+`FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` trio.
+Without it the app still works, but `/dashboard` history and `/api/v1/*` report
+that they are not enabled.
+
+## Dashboard
+
+`/dashboard` is the account workspace:
+
+- **Overview** — score trend, average, latest delta, categories at risk.
+- **Audits** — every scan from the app and the API, with search.
+- **Audit detail** — category breakdown and priority fixes.
+- **API keys** — create and revoke developer keys.
+
+History is written server-side by `recordAudit()` in
+`lib/audit/history-store.ts` (called from `/api/audit` and `/api/v1/audits`).
+It is read-only in Firestore rules, so users can't forge their scores.
+
+## Developer API
+
+Public docs live at `/developers`. Endpoints:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/audits` | Run an audit for a URL |
+| `GET` | `/api/v1/audits` | List recent audit summaries |
+| `GET` | `/api/v1/audits/:id` | Fetch one audit + full result |
+| `GET` | `/api/v1/keys` | List key metadata |
+| `POST` | `/api/v1/keys` | Create a key (shown once) |
+| `DELETE` | `/api/v1/keys/:id` | Revoke a key |
+
+API keys use the form `vx_live_<keyId>_<secret>`; only a SHA-256 hash is stored
+(`apiKeys/{keyId}`). Requests are limited to 60/minute per key, and a scan also
+counts toward a 200/day cap, both backed by the same Upstash Redis instance when
+configured (with an in-memory fallback otherwise).
+
 ## Billing
 
 Pro is a waitlist, not a checkout. There is deliberately no payment link until an

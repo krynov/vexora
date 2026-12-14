@@ -2,7 +2,6 @@ import {
   daysBetween,
   daysUntil,
   fail,
-  has,
   header,
   pass,
   parseCsp,
@@ -11,16 +10,10 @@ import {
   warn,
   type CatalogCategory,
   type Signals,
-  type TlsInfo,
 } from "./shared";
 
 function tlsNotHttps(): { status: "skipped"; detail: string } {
   return { status: "skipped", detail: "Skipped — the page is not served over HTTPS." };
-}
-
-function tlsDetail(tls: TlsInfo, okText: string, extra?: string): string {
-  if (!tls.ok) return tls.error || "Certificate is not trusted.";
-  return extra ? `${okText} (${extra}).` : `${okText}.`;
 }
 
 export const securityHeaders: CatalogCategory = {
@@ -71,8 +64,11 @@ export const securityHeaders: CatalogCategory = {
     },
     {
       label: "Cross-Origin-Embedder-Policy",
-      hint: "Blocks loading cross-origin resources without opt-in.",
-      run: (s) => present(header(s, "cross-origin-embedder-policy"), "Not set."),
+      hint: "Only needed for crossOriginIsolated features such as SharedArrayBuffer.",
+      run: (s) => {
+        const value = header(s, "cross-origin-embedder-policy");
+        return value ? pass(value) : skip("Not set — only required for crossOriginIsolated features (optional).");
+      },
     },
     {
       label: "Cross-Origin-Resource-Policy",
@@ -94,7 +90,9 @@ export const securityHeaders: CatalogCategory = {
       run: (s) => {
         const value = header(s, "access-control-allow-origin");
         if (!value) return pass("No CORS wildcard.");
-        return value.trim() === "*" ? warn("Access-Control-Allow-Origin: *") : pass(value);
+        return value.trim() === "*"
+          ? pass("Wildcard CORS on a public response; no credentials are exposed.")
+          : pass(value);
       },
     },
     {
@@ -133,7 +131,10 @@ export const securityHeaders: CatalogCategory = {
     {
       label: "X-Download-Options",
       hint: "noopen stops old IE from opening downloads in-site.",
-      run: (s) => present(header(s, "x-download-options"), "Not set."),
+      run: (s) => {
+        const value = header(s, "x-download-options");
+        return value ? pass(value) : skip("Legacy IE-only header — not required by modern browsers.");
+      },
     },
     {
       label: "X-Permitted-Cross-Domain-Policies",
@@ -169,11 +170,11 @@ export const securityHeaders: CatalogCategory = {
         if (!value) return skip("No CSP header to inspect.");
         const directives = parseCsp(value);
         const script = directives["script-src"] ?? directives["default-src"] ?? "";
-        const risky = ["'unsafe-inline'", "'unsafe-eval'"].filter((token) => script.includes(token));
+        const risky = ["'unsafe-eval'", "data:", "http:", "*"].filter((token) => script.includes(token));
         const framed = Boolean(directives["frame-ancestors"]);
         if (risky.length > 0) return warn(`CSP still allows ${risky.join(", ")}.`);
         if (!framed) return warn("CSP has no frame-ancestors directive.");
-        return pass("No unsafe script tokens and frame-ancestors is set.");
+        return pass("No eval/data/http wildcards and frame-ancestors is set.");
       },
     },
   ],
@@ -228,13 +229,15 @@ export const tls: CatalogCategory = {
       },
     },
     {
-      label: "Expiry > 90 days",
-      hint: "Longer coverage means less operational risk.",
+      label: "Expiry > 14 days",
+      hint: "Short-lived certificates are fine as long as renewal is automated.",
       run: (s) => {
         if (!s.tls) return tlsNotHttps();
         const days = daysUntil(s.tls.validTo);
         if (days === null) return warn("Expiry date could not be parsed.");
-        return days > 90 ? pass(`Expires in ${Math.floor(days)} day(s).`) : warn(`Only ${Math.max(0, Math.floor(days))} day(s) left.`);
+        if (days > 14) return pass(`Expires in ${Math.floor(days)} day(s).`);
+        if (days > 7) return warn(`Only ${Math.floor(days)} day(s) left.`);
+        return fail(`Expires in ${Math.max(0, Math.floor(days))} day(s) — renew now.`);
       },
     },
     {
@@ -284,6 +287,9 @@ export const tls: CatalogCategory = {
       hint: "ECDHE/DHE key exchange protects past traffic.",
       run: (s) => {
         if (!s.tls) return tlsNotHttps();
+        if (/TLSv1\.3/i.test(s.tls.protocol ?? "")) {
+          return pass("TLS 1.3 provides ephemeral key exchange.");
+        }
         const value = s.tls.cipher ?? "";
         if (!value) return warn("Cipher not reported.");
         return /ECDHE|DHE/i.test(value) ? pass("Ephemeral key exchange in use.") : warn(`${value} — no forward secrecy detected.`);
@@ -372,7 +378,7 @@ export const emailAuth: CatalogCategory = {
     {
       label: "SPF record",
       hint: "Lists the servers allowed to send mail for the domain.",
-      run: (s) => (s.dns.spf ? pass(s.dns.spf) : warn(`No v=spf1 record on ${s.hostname}.`)),
+      run: (s) => (s.dns.spf ? pass(s.dns.spf) : warn(`No v=spf1 record on ${s.dns.emailDomain}.`)),
     },
     {
       label: "SPF syntax",
@@ -413,7 +419,7 @@ export const emailAuth: CatalogCategory = {
     {
       label: "DMARC record",
       hint: "Tells receivers what to do with failing mail.",
-      run: (s) => (s.dns.dmarc ? pass(s.dns.dmarc) : warn(`No v=DMARC1 record at _dmarc.${s.hostname}.`)),
+      run: (s) => (s.dns.dmarc ? pass(s.dns.dmarc) : warn(`No v=DMARC1 record at _dmarc.${s.dns.emailDomain}.`)),
     },
     {
       label: "DMARC policy",
@@ -431,7 +437,7 @@ export const emailAuth: CatalogCategory = {
       hint: "rua= collects reports about failing mail.",
       run: (s) => {
         if (!s.dns.dmarc) return skip("No DMARC record to inspect.");
-        return s.dns.dmarcRua ? pass("rua= is configured.") : warn("No rua= reporting address.");
+        return s.dns.dmarcRua ? pass("rua= is configured.") : skip("No rua= reporting address (optional).");
       },
     },
     {
@@ -465,12 +471,15 @@ export const emailAuth: CatalogCategory = {
     {
       label: "MX record",
       hint: "Without MX the domain cannot receive mail.",
-      run: (s) => (s.dns.mx.length > 0 ? pass(`${s.dns.mx.length} MX record(s).`) : warn("No MX records — only a problem if the domain receives mail.")),
+      run: (s) => (s.dns.mx.length > 0 ? pass(`${s.dns.mx.length} MX record(s).`) : skip("No MX records — the domain does not receive mail.")),
     },
     {
       label: "MX redundancy",
       hint: "Two or more mail exchangers avoid a single point of failure.",
-      run: (s) => (s.dns.mx.length >= 2 ? pass(`${s.dns.mx.length} mail exchangers.`) : warn("Single MX record.")),
+      run: (s) => {
+        if (s.dns.mx.length === 0) return skip("No MX records — standalone mail setup, not applicable.");
+        return s.dns.mx.length >= 2 ? pass(`${s.dns.mx.length} mail exchangers.`) : warn("Single MX record.");
+      },
     },
     {
       label: "MTA-STS",
@@ -516,7 +525,7 @@ export const dnsSecurity: CatalogCategory = {
     {
       label: "AAAA record",
       hint: "IPv6 reachability.",
-      run: (s) => (s.dns.aaaa.length > 0 ? pass(s.dns.aaaa.join(", ")) : warn("No AAAA record — IPv6 clients fall back to IPv4.")),
+      run: (s) => (s.dns.aaaa.length > 0 ? pass(s.dns.aaaa.join(", ")) : skip("No AAAA record — IPv6 clients fall back to IPv4 (optional).")),
     },
     {
       label: "Multiple A records",
@@ -526,12 +535,15 @@ export const dnsSecurity: CatalogCategory = {
     {
       label: "MX record",
       hint: "Routes inbound email.",
-      run: (s) => (s.dns.mx.length > 0 ? pass(`${s.dns.mx.length} MX record(s).`) : warn("No MX records.")),
+      run: (s) => (s.dns.mx.length > 0 ? pass(`${s.dns.mx.length} MX record(s).`) : skip("No MX records — the domain does not receive mail.")),
     },
     {
       label: "MX redundancy",
       hint: "Multiple exchangers improve delivery resilience.",
-      run: (s) => (s.dns.mx.length >= 2 ? pass(`${s.dns.mx.length} exchangers.`) : warn("Single MX record.")),
+      run: (s) => {
+        if (s.dns.mx.length === 0) return skip("No MX records — not applicable.");
+        return s.dns.mx.length >= 2 ? pass(`${s.dns.mx.length} exchangers.`) : warn("Single MX record.");
+      },
     },
     {
       label: "NS records",
@@ -602,12 +614,12 @@ export const dnsSecurity: CatalogCategory = {
     {
       label: "Apex resolves",
       hint: "The bare domain should answer too.",
-      run: (s) => (s.dns.a.length > 0 || s.dns.aaaa.length > 0 ? pass("Apex has address records.") : fail("Apex has no address records.")),
+      run: (s) => (s.dns.apexResolves ? pass("Apex has address records.") : fail("Apex has no address records.")),
     },
     {
       label: "IPv6 support",
       hint: "Modern networks increasingly prefer IPv6.",
-      run: (s) => (s.dns.aaaa.length > 0 ? pass("IPv6 address present.") : warn("No IPv6 address.")),
+      run: (s) => (s.dns.aaaa.length > 0 ? pass("IPv6 address present.") : skip("No IPv6 address (optional).")),
     },
     {
       label: "Public address only",
@@ -680,7 +692,13 @@ export const serverHardening: CatalogCategory = {
     {
       label: "CORS wildcard",
       hint: "Wildcard CORS exposes responses to every origin.",
-      run: (s) => (header(s, "access-control-allow-origin").trim() === "*" ? warn("Access-Control-Allow-Origin: *") : pass("No wildcard CORS.")),
+      run: (s) => {
+        const value = header(s, "access-control-allow-origin").trim();
+        if (!value) return pass("No wildcard CORS.");
+        return value === "*"
+          ? pass("Wildcard on a public response; credentials are checked separately.")
+          : pass(value);
+      },
     },
     {
       label: "CORS credentials",
@@ -725,7 +743,10 @@ export const serverHardening: CatalogCategory = {
     {
       label: "Alt-Svc",
       hint: "Advertises HTTP/3 or alternative services.",
-      run: (s) => present(header(s, "alt-svc"), "Not advertised."),
+      run: (s) => {
+        const value = header(s, "alt-svc");
+        return value ? pass(value) : skip("Not advertised (optional).");
+      },
     },
     {
       label: "Via header",

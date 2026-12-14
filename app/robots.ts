@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           "/forgot-password",
           "/settings",
           "/reports",
+          "/dashboard",
         ],
       },
     ],

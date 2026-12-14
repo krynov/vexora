@@ -3,7 +3,8 @@ import type { CatalogCategory, Signals } from "./shared";
 import { seo, performance, social, mobile } from "./web";
 import { securityHeaders, tls, emailAuth, dnsSecurity, serverHardening } from "./security";
 import { htmlStructure, accessibility, thirdParty, imageOptimization, brokenLinks } from "./assets";
-import { trustSignals, aiCrawler, monetization, aiPattern, privacy, caching } from "./trust";
+import { trustSignals, monetization, privacy, caching } from "./trust";
+import { contentQuality, structuredData } from "./content";
 
 /**
  * The 20 categories shown in the report and on /what-we-check.
@@ -28,9 +29,9 @@ export const CHECK_CATALOG: CatalogCategory[] = [
   imageOptimization,
   brokenLinks,
   trustSignals,
-  aiCrawler,
+  structuredData,
   monetization,
-  aiPattern,
+  contentQuality,
   privacy,
   caching,
 ];

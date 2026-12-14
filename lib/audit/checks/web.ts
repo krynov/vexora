@@ -1,8 +1,8 @@
+import type { CheckStatus } from "../types";
 import {
   anchorHrefs,
   count,
   fail,
-  has,
   header,
   headingLevels,
   headingOrderIssue,
@@ -29,6 +29,22 @@ function jsonLdBlocks(s: Signals): { total: number; valid: number } {
     }
   });
   return { total, valid };
+}
+
+/** Distinct off-origin hosts referenced by scripts, frames or stylesheet links. */
+function thirdPartyHosts(s: Signals): Set<string> {
+  const hosts = new Set<string>();
+  s.$("script[src], iframe[src], link[href]").each((_: number, el: unknown) => {
+    const raw = String(s.$(el).attr("src") ?? s.$(el).attr("href") ?? "");
+    if (!raw) return;
+    try {
+      const url = new URL(raw, s.finalUrl);
+      if (url.hostname && url.hostname !== s.hostname) hosts.add(url.hostname);
+    } catch {
+      /* ignore malformed URLs */
+    }
+  });
+  return hosts;
 }
 
 export const seo: CatalogCategory = {
@@ -220,8 +236,11 @@ export const performance: CatalogCategory = {
       label: "Server response time",
       hint: "The initial HTML response should arrive quickly.",
       run: (s) => {
-        if (s.responseTimeMs < 800) return pass(`${s.responseTimeMs}ms for the HTML document.`);
-        if (s.responseTimeMs < 2_000) return warn(`${s.responseTimeMs}ms — noticeable delay.`);
+        if (s.responseTimeMs < 1_000) return pass(`${s.responseTimeMs}ms for the HTML document.`);
+        // Cold serverless starts and a slow client link can push a single
+        // request well past 2s without the origin being unhealthy, so only a
+        // genuinely broken (>10s) response is a hard failure.
+        if (s.responseTimeMs < 10_000) return warn(`${s.responseTimeMs}ms — noticeable delay (re-run to rule out a cold start).`);
         return fail(`${s.responseTimeMs}ms — slow origin response.`);
       },
     },
@@ -230,8 +249,8 @@ export const performance: CatalogCategory = {
       hint: "Large HTML delays parsing and costs bandwidth.",
       run: (s) => {
         const kb = Math.round(s.htmlBytes / 1024);
-        if (kb < 150) return pass(`${kb}KB of HTML.`);
-        if (kb < 400) return warn(`${kb}KB of HTML — consider trimming.`);
+        if (kb < 300) return pass(`${kb}KB of HTML.`);
+        if (kb < 600) return warn(`${kb}KB of HTML — consider trimming.`);
         return fail(`${kb}KB of HTML — heavy.`);
       },
     },
@@ -258,8 +277,8 @@ export const performance: CatalogCategory = {
       hint: "Every external script adds a network dependency.",
       run: (s) => {
         const n = count(s, "script[src]");
-        if (n <= 5) return pass(`${n} external script(s).`);
-        if (n <= 15) return warn(`${n} external scripts — review for duplicates.`);
+        if (n <= 12) return pass(`${n} external script(s).`);
+        if (n <= 25) return warn(`${n} external scripts — review for duplicates.`);
         return fail(`${n} external scripts — high request count.`);
       },
     },
@@ -268,8 +287,8 @@ export const performance: CatalogCategory = {
       hint: "Large inline scripts block parsing and bypass caching.",
       run: (s) => {
         const n = s.$("script:not([src])").length;
-        if (n <= 3) return pass(`${n} inline script block(s).`);
-        if (n <= 8) return warn(`${n} inline script blocks.`);
+        if (n <= 6) return pass(`${n} inline script block(s).`);
+        if (n <= 15) return warn(`${n} inline script blocks.`);
         return fail(`${n} inline script blocks — move code to cacheable files.`);
       },
     },
@@ -278,8 +297,8 @@ export const performance: CatalogCategory = {
       hint: "Each stylesheet is a render-blocking request.",
       run: (s) => {
         const n = count(s, 'link[rel="stylesheet"]');
-        if (n <= 4) return pass(`${n} stylesheet(s).`);
-        if (n <= 8) return warn(`${n} stylesheets — consider bundling.`);
+        if (n <= 6) return pass(`${n} stylesheet(s).`);
+        if (n <= 12) return warn(`${n} stylesheets — consider bundling.`);
         return fail(`${n} stylesheets — excessive render-blocking CSS.`);
       },
     },
@@ -295,13 +314,15 @@ export const performance: CatalogCategory = {
     },
     {
       label: "Render-blocking scripts",
-      hint: "Scripts without async/defer pause HTML parsing.",
+      hint: "Scripts without async/defer pause HTML parsing (type=module defers automatically).",
       run: (s) => {
         let blocking = 0;
         s.$("script[src]").each((_: number, el: unknown) => {
-          if (s.$(el).attr("async") === undefined && s.$(el).attr("defer") === undefined) blocking += 1;
+          const $el = s.$(el);
+          const isModule = String($el.attr("type") ?? "").toLowerCase() === "module";
+          if (!isModule && $el.attr("async") === undefined && $el.attr("defer") === undefined) blocking += 1;
         });
-        if (blocking === 0) return pass("All external scripts use async or defer.");
+        if (blocking <= 1) return pass(`${blocking} render-blocking script(s).`);
         if (blocking <= 3) return warn(`${blocking} script(s) block rendering.`);
         return fail(`${blocking} scripts block rendering.`);
       },
@@ -315,8 +336,8 @@ export const performance: CatalogCategory = {
           const media = String(s.$(el).attr("media") ?? "all").toLowerCase();
           if (media === "all" || media === "screen") blocking += 1;
         });
-        if (blocking === 0) return pass("No stylesheet blocks rendering.");
-        if (blocking <= 2) return warn(`${blocking} render-blocking stylesheet(s).`);
+        if (blocking <= 1) return pass(`${blocking} render-blocking stylesheet(s).`);
+        if (blocking <= 3) return warn(`${blocking} render-blocking stylesheet(s).`);
         return fail(`${blocking} render-blocking stylesheets.`);
       },
     },
@@ -325,7 +346,9 @@ export const performance: CatalogCategory = {
       hint: "preconnect warms up origins used by critical assets.",
       run: (s) => {
         const n = count(s, 'link[rel="preconnect"]');
-        return n > 0 ? pass(`${n} preconnect hint(s).`) : warn("No preconnect hints found.");
+        if (n > 0) return pass(`${n} preconnect hint(s).`);
+        if (thirdPartyHosts(s).size === 0) return skip("No third-party origins to warm up.");
+        return warn("Third-party origins are used but no preconnect hints found.");
       },
     },
     {
@@ -333,7 +356,9 @@ export const performance: CatalogCategory = {
       hint: "dns-prefetch resolves third-party hosts early.",
       run: (s) => {
         const n = count(s, 'link[rel="dns-prefetch"]');
-        return n > 0 ? pass(`${n} dns-prefetch hint(s).`) : warn("No dns-prefetch hints found.");
+        if (n > 0) return pass(`${n} dns-prefetch hint(s).`);
+        if (thirdPartyHosts(s).size === 0) return skip("No third-party origins to resolve early.");
+        return warn("Third-party origins are used but no dns-prefetch hints found.");
       },
     },
     {
@@ -341,7 +366,7 @@ export const performance: CatalogCategory = {
       hint: "preload starts critical fonts and images sooner.",
       run: (s) => {
         const n = count(s, 'link[rel="preload"]');
-        return n > 0 ? pass(`${n} preload hint(s).`) : warn("No preload hints found.");
+        return n > 0 ? pass(`${n} preload hint(s).`) : skip("No preload hints (optional).");
       },
     },
     {
@@ -349,7 +374,7 @@ export const performance: CatalogCategory = {
       hint: "Hints should cover the origins and assets that matter.",
       run: (s) => {
         const n = count(s, 'link[rel="preconnect"], link[rel="dns-prefetch"], link[rel="preload"], link[rel="prefetch"]');
-        return n > 0 ? pass(`${n} resource hint(s) found.`) : warn("No resource hints found.");
+        return n > 0 ? pass(`${n} resource hint(s) found.`) : skip("No resource hints (optional).");
       },
     },
     {
@@ -394,17 +419,24 @@ export const performance: CatalogCategory = {
       hint: "Last-Modified gives caches a validation timestamp.",
       run: (s) => {
         const value = header(s, "last-modified");
-        return value ? pass(value) : warn("No Last-Modified header.");
+        return value ? pass(value) : skip("No Last-Modified header (ETag or Cache-Control is sufficient).");
       },
     },
     {
       label: "Scripts in <head>",
-      hint: "Head scripts without async/defer delay first paint.",
+      hint: "Head scripts without async/defer delay first paint (type=module is deferred).",
       run: (s) => {
-        const n = s.$("head script").length;
-        if (n === 0) return pass("No scripts in <head>.");
-        if (n <= 2) return warn(`${n} script(s) in <head>.`);
-        return fail(`${n} scripts in <head> — move them to the end or defer.`);
+        let n = 0;
+        s.$("head script[src]").each((_: number, el: unknown) => {
+          const $el = s.$(el);
+          const isModule = String($el.attr("type") ?? "").toLowerCase() === "module";
+          if (!isModule && $el.attr("async") === undefined && $el.attr("defer") === undefined) {
+            n += 1;
+          }
+        });
+        if (n <= 1) return pass(`${n} blocking script(s) in <head>.`);
+        if (n <= 3) return warn(`${n} blocking script(s) in <head>.`);
+        return fail(`${n} blocking scripts in <head> — move them out or defer them.`);
       },
     },
   ],
@@ -423,17 +455,17 @@ export const social: CatalogCategory = {
       run: (s: Signals) => present(prop(s, field), `${field} is not set.`),
     })),
     ...[
-      ["twitter:card", "Card style used by X link previews."],
-      ["twitter:title", "Headline on the X card."],
-      ["twitter:description", "Summary on the X card."],
-      ["twitter:image", "Image on the X card."],
-      ["twitter:site", "The site's X handle."],
-      ["twitter:creator", "The author's X handle."],
-      ["theme-color", "Browser UI colour on mobile."],
-    ].map(([field, hint]) => ({
+      ["twitter:card", "Card style used by X link previews.", "warn"],
+      ["twitter:title", "Headline on the X card.", "warn"],
+      ["twitter:description", "Summary on the X card.", "warn"],
+      ["twitter:image", "Image on the X card.", "warn"],
+      ["twitter:site", "The site's X handle.", "skipped"],
+      ["twitter:creator", "The author's X handle.", "skipped"],
+      ["theme-color", "Browser UI colour on mobile.", "skipped"],
+    ].map(([field, hint, missing]) => ({
       label: field,
       hint,
-      run: (s: Signals) => present(meta(s, field), `${field} is not set.`),
+      run: (s: Signals) => present(meta(s, field), `${field} is not set.`, missing as CheckStatus),
     })),
     {
       label: "apple-touch-icon",
@@ -501,12 +533,18 @@ export const mobile: CatalogCategory = {
     {
       label: "apple-mobile-web-app-capable",
       hint: "Enables standalone mode when saved to iOS home screen.",
-      run: (s) => present(meta(s, "apple-mobile-web-app-capable"), "Not set."),
+      run: (s) => {
+        const value = meta(s, "apple-mobile-web-app-capable");
+        return value ? pass(value) : skip("Not set (optional for standalone iOS mode).");
+      },
     },
     {
       label: "apple-mobile-web-app-status-bar-style",
       hint: "Controls the iOS status bar when launched standalone.",
-      run: (s) => present(meta(s, "apple-mobile-web-app-status-bar-style"), "Not set."),
+      run: (s) => {
+        const value = meta(s, "apple-mobile-web-app-status-bar-style");
+        return value ? pass(value) : skip("Not set (optional for standalone iOS mode).");
+      },
     },
     {
       label: "apple-touch-icon",

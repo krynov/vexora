@@ -5,7 +5,7 @@ import { ArrowLeft, RotateCcw, TriangleAlert } from "lucide-react";
 
 export default function PageError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#07090e] px-4 py-16 text-center text-slate-100">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-[#07090e] px-4 py-16 text-center text-slate-100">
       <div className="w-full max-w-md">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/10 text-amber-300">
           <TriangleAlert size={22} />

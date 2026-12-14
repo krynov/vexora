@@ -231,7 +231,7 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
 
-      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-slate-400 transition-colors hover:text-white"
@@ -460,7 +460,7 @@ export default function SettingsPage() {
               </h2>
               <p className="mt-1 text-sm leading-relaxed text-rose-200/70">
                 {realAuth
-                  ? "Permanently deletes your Vexora account, every synced report, and your sign-in on all devices. This cannot be undone."
+                  ? "Permanently deletes your Vexora account, your saved reports, audit history and API keys, and your sign-in on all devices. This cannot be undone."
                   : "Removes the preview session and every saved report from this browser."}
               </p>
 

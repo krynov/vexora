@@ -1,8 +1,13 @@
-"use client";
+import type { Metadata } from "next";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
 
-import { useState } from "react";
-import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+export const metadata: Metadata = {
+  title: "FAQ",
+  description:
+    "How Vexora audits work: live checks, scoring, free limits, data handling and what each category covers.",
+  alternates: { canonical: "/faq" },
+};
 
 const FAQ_DATA = [
   {
@@ -29,29 +34,36 @@ const FAQ_DATA = [
 
 export default function FaqPage() {
   return (
-    <main className="min-h-screen bg-[#07090e] text-slate-100 px-4 py-12 text-[#E7E9EE] sm:px-6">
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">FAQ</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight text-white">
-            Questions, answered.
-          </h1>
-        </div>
+    <div className="min-h-screen bg-[#07090e] text-slate-100">
+      <SiteNav />
+      <main id="main-content" className="px-4 py-16 text-[#E7E9EE] sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          <div className="mb-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">FAQ</p>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-white">
+              Questions, answered.
+            </h1>
+          </div>
 
-        <div className="space-y-4">
-          {FAQ_DATA.map((item, i) => (
-            <details key={i} className="group px-6 py-5 transition-colors hover:bg-white/[0.015]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white">
-                {item.q}
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-transform group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <p className="mt-3 pr-8 text-sm leading-relaxed text-slate-400">{item.a}</p>
-            </details>
-          ))}
+          <div className="space-y-4">
+            {FAQ_DATA.map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-xl border border-white/10 bg-white/[0.02] px-6 py-5 transition-colors hover:bg-white/[0.03]"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white [&::-webkit-details-marker]:hidden">
+                  {item.q}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 text-slate-400 transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 pr-8 text-sm leading-relaxed text-slate-400">{item.a}</p>
+              </details>
+            ))}
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

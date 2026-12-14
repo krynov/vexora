@@ -12,6 +12,7 @@ import {
   readJsonBody,
   UnsupportedMediaTypeError,
 } from "@/lib/audit/request";
+import { recordAudit } from "@/lib/audit/history-store";
 import { AuthVerificationError, verifyRequestUser } from "@/lib/auth/token";
 
 // DNS + TLS + token verification need Node's built-in modules — not available
@@ -108,7 +109,12 @@ export async function POST(req: Request) {
 
   try {
     const result = await runAudit(target);
-    return json(result, 200, auditQuotaHeaders(quota));
+    // Persist to the account's audit history (dashboard). Best-effort: a
+    // storage hiccup never fails the scan the person just waited for.
+    const recorded = await recordAudit(user.uid, result, "app");
+    const headers: Record<string, string> = { ...auditQuotaHeaders(quota) };
+    if (recorded) headers["X-Vexora-Audit-Id"] = recorded.id;
+    return json(result, 200, headers);
   } catch (error) {
     if (error instanceof BlockedUrlError) {
       // A redirect tried to leave the public network. Keep the reason generic

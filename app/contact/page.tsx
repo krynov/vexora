@@ -43,7 +43,7 @@ export default function ContactPage() {
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
 
-      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-slate-400 transition-colors hover:text-white"

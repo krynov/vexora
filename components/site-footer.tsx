@@ -13,10 +13,12 @@ import {
   ScanLine,
   ArrowUpRight,
   GitBranch,
+  Cookie,
+  Info,
+  Code2,
 } from "lucide-react";
-import { Logo } from "@/components/logo";
+import { LogoMark } from "@/components/logo";
 import { BackToTop } from "@/components/back-to-top";
-import { FooterAccountLinks } from "@/components/footer-account-links";
 import { contactHref } from "@/lib/site";
 
 type FooterLink = {
@@ -35,15 +37,18 @@ const PRODUCT_LINKS: FooterLink[] = [
 ];
 
 const RESOURCE_LINKS: FooterLink[] = [
+  { label: "Developers / API", href: "/developers", icon: Code2 },
   { label: "Security posture", href: "/security", icon: ShieldCheck },
   { label: "Privacy", href: "/privacy", icon: Lock },
+  { label: "Cookie policy", href: "/cookies", icon: Cookie },
   { label: "Terms", href: "/terms", icon: ScrollText },
   { label: "Contact", href: contactHref, icon: Mail },
 ];
 
 const QUICK_LINKS: FooterLink[] = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard },
+  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "New audit", href: "/#audit", icon: ScanLine },
+  { label: "About", href: "/about", icon: Info },
   { label: "My reports", href: "/reports", icon: Bookmark },
 ];
 
@@ -94,7 +99,7 @@ export function SiteFooter() {
         <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <div>
             <Link href="/" className="inline-flex items-center gap-3">
-              <Logo className="h-10 w-10" />
+              <LogoMark className="h-10 w-10" />
               <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">

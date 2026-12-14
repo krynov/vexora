@@ -3,7 +3,7 @@ import {
   Accessibility,
   ArrowRight,
   BadgeCheck,
-  Bot,
+  Braces,
   Check,
   Cookie,
   Database,
@@ -15,13 +15,13 @@ import {
   Mail,
   Megaphone,
   Network,
+  PenLine,
   Plug,
   Search,
   Server,
   Share2,
   ShieldCheck,
   Smartphone,
-  Sparkles,
 } from "lucide-react";
 import {
   CATEGORY_COUNT,
@@ -45,9 +45,9 @@ const ICONS: Record<string, React.ComponentType<{ size?: number | string; classN
   "image-optimization": Images,
   "broken-links": Link2,
   "trust-signals": BadgeCheck,
-  "ai-crawler": Bot,
+  "structured-data": Braces,
   monetization: Megaphone,
-  "ai-pattern": Sparkles,
+  "content-quality": PenLine,
   privacy: Cookie,
   caching: Database,
 };
@@ -56,7 +56,7 @@ export default function WhatWeCheckPage() {
   const totalChecks = CATEGORY_COUNT * CHECKS_PER_CATEGORY;
 
   return (
-    <main className="min-h-screen bg-[#07090e] text-[#E7E9EE]">
+    <main id="main-content" className="min-h-screen bg-[#07090e] text-[#E7E9EE]">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-10 max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">

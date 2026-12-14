@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ShieldCheck, Check, Loader2, X } from "lucide-react";
+import { ShieldCheck, Check, X } from "lucide-react";
 
 const TOOLS = [
   {

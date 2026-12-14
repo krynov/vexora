@@ -3,7 +3,6 @@ import {
   fail,
   fleschReadingEase,
   headingLevels,
-  meta,
   pass,
   skip,
   warn,

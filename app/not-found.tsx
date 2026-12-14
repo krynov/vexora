@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
-      <main className="relative overflow-hidden">
+      <main id="main-content" className="relative overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 top-0 h-[26rem] w-[40rem] -translate-x-1/2 rounded-full bg-amber-400/[0.07] blur-[110px]"

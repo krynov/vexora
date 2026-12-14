@@ -202,7 +202,7 @@ export async function startSocialSignIn(
           // Google/GitHub only return verified mailbox addresses here.
           emailVerified: result.user.emailVerified,
         };
-      } catch (popupError) {
+      } catch {
         // If popup fails (blocked, internal error, etc), try redirect flow.
         const redirectUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
         const { supabase } = await import("@/lib/supabase");
@@ -291,6 +291,27 @@ export async function deleteFirebaseAccount(): Promise<AuthResult> {
     ]);
     const user = auth.currentUser;
     if (!user) return { ok: false, message: "Sign in again, then delete your account." };
+
+    // Erase server-side data (audit history, API keys) before the account, since
+    // the browser cannot write to those collections. If the Admin SDK isn't
+    // configured there is nothing stored, so a 503 is not a failure.
+    try {
+      const { getAuthHeaders } = await import("@/lib/auth/client-token");
+      const headers = await getAuthHeaders(true);
+      const response = await fetch("/api/account/purge", { method: "POST", headers });
+      if (!response.ok && response.status !== 503) {
+        return {
+          ok: false,
+          message: "Couldn't erase your stored data. Try again in a moment.",
+        };
+      }
+    } catch {
+      return {
+        ok: false,
+        message: "Couldn't reach Vexora to erase your data. Check your connection and try again.",
+      };
+    }
+
     const email = user.email ?? "";
     await deleteUser(user);
     return { ok: true, email };

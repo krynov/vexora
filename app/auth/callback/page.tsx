@@ -89,7 +89,7 @@ function CallbackContent() {
   }, [params, router]);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE]">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE]">
       <div className="w-full max-w-sm text-center">
         <div className="mb-6 flex justify-center">
           <LogoMark className="h-10 w-10" />

@@ -24,8 +24,10 @@ const contentSecurityPolicy = [
 
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
-  // No Cross-Origin-Opener-Policy: Firebase's signInWithPopup polls
-  // window.closed on the opener, which COOP can block mid-flow.
+  // Isolate the browsing context while still allowing the Firebase popup flow:
+  // `same-origin-allow-popups` keeps opened windows script-accessible to their
+  // opener, unlike `same-origin`/`noopener-allow-popups`.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   // Stop browsers from MIME-sniffing responses away from the declared type.
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Don't leak full URLs to third parties.
@@ -54,6 +56,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // firebase-admin pulls in native/gRPC-ish deps; keep it out of the bundle.
+  serverExternalPackages: ["firebase-admin"],
   async headers() {
     return [
       {

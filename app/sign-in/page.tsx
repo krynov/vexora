@@ -156,7 +156,7 @@ function SignInForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-[#0A0E14] px-4 py-12 text-[#E7E9EE] sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[420px] bg-[radial-gradient(ellipse_at_top,_rgba(240,180,41,0.08),_transparent_65%)]"
@@ -181,7 +181,7 @@ function SignInForm() {
           {/* Show already signed in message ONLY when there's a real session */}
           {sessionStatus === "ready" && session && session.emailVerified && (
             <div className="mb-6 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.06] p-4">
-              <p className="text-sm font-semibold text-emerald-300">You're already signed in</p>
+              <p className="text-sm font-semibold text-emerald-300">You&apos;re already signed in</p>
               <p className="mt-0.5 truncate text-sm text-slate-300">{session.email}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
@@ -283,7 +283,7 @@ function SignInForm() {
                       Reset password
                     </Link>
                     <span className="text-slate-400">
-                      or pick Google/GitHub below if that's how you signed up.
+                      or pick Google/GitHub below if that&apos;s how you signed up.
                     </span>
                   </div>
                 )}
@@ -349,7 +349,7 @@ function SignInForm() {
         </p>
 
         <p className="mt-5 text-center text-sm text-[#8B93A7]">
-          Don't have an account?{" "}{" "}
+          Don&apos;t have an account?{" "}
           <Link href="/sign-up" className="font-medium text-amber-400 hover:text-amber-300">
             Sign up
           </Link>

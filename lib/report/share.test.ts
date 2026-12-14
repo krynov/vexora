@@ -74,10 +74,8 @@ describe("share payloads", () => {
   it("builds share URLs and a Markdown badge", () => {
     const link = shareUrl("https://vexora.test", result);
     expect(link.startsWith("https://vexora.test/share#r=")).toBe(true);
-    expect(markdownBadge("https://vexora.test", result, link)).toBe(
-      "[![Audited by Vexora: 9.8/10](https://vexora.test/api/badge?score=9.8)](https://vexora.test/share#r=" +
-        link.split("#r=")[1] +
-        ")"
+    expect(markdownBadge("https://vexora.test", result, link)).toContain(
+      "https://vexora.test/api/badge?token="
     );
   });
 });
