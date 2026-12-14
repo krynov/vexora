@@ -76,6 +76,10 @@ Generate new private key, then set either `FIREBASE_SERVICE_ACCOUNT_JSON` or the
 Without it the app still works, but `/dashboard` history and `/api/v1/*` report
 that they are not enabled.
 
+`GET /api/status` checks that the credentials actually reach Firestore:
+`{"admin":"ready"}` means everything is wired up, `"unconfigured"` means the env
+vars are missing, and `"error"` means they are present but rejected.
+
 ## Dashboard
 
 `/dashboard` is the account workspace:
