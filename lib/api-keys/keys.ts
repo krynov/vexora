@@ -1,3 +1,4 @@
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { getAdminDb, isAdminConfigured } from "@/lib/firebase/admin";
 import {
   generateApiKeyMaterial,
@@ -93,8 +94,8 @@ export async function listApiKeys(uid: string): Promise<ApiKeyPublic[]> {
 
   const snapshot = await db.collection("apiKeys").where("uid", "==", uid).get();
   return snapshot.docs
-    .map((doc) => toPublicKey(doc.data() as ApiKeyRecord))
-    .sort((a, b) => b.createdAt - a.createdAt);
+    .map((doc: QueryDocumentSnapshot) => toPublicKey(doc.data() as ApiKeyRecord))
+    .sort((a: ApiKeyPublic, b: ApiKeyPublic) => b.createdAt - a.createdAt);
 }
 
 export async function revokeApiKey(uid: string, keyId: string): Promise<boolean> {

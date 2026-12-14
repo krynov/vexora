@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { AuthVerificationError, verifyRequestUser } from "@/lib/auth/token";
 import { getAdminDb } from "@/lib/firebase/admin";
 
@@ -53,7 +54,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     // API keys live top-level (keyed by id) so they can be verified without a
     // uid lookup; remove the ones that belong to this account.
     const keys = await db.collection("apiKeys").where("uid", "==", user.uid).get();
-    await Promise.all(keys.docs.map((doc) => doc.ref.delete()));
+    await Promise.all(
+      keys.docs.map((doc: QueryDocumentSnapshot) => doc.ref.delete())
+    );
   } catch (error) {
     console.error(
       "[api/account/purge] failed:",

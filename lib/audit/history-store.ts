@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { AuditResult } from "./types";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { summariseAudit, type AuditSource, type AuditSummary } from "./history";
@@ -62,7 +63,7 @@ export async function listAuditSummaries(
     .limit(limit)
     .get();
 
-  return snapshot.docs.map((doc) => doc.data() as AuditSummary);
+  return snapshot.docs.map((doc: QueryDocumentSnapshot) => doc.data() as AuditSummary);
 }
 
 export async function getAuditSummary(
