@@ -152,6 +152,8 @@ export default function HomePage() {
       <main id="main-content">
       {/* HERO */}
       <section className="relative overflow-hidden">
+        <div aria-hidden="true" className="hero-forest" />
+        <div aria-hidden="true" className="hero-forest-veil" />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]"
