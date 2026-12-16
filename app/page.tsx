@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { preload } from "react-dom";
 import {
   ArrowRight,
   Accessibility,
@@ -145,6 +146,10 @@ function toneBar(tone: string) {
 }
 
 export default function HomePage() {
+  // Fetch the hero artwork before the parser reaches the hero so it paints
+  // with the first screen instead of trickling in afterwards.
+  preload("/hero-autumn.jpg", { as: "image", fetchPriority: "high" });
+
   return (
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
@@ -160,23 +165,24 @@ export default function HomePage() {
         />
         <div
           aria-hidden="true"
-          className="ux-float pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-amber-400/[0.09] blur-[120px]"
+          className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-amber-400/[0.09] blur-[120px]"
         />
         <div
           aria-hidden="true"
-          className="ux-float-slow pointer-events-none absolute -right-24 top-24 h-64 w-64 rounded-full bg-orange-500/[0.06] blur-[90px]"
+          className="pointer-events-none absolute -right-24 top-24 h-64 w-64 rounded-full bg-orange-500/[0.06] blur-[90px]"
         />
         <div
           aria-hidden="true"
-          className="ux-float pointer-events-none absolute -left-20 top-48 h-56 w-56 rounded-full bg-emerald-400/[0.05] blur-[90px]"
+          className="pointer-events-none absolute -left-20 top-48 h-56 w-56 rounded-full bg-emerald-400/[0.05] blur-[90px]"
         />
 
         <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-32 sm:px-6 sm:pt-40 lg:px-8">
-          <div className="ux-enter hero-copy mx-auto max-w-3xl text-center">
+          <div className="hero-copy mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <span aria-hidden="true" className="ux-eq">
+                <span />
+                <span />
+                <span />
               </span>
               Live audits in about 15 seconds
             </span>

@@ -322,6 +322,42 @@ details > summary::-webkit-details-marker {
   animation-delay: 1.3s;
 }
 
+/* Live-activity meter in the hero pill: three narrow bars that rise and fall
+   in a staggered wave. Reads as a running scan instead of a stock pulsing
+   dot, and animates only transform/opacity. */
+.ux-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 12px;
+  height: 12px;
+}
+.ux-eq > span {
+  flex: 1;
+  height: 100%;
+  border-radius: 1px;
+  background: #fbbf24;
+  transform-origin: bottom;
+  animation: vexora-eq 1.15s ease-in-out infinite;
+}
+.ux-eq > span:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.ux-eq > span:nth-child(3) {
+  animation-delay: 0.32s;
+}
+@keyframes vexora-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
 /* Animated gradient text that drifts slowly. */
 .ux-gradient-text {
   background: linear-gradient(
@@ -343,17 +379,23 @@ details > summary::-webkit-details-marker {
    The source photograph is small (736x414), so it is laid out at its own
    aspect ratio across the full hero width rather than being blown up to fill
    a tall box: the whole scene stays visible and close to pixel-for-pixel
-   sharp. A mask melts its lower edge into the page colour, the scrim above
-   keeps the copy readable, and the grain hides any remaining softness. */
+   sharp. The photograph is preloaded and backed by an inlined low-res
+   placeholder, so it is painted with the first frame; nothing drifts or
+   fades in. A mask melts its lower edge into the page colour, the scrim
+   above keeps the copy readable, and the grain hides any remaining softness. */
 .hero-forest {
   position: absolute;
   top: -1%;
   left: -1%;
   right: -1%;
   height: min(100%, 56.25vw);
-  background-image: url("/hero-autumn.jpg");
+  background-image:
+    url("/hero-autumn.jpg"),
+    url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDABIMDhAOCxIQDxAUExIVGy0dGxkZGzcoKiEtQjpFREA6Pz5IUWhYSE1iTj4/WntcYmtvdHZ0RleAiX9xiGhydHD/2wBDARMUFBsYGzUdHTVwSz9LcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHD/wAARCAAOABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCrqdvPHsif5md8LxyfWmyWtyH+YEZ5YjtRFqEpuorm4w7RjAwK6Cxu4rtWURbR3rz5ylHRnqJtalOEm1ixGxLBfvY9aKt3lxEhWPyyf5cUVgop6tFp31sf/9k=");
   background-size: 100% auto;
   background-position: 50% 16%;
+  background-repeat: no-repeat;
+  background-color: #14100c;
   filter: saturate(1.08) contrast(1.12) brightness(0.86);
   -webkit-mask-image: linear-gradient(
     to bottom,
@@ -369,7 +411,6 @@ details > summary::-webkit-details-marker {
     rgba(0, 0, 0, 0.62) 76%,
     transparent 100%
   );
-  animation: vexora-forest-drift 54s ease-in-out infinite alternate;
   pointer-events: none;
 }
 
@@ -439,15 +480,6 @@ details > summary::-webkit-details-marker {
 .hero-copy form {
   background-color: rgba(7, 9, 14, 0.55);
   border-color: rgba(255, 255, 255, 0.14);
-}
-
-@keyframes vexora-forest-drift {
-  from {
-    background-position: 49% 15%;
-  }
-  to {
-    background-position: 53% 19%;
-  }
 }
 
 @media (max-width: 767px) {
