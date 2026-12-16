@@ -151,7 +151,7 @@ export default function HomePage() {
 
       <main id="main-content">
       {/* HERO */}
-      <section className="relative overflow-hidden">
+      <section className="relative -mt-[calc(4rem+1px)] overflow-hidden">
         <div aria-hidden="true" className="hero-forest" />
         <div aria-hidden="true" className="hero-forest-veil" />
         <div
@@ -171,7 +171,7 @@ export default function HomePage() {
           className="ux-float pointer-events-none absolute -left-20 top-48 h-56 w-56 rounded-full bg-emerald-400/[0.05] blur-[90px]"
         />
 
-        <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:px-8">
+        <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-32 sm:px-6 sm:pt-40 lg:px-8">
           <div className="ux-enter hero-copy mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3.5 py-1.5 text-xs font-medium text-amber-300">
               <span className="relative flex h-1.5 w-1.5">
