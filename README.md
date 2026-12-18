@@ -46,6 +46,31 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase web config (public identifiers) |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared 5-audits-per-24h quota across instances |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional monitored inbox; empty routes to `/contact` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits run |
+
+## Bot verification (Cloudflare Turnstile)
+
+Live scans are the expensive part of Vexora, so both audit endpoints require a
+Cloudflare Turnstile token when the two keys above are configured:
+
+- The browser widget runs on `/audit` (automatic before the scan starts) and on
+  `/battle` (before the form can submit). It uses Cloudflare's `interaction-only`
+  appearance, so ordinary visitors usually see only a brief "Verifying your
+  browser" state.
+- `/api/audit` and `/api/battle` call Cloudflare's `siteverify` endpoint with the
+  token and the caller's IP **before** spending server time or account quota.
+  Tokens are single-use and expire after 300 seconds; the client requests a fresh
+  one for each attempt. Actions are pinned (`audit` / `battle`) so a token minted
+  for one form cannot be replayed against the other.
+- Missing or rejected tokens return `400` with `code: "captcha_required"` or
+  `"captcha_failed"`; an unreachable Cloudflare returns `503` with
+  `code: "captcha_unavailable"`.
+- With both variables empty the feature is inert: local development, CI and
+  previews keep working without Cloudflare credentials.
+
+Create a free widget at https://dash.cloudflare.com → Turnstile, add the
+production hostname, then set the keys in Vercel. `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+is public; `TURNSTILE_SECRET_KEY` is server-only.
 
 ## Audit access and quota
 

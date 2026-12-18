@@ -18,7 +18,9 @@ import type { BattleSummary } from "@/lib/audit/battle";
 import { getAuthHeaders } from "@/lib/auth/client-token";
 import { LogoMark } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 import { useSession } from "@/components/use-session";
+import { isTurnstileEnabled } from "@/lib/bot/turnstile-client";
 
 interface BattleResponse {
   yours: AuditResult;
@@ -56,6 +58,10 @@ function BattleContent() {
   const [error, setError] = useState("");
   const [battle, setBattle] = useState<BattleResponse | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const captchaEnabled = isTurnstileEnabled();
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
+  const [captchaError, setCaptchaError] = useState("");
 
   const needsSignIn = status === "ready" && !session;
   const needsVerification = Boolean(session && session.emailVerified === false);
@@ -84,6 +90,10 @@ function BattleContent() {
       setError("Pick two different sites — comparing a site with itself isn't useful.");
       return;
     }
+    if (captchaEnabled && !captchaToken) {
+      setError("Wait for the browser check to finish, then run the battle.");
+      return;
+    }
 
     setLoading(true);
     setBattle(null);
@@ -94,10 +104,15 @@ function BattleContent() {
       const response = await fetch("/api/battle", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders },
-        body: JSON.stringify({ url: yours, competitorUrl: competitor }),
+        body: JSON.stringify(
+          captchaToken
+            ? { url: yours, competitorUrl: competitor, captchaToken }
+            : { url: yours, competitorUrl: competitor }
+        ),
       });
       const data = (await response.json().catch(() => ({}))) as Partial<BattleResponse> & {
         error?: string;
+        code?: string;
       };
 
       const remainingHeader = response.headers.get("X-Audit-Quota-Remaining");
@@ -113,6 +128,14 @@ function BattleContent() {
         router.replace(`/verify-email?next=${encodeURIComponent(next)}`);
         return;
       }
+      if (
+        data.code === "captcha_required" ||
+        data.code === "captcha_failed" ||
+        data.code === "captcha_unavailable"
+      ) {
+        setError(data.error || "Browser verification expired. Complete the check again.");
+        return;
+      }
       if (!response.ok) {
         setError(data.error || "The battle couldn't run. Try again.");
         return;
@@ -123,6 +146,12 @@ function BattleContent() {
       setError("Couldn't reach the audit service. Check your connection and try again.");
     } finally {
       setLoading(false);
+      // Tokens are single-use. Whatever happened, the next battle attempt needs
+      // a fresh browser check.
+      if (captchaEnabled) {
+        setCaptchaToken(null);
+        setCaptchaResetKey((key) => key + 1);
+      }
     }
   }
 
@@ -229,10 +258,43 @@ function BattleContent() {
                   </div>
                 </div>
 
+                {captchaEnabled && (
+                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-4">
+                    <span className="inline-flex items-center gap-2 text-xs text-slate-400">
+                      {captchaToken ? (
+                        <>
+                          <CheckCircle2 size={14} className="text-emerald-400" />
+                          Browser verified
+                        </>
+                      ) : (
+                        <>
+                          <Loader2 size={14} className="animate-spin text-amber-400" />
+                          Verifying browser…
+                        </>
+                      )}
+                    </span>
+                    <TurnstileWidget
+                      action="battle"
+                      onToken={(token) => {
+                        setCaptchaError("");
+                        setCaptchaToken(token);
+                      }}
+                      onError={(message) => setCaptchaError(message)}
+                      resetKey={captchaResetKey}
+                      className="flex items-center"
+                    />
+                    {captchaError && (
+                      <span role="alert" className="text-xs text-rose-300">
+                        {captchaError}
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || (captchaEnabled && !captchaToken)}
                     className="ux-press inline-flex items-center gap-2 rounded-md bg-amber-400 px-4 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? (

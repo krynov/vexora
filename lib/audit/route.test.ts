@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const verifyMock = vi.hoisted(() => vi.fn());
 const runAuditMock = vi.hoisted(() => vi.fn(async () => ({ overallScore: 9.1 })));
@@ -47,11 +47,11 @@ beforeAll(async () => {
   ({ POST } = await import("@/app/api/audit/route"));
 });
 
-function request(url = "https://1.1.1.1/") {
+function request(url = "https://1.1.1.1/", captchaToken?: string) {
   return new Request("http://localhost/api/audit", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(captchaToken ? { url, captchaToken } : { url }),
   });
 }
 
@@ -86,5 +86,96 @@ describe("POST /api/audit account quota", () => {
 
     expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
     expect(runAuditMock).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("POST /api/audit bot verification", () => {
+  const originalSecret = process.env.TURNSTILE_SECRET_KEY;
+  const verifiedUser = {
+    email: "verified@example.com",
+    emailVerified: true,
+    provider: "firebase",
+  };
+
+  afterEach(() => {
+    if (originalSecret === undefined) delete process.env.TURNSTILE_SECRET_KEY;
+    else process.env.TURNSTILE_SECRET_KEY = originalSecret;
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects a request with no token when configured, before quota", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    vi.stubGlobal("fetch", vi.fn());
+    verifyMock.mockResolvedValue({
+      ...verifiedUser,
+      uid: `captcha-missing-${Date.now()}`,
+    });
+    const before = runAuditMock.mock.calls.length;
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "captcha_required" });
+    expect(runAuditMock.mock.calls.length).toBe(before);
+    expect(response.headers.get("x-audit-quota-remaining")).toBeNull();
+  });
+
+  it("verifies the token with Cloudflare, pinned to the audit action", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, action: "audit" }), {
+        status: 200,
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    verifyMock.mockResolvedValue({
+      ...verifiedUser,
+      uid: `captcha-valid-${Date.now()}`,
+    });
+
+    const response = await POST(request("https://1.1.1.1/", "token-abc"));
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("challenges.cloudflare.com/turnstile/v0/siteverify");
+    const form = init.body as URLSearchParams;
+    expect(form.get("secret")).toBe("secret");
+    expect(form.get("response")).toBe("token-abc");
+  });
+
+  it("rejects a declined token without spending quota", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ success: false }), { status: 200 })
+      )
+    );
+    verifyMock.mockResolvedValue({
+      ...verifiedUser,
+      uid: `captcha-declined-${Date.now()}`,
+    });
+    const before = runAuditMock.mock.calls.length;
+
+    const response = await POST(request("https://1.1.1.1/", "bad-token"));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "captcha_failed" });
+    expect(runAuditMock.mock.calls.length).toBe(before);
+  });
+
+  it("returns 503 when Cloudflare cannot be reached", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    verifyMock.mockResolvedValue({
+      ...verifiedUser,
+      uid: `captcha-offline-${Date.now()}`,
+    });
+
+    const response = await POST(request("https://1.1.1.1/", "token-abc"));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ code: "captcha_unavailable" });
   });
 });

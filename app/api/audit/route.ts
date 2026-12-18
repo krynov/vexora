@@ -14,6 +14,12 @@ import {
 } from "@/lib/audit/request";
 import { recordAudit } from "@/lib/audit/history-store";
 import { AuthVerificationError, verifyRequestUser } from "@/lib/auth/token";
+import {
+  captchaErrorBody,
+  captchaErrorStatus,
+  getClientIp,
+  verifyTurnstileToken,
+} from "@/lib/bot/turnstile";
 
 // DNS + TLS + token verification need Node's built-in modules — not available
 // on Edge.
@@ -100,7 +106,21 @@ export async function POST(req: Request) {
     return json({ error: message }, 400);
   }
 
-  // 3. Charge one scan only after the target passed validation. Reservations
+  // 3. Bot verification, when configured. Checked before quota so an unverified
+  //    caller never burns a signed-in account's scan allowance.
+  const captcha = await verifyTurnstileToken(
+    (body as { captchaToken?: unknown } | null)?.captchaToken,
+    getClientIp(req),
+    "audit"
+  );
+  if (!captcha.ok) {
+    return json(
+      captchaErrorBody(captcha.reason),
+      captchaErrorStatus(captcha.reason)
+    );
+  }
+
+  // 4. Charge one scan only after the target passed validation. Reservations
   //    are atomic, so parallel requests cannot overspend the account quota.
   const quota = await consumeAuditQuota(user.uid);
   if (!quota.allowed) {

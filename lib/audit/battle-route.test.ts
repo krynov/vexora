@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const verifyMock = vi.hoisted(() => vi.fn());
 const runAuditMock = vi.hoisted(() =>
@@ -73,11 +73,17 @@ beforeAll(async () => {
   ({ POST } = await import("@/app/api/battle/route"));
 });
 
-function request(url = "https://1.1.1.1/", competitorUrl = "https://8.8.8.8/") {
+function request(
+  url = "https://1.1.1.1/",
+  competitorUrl = "https://8.8.8.8/",
+  captchaToken?: string
+) {
   return new Request("http://localhost/api/battle", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ url, competitorUrl }),
+    body: JSON.stringify(
+      captchaToken ? { url, competitorUrl, captchaToken } : { url, competitorUrl }
+    ),
   });
 }
 
@@ -128,5 +134,66 @@ describe("POST /api/battle", () => {
     const sixth = await POST(request());
     expect(sixth.status).toBe(429);
     expect(sixth.headers.get("retry-after")).toBeTruthy();
+  });
+});
+
+describe("POST /api/battle bot verification", () => {
+  const originalSecret = process.env.TURNSTILE_SECRET_KEY;
+
+  afterEach(() => {
+    if (originalSecret === undefined) delete process.env.TURNSTILE_SECRET_KEY;
+    else process.env.TURNSTILE_SECRET_KEY = originalSecret;
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects a battle with no token when configured", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    vi.stubGlobal("fetch", vi.fn());
+    verifyMock.mockResolvedValue({ ...verifiedUser, uid: `battle-captcha-missing-${Date.now()}` });
+    const before = runAuditMock.mock.calls.length;
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "captcha_required" });
+    expect(runAuditMock.mock.calls.length).toBe(before);
+  });
+
+  it("accepts a token verified for the battle action", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, action: "battle" }), {
+        status: 200,
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    verifyMock.mockResolvedValue({ ...verifiedUser, uid: `battle-captcha-valid-${Date.now()}` });
+
+    const response = await POST(request("https://1.1.1.1/", "https://8.8.8.8/", "token-battle"));
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.body as URLSearchParams).get("response")).toBe("token-battle");
+  });
+
+  it("rejects a token minted for a different action", async () => {
+    process.env.TURNSTILE_SECRET_KEY = "secret";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ success: true, action: "audit" }), {
+          status: 200,
+        })
+      )
+    );
+    verifyMock.mockResolvedValue({ ...verifiedUser, uid: `battle-captcha-wrong-${Date.now()}` });
+    const before = runAuditMock.mock.calls.length;
+
+    const response = await POST(request("https://1.1.1.1/", "https://8.8.8.8/", "token-audit"));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "captcha_failed" });
+    expect(runAuditMock.mock.calls.length).toBe(before);
   });
 });

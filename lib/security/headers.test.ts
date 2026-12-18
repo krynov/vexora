@@ -50,4 +50,17 @@ describe("security headers", () => {
     const headers = await responseHeaders();
     expect(headers.get("strict-transport-security")).toContain("max-age=63072000");
   });
+
+  it("allows the Turnstile script and frame origins", async () => {
+    const csp = (await responseHeaders()).get("content-security-policy") ?? "";
+    const directives = Object.fromEntries(
+      csp.split(";").map((part) => {
+        const [name, ...values] = part.trim().split(/\s+/);
+        return [name, values];
+      })
+    );
+    for (const directive of ["script-src", "connect-src", "frame-src"]) {
+      expect(directives[directive]).toContain("https://challenges.cloudflare.com");
+    }
+  });
 });

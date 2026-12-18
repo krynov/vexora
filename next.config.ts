@@ -12,12 +12,14 @@ const contentSecurityPolicy = [
   "form-action 'self'",
   // Local dev runs on http://localhost; only force HTTPS in production.
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://apis.google.com https://www.gstatic.com https://www.google.com`,
+  // challenges.cloudflare.com serves the Turnstile browser check used before
+  // running audits. It stays out of the bundle until someone opens /audit.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://apis.google.com https://www.gstatic.com https://www.google.com https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://www.gstatic.com https://*.googleusercontent.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net",
-  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net https://challenges.cloudflare.com",
+  "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com https://challenges.cloudflare.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
 ].join("; ");

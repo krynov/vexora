@@ -14,6 +14,12 @@ import {
   UnsupportedMediaTypeError,
 } from "@/lib/audit/request";
 import { AuthVerificationError, verifyRequestUser } from "@/lib/auth/token";
+import {
+  captchaErrorBody,
+  captchaErrorStatus,
+  getClientIp,
+  verifyTurnstileToken,
+} from "@/lib/bot/turnstile";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,6 +111,20 @@ export async function POST(req: Request) {
 
   if (new URL(yourTarget).hostname === new URL(competitorTarget).hostname) {
     return json({ error: "Pick two different sites to compare." }, 400);
+  }
+
+  // Bot verification, when configured. Checked before quota so a rejected
+  // caller never burns a signed-in account's scan allowance.
+  const captcha = await verifyTurnstileToken(
+    (body as { captchaToken?: unknown } | null)?.captchaToken,
+    getClientIp(req),
+    "battle"
+  );
+  if (!captcha.ok) {
+    return json(
+      captchaErrorBody(captcha.reason),
+      captchaErrorStatus(captcha.reason)
+    );
   }
 
   // 3. A battle is one scan from the account quota, charged atomically up front.

@@ -4,6 +4,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -35,7 +36,13 @@ import {
 import { LogoMark } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
 import { ReportActions } from "@/components/report-actions";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 import { useSession } from "@/components/use-session";
+import { isTurnstileEnabled } from "@/lib/bot/turnstile-client";
+
+// Thrown when the server asks for a fresh browser check. Handled separately so
+// it never lands in the generic error state or blocks the automatic retry.
+class CaptchaRetrySignal extends Error {}
 
 // Stable snapshots so useSyncExternalStore doesn't resubscribe on every render.
 const subscribeNothing = () => () => {};
@@ -387,6 +394,14 @@ function AuditContent() {
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
+  // Turnstile verification (only active when a site key is configured). The
+  // token is single-use, so each attempt waits for a fresh one.
+  const captchaEnabled = isTurnstileEnabled();
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetKey, setCaptchaResetKey] = useState(0);
+  const [captchaError, setCaptchaError] = useState("");
+  const captchaRetriesRef = useRef(0);
+
   const usingSaved = Boolean(savedId);
   const sessionEmail = session?.email ?? null;
   const sessionVerified = session?.emailVerified;
@@ -394,7 +409,13 @@ function AuditContent() {
   // a verified email.
   const needsVerification = sessionVerified === false && !usingSaved;
   const fetchKey = !usingSaved && url ? url : "";
-  const fetching = Boolean(fetchKey) && doneKey !== fetchKey;
+  // A fresh scan waits for Turnstile (when configured) before the request goes
+  // out, so the visitor sees a short verification state rather than the scan
+  // spinner while the browser check is still running.
+  const canRunScan =
+    status === "ready" && Boolean(sessionEmail) && !needsVerification && !usingSaved;
+  const awaitingCaptcha = captchaEnabled && canRunScan && !captchaToken;
+  const fetching = Boolean(fetchKey) && doneKey !== fetchKey && !awaitingCaptcha;
 
   const result = usingSaved
     ? savedReport?.result ?? null
@@ -440,6 +461,11 @@ function AuditContent() {
       router.replace("/");
       return;
     }
+    // Already scanned (or failed) this URL: a later state change must not buy
+    // a second scan from the same account.
+    if (doneKey === url) return;
+    // Wait for Turnstile when it is configured.
+    if (awaitingCaptcha) return;
 
     let cancelled = false;
     const controller = new AbortController();
@@ -451,7 +477,7 @@ function AuditContent() {
       fetch("/api/audit", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders },
-        body: JSON.stringify({ url }),
+        body: JSON.stringify(captchaToken ? { url, captchaToken } : { url }),
         signal: controller.signal,
       })
         .then(async (res) => {
@@ -466,6 +492,23 @@ function AuditContent() {
               const resetAt = Date.now();
               setNow(resetAt);
               setRetryAt(resetAt + retryAfter * 1000);
+            }
+
+            if (data.code === "captcha_required" || data.code === "captcha_failed") {
+              setCaptchaToken(null);
+              setCaptchaError(data.error || "Browser verification expired. Retrying…");
+              // Auto-retry a fresh challenge a couple of times, then let the
+              // person trigger it with the retry button.
+              if (captchaRetriesRef.current < 2) {
+                captchaRetriesRef.current += 1;
+                setCaptchaResetKey((key) => key + 1);
+              }
+              throw new CaptchaRetrySignal();
+            }
+            if (data.code === "captcha_unavailable") {
+              setCaptchaToken(null);
+              setCaptchaError(data.error || "Browser verification is temporarily unavailable.");
+              throw new CaptchaRetrySignal();
             }
 
             // The server rejected the session, not the URL. Send the person to
@@ -484,11 +527,14 @@ function AuditContent() {
         })
         .then((data) => {
           if (cancelled) return;
+          captchaRetriesRef.current = 0;
+          setCaptchaError("");
           setFetched(data);
           setFetchError("");
           setDoneKey(url);
         })
         .catch((err) => {
+          if (err instanceof CaptchaRetrySignal) return;
           const aborted = err instanceof DOMException && err.name === "AbortError";
           if (cancelled || aborted) return;
           setFetchError(err instanceof Error ? err.message : "Something went wrong.");
@@ -503,7 +549,17 @@ function AuditContent() {
     // Depend on stable identity fields, not the session object: AuthSync writes
     // a fresh object after sign-in/token refresh, and rerunning this effect
     // would launch (and charge) a second audit for the same URL.
-  }, [url, savedId, router, status, sessionEmail, sessionVerified]);
+  }, [
+    url,
+    savedId,
+    router,
+    status,
+    sessionEmail,
+    sessionVerified,
+    doneKey,
+    awaitingCaptcha,
+    captchaToken,
+  ]);
 
   useEffect(() => {
     if (!retryAt) return;
@@ -512,6 +568,12 @@ function AuditContent() {
   }, [retryAt]);
 
   const retryIn = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
+
+  function retryCaptcha() {
+    setCaptchaError("");
+    captchaRetriesRef.current = 0;
+    setCaptchaResetKey((key) => key + 1);
+  }
 
   return (
     <div className="relative isolate min-h-screen overflow-hidden bg-[#0A0E14] text-[#E7E9EE]">
@@ -570,7 +632,50 @@ function AuditContent() {
             </div>
           )}
 
-          {!needsVerification && loading && (
+          {captchaEnabled && canRunScan && (
+            <div
+              className={`mx-auto mt-16 max-w-xl rounded-xl border border-white/10 bg-white/[0.02] p-6 text-center ${
+                awaitingCaptcha ? "" : "hidden"
+              }`}
+            >
+              <div className="flex flex-col items-center gap-3">
+                <Loader2 size={26} className="animate-spin text-amber-400" />
+                <div>
+                  <p className="text-sm font-semibold text-white">Verifying your browser</p>
+                  <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#8B93A7]">
+                    Quick check that this is a real visit before the scan starts. It usually
+                    takes a second.
+                  </p>
+                </div>
+              </div>
+              <TurnstileWidget
+                action="audit"
+                onToken={(token) => {
+                  setCaptchaError("");
+                  setCaptchaToken(token);
+                }}
+                onError={(message) => setCaptchaError(message)}
+                resetKey={captchaResetKey}
+                className="mt-5 flex justify-center"
+              />
+              {captchaError && (
+                <>
+                  <p role="alert" className="mt-4 text-sm text-rose-300">
+                    {captchaError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={retryCaptcha}
+                    className="ux-press mt-4 inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                  >
+                    Retry verification
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {!needsVerification && !awaitingCaptcha && loading && (
             <div className="mt-24 flex flex-col items-center gap-3 text-center">
               <Loader2 size={28} className="animate-spin text-amber-400" />
               <p className="max-w-lg text-sm text-[#8B93A7]">
@@ -586,7 +691,7 @@ function AuditContent() {
             </div>
           )}
 
-          {!needsVerification && !loading && error && (
+          {!needsVerification && !awaitingCaptcha && !loading && error && (
             <div
               aria-live="polite"
               className="mx-auto mt-16 max-w-xl rounded-xl border border-rose-400/20 bg-rose-400/5 p-6 text-center"
@@ -614,7 +719,7 @@ function AuditContent() {
             </div>
           )}
 
-          {!needsVerification && !loading && result && (
+          {!needsVerification && !awaitingCaptcha && !loading && result && (
             <>
               <div className="relative mt-8 overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] p-6">
                 <ScoreConfetti active={result.overallScore >= 8} />
