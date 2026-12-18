@@ -102,7 +102,7 @@ export function updateSessionName(name: string): SessionInfo | null {
   return next;
 }
 
-/** Clear only the local mirror. Used by the Supabase auth-state listener. */
+/** Clear only the local mirror. Used by the Firebase auth-state listener. */
 export function clearLocalSession(): void {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(SESSION_KEY);
@@ -120,30 +120,17 @@ export function signOut(): void {
     resetReportOwner();
   }
 
-  // If a hosted provider is configured, also clear its session. Fire-and-forget
+  // If Firebase Auth is configured, also clear its session. Fire-and-forget
   // so existing sync call sites keep working.
+  if (typeof window === "undefined" || !isFirebaseConfigured()) return;
+
   void (async () => {
-    if (typeof window === "undefined") return;
-
-    if (process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_APP_ID) {
-      try {
-        const [{ auth }, { signOut: firebaseSignOut }] = await Promise.all([
-          import("@/lib/firebase"),
-          import("firebase/auth"),
-        ]);
-        await firebaseSignOut(auth);
-      } catch {
-        // Local session is already cleared; nothing else to do.
-      }
-      return;
-    }
-
     try {
-      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (!url || !key) return;
-      const { supabase } = await import("@/lib/supabase");
-      await supabase.auth.signOut();
+      const [{ auth }, { signOut: firebaseSignOut }] = await Promise.all([
+        import("@/lib/firebase"),
+        import("firebase/auth"),
+      ]);
+      await firebaseSignOut(auth);
     } catch {
       // Local session is already cleared; nothing else to do.
     }

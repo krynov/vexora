@@ -7,10 +7,8 @@ import { X509Certificate, verify as cryptoVerify } from "node:crypto";
  * user-controlled. Every audit request must therefore carry the auth provider's
  * signed token, and this module verifies it before any scan work starts:
  *
- * - Firebase ID tokens: RS256 signature against Google's published certificates,
- *   plus issuer, audience, expiry and `email_verified` claims.
- * - Supabase access tokens (fallback deployments): validated against the
- *   provider's /auth/v1/user endpoint with the project anon key.
+ * Firebase ID tokens are verified: RS256 signature against Google's published
+ * certificates, plus issuer, audience, expiry and `email_verified` claims.
  *
  * No service-account secret is needed for the Firebase path, so the deployment
  * stays on public Firebase config only.
@@ -20,7 +18,7 @@ export interface VerifiedUser {
   uid: string;
   email: string;
   emailVerified: true;
-  provider: "firebase" | "supabase";
+  provider: "firebase";
 }
 
 export class AuthVerificationError extends Error {
@@ -36,7 +34,6 @@ export class AuthVerificationError extends Error {
 const FIREBASE_CERTS_URL =
   "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 const CERT_FETCH_TIMEOUT_MS = 5_000;
-const SUPABASE_TIMEOUT_MS = 5_000;
 const MAX_TOKEN_LENGTH = 20_000;
 
 interface CertCache {
@@ -199,60 +196,6 @@ async function verifyFirebaseToken(token: string): Promise<VerifiedUser> {
   return validateFirebaseClaims(decodeJsonPart(parts[1]), projectId);
 }
 
-async function verifySupabaseToken(token: string): Promise<VerifiedUser> {
-  const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  if (!base || !anonKey) {
-    throw new AuthVerificationError("Sign-in isn't configured on this deployment.", 503);
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), SUPABASE_TIMEOUT_MS);
-  try {
-    const response = await fetch(`${base}/auth/v1/user`, {
-      cache: "no-store",
-      signal: controller.signal,
-      headers: { apikey: anonKey, authorization: `Bearer ${token}` },
-    });
-    if (response.status === 401 || response.status === 403) {
-      throw new AuthVerificationError("Sign in again to run an audit.", 401);
-    }
-    if (!response.ok) {
-      throw new AuthVerificationError(
-        "Sign-in verification is temporarily unavailable. Try again in a moment.",
-        503
-      );
-    }
-
-    const user = (await response.json()) as Record<string, unknown>;
-    const uid = typeof user.id === "string" ? user.id : "";
-    const email = typeof user.email === "string" ? user.email.trim() : "";
-    if (!uid || !email.includes("@")) {
-      throw new AuthVerificationError(
-        "A verified email address is required to run audits.",
-        403
-      );
-    }
-    const confirmed = Boolean(user.email_confirmed_at ?? user.confirmed_at);
-    if (!confirmed) {
-      throw new AuthVerificationError(
-        "Verify your email address before running an audit.",
-        403
-      );
-    }
-
-    return { uid, email, emailVerified: true, provider: "supabase" };
-  } catch (error) {
-    if (error instanceof AuthVerificationError) throw error;
-    throw new AuthVerificationError(
-      "Sign-in verification is temporarily unavailable. Try again in a moment.",
-      503
-    );
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function bearerToken(request: Request): string {
   const header = request.headers.get("authorization")?.trim() ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(header);
@@ -270,11 +213,8 @@ function bearerToken(request: Request): string {
 export async function verifyRequestUser(request: Request): Promise<VerifiedUser> {
   const token = bearerToken(request);
 
-  if (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) {
-    return verifyFirebaseToken(token);
+  if (!process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim()) {
+    throw new AuthVerificationError("Sign-in isn't configured on this deployment.", 503);
   }
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) {
-    return verifySupabaseToken(token);
-  }
-  throw new AuthVerificationError("Sign-in isn't configured on this deployment.", 503);
+  return verifyFirebaseToken(token);
 }

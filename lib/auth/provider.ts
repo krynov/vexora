@@ -1,9 +1,6 @@
-import type { User as SupabaseUser } from "@supabase/supabase-js";
-
-// Firebase is the primary auth provider. Supabase stays as a fallback for
-// deployments that still have those env vars. Without either backend the app
-// keeps its clearly-labelled device-local preview session instead of pretending
-// to have a server.
+// Firebase Authentication is the only auth provider. Without its public config
+// the app keeps its clearly-labelled device-local preview session instead of
+// pretending to have a server.
 
 export function isFirebaseConfigured(): boolean {
   return Boolean(
@@ -14,57 +11,12 @@ export function isFirebaseConfigured(): boolean {
   );
 }
 
-export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
-  );
-}
-
 export function isAuthConfigured(): boolean {
-  return isFirebaseConfigured() || isSupabaseConfigured();
+  return isFirebaseConfigured();
 }
 
-export function authProviderName(): "Firebase" | "Supabase" | null {
-  if (isFirebaseConfigured()) return "Firebase";
-  if (isSupabaseConfigured()) return "Supabase";
-  return null;
-}
-
-/**
- * A configured URL is not the same as a working backend. A previously deployed
- * Supabase URL no longer resolved, so social sign-in sent people to a dead host.
- * Firebase reports network/config problems on the sign-in call itself, so a
- * configured Firebase app is treated as usable here. The Supabase fallback is
- * health-checked once per page load.
- */
-let backendHealth: Promise<boolean> | null = null;
-
-export function checkAuthBackend(): Promise<boolean> {
-  if (isFirebaseConfigured()) return Promise.resolve(true);
-  if (!isSupabaseConfigured()) return Promise.resolve(false);
-  if (backendHealth) return backendHealth;
-
-  backendHealth = (async () => {
-    const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
-    try {
-      const response = await fetch(`${base}/auth/v1/health`, {
-        cache: "no-store",
-        signal: controller.signal,
-        headers: key ? { apikey: key, Authorization: `Bearer ${key}` } : undefined,
-      });
-      return response.ok;
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(timeout);
-    }
-  })();
-
-  return backendHealth;
+export function authProviderName(): "Firebase" | null {
+  return isFirebaseConfigured() ? "Firebase" : null;
 }
 
 export type AuthResult =
@@ -92,18 +44,6 @@ function firebaseErrorCode(error: unknown): string {
   return typeof error === "object" && error !== null && "code" in error
     ? String((error as { code?: unknown }).code ?? "")
     : "";
-}
-
-function friendlySupabaseError(message: string): string {
-  const lower = message.toLowerCase();
-  if (lower.includes("invalid login credentials")) return "Incorrect email or password.";
-  if (lower.includes("email not confirmed"))
-    return "Confirm your email first — check your inbox for the link.";
-  if (lower.includes("user already registered"))
-    return "That email already has an account. Sign in instead.";
-  if (lower.includes("password should be at least"))
-    return "Use a password with at least 8 characters.";
-  return message;
 }
 
 function friendlyFirebaseError(error: unknown): string {
@@ -139,25 +79,12 @@ function friendlyFirebaseError(error: unknown): string {
     case "auth/unauthorized-domain":
       return "This domain isn't authorised in Firebase Authentication settings yet. Use Sign in with Email instead.";
     case "auth/internal-error":
-      // Generic internal error from Google/GitHub popup - usually domain config or popup blocked.
-      // Show guidance and fall back to redirect-based sign-in.
       return "Sign-in service error. Try 'Sign in with email' below, or allow popups and try again.";
     case "auth/requires-recent-login":
       return "Please sign in again to continue.";
     default:
       return error instanceof Error ? error.message : "Something went wrong. Try again.";
   }
-}
-
-function fromSupabaseUser(user: SupabaseUser, fallbackEmail: string): AuthResult {
-  const name = typeof user.user_metadata?.name === "string" ? user.user_metadata.name : undefined;
-  return {
-    ok: true,
-    email: user.email ?? fallbackEmail,
-    name,
-    uid: user.id,
-    emailVerified: Boolean(user.email_confirmed_at ?? user.confirmed_at),
-  };
 }
 
 export type SocialSignInResult = {
@@ -169,78 +96,56 @@ export type SocialSignInResult = {
   emailVerified?: boolean;
 };
 
+/**
+ * Google and GitHub sign-in use Firebase Auth popups only. There is no
+ * fallback to any other auth service: if the popup is blocked or fails, the
+ * error is returned to the page.
+ */
 export async function startSocialSignIn(
-  provider: "google" | "github",
-  next: string
+  provider: "google" | "github"
 ): Promise<SocialSignInResult> {
-  if (isFirebaseConfigured()) {
-    try {
-      const [{ auth }, authModule] = await Promise.all([
-        import("@/lib/firebase"),
-        import("firebase/auth"),
-      ]);
-      const credential =
-        provider === "google"
-          ? new authModule.GoogleAuthProvider()
-          : new authModule.GithubAuthProvider();
-
-      if (provider === "google") {
-        credential.setCustomParameters({ prompt: "select_account" });
-      } else {
-        // GitHub only returns the account email when this scope is requested.
-        credential.addScope("user:email");
-      }
-
-      // Try popup first, fall back to redirect if popup is blocked or fails.
-      try {
-        const result = await authModule.signInWithPopup(auth, credential);
-        return {
-          started: true,
-          email: result.user.email ?? undefined,
-          name: result.user.displayName ?? undefined,
-          uid: result.user.uid,
-          // Google/GitHub only return verified mailbox addresses here.
-          emailVerified: result.user.emailVerified,
-        };
-      } catch {
-        // If popup fails (blocked, internal error, etc), try redirect flow.
-        const redirectUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-        const { supabase } = await import("@/lib/supabase");
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider,
-          options: { redirectTo: redirectUrl },
-        });
-        if (error) return { started: false, message: friendlyFirebaseError(error) };
-        return { started: true };
-      }
-    } catch (error) {
-      return { started: false, message: friendlyFirebaseError(error) };
-    }
-  }
-
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured()) {
     return {
       started: false,
-      message: `${provider === "google" ? "Google" : "GitHub"} sign-in turns on once an auth provider is connected. Email sign-in works now.`,
-    };
-  }
-
-  if (!(await checkAuthBackend())) {
-    return {
-      started: false,
-      message:
-        "The sign-in service is unreachable right now. Use email sign-in in preview mode below, or try again later.",
+      message: `${provider === "google" ? "Google" : "GitHub"} sign-in isn't configured on this deployment yet. Email sign-in works now.`,
     };
   }
 
   try {
-    const { supabase } = await import("@/lib/supabase");
-    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
-    const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
-    if (error) return { started: false, message: friendlySupabaseError(error.message) };
-    return { started: true };
-  } catch {
-    return { started: false, message: "Couldn't reach the sign-in provider. Try again in a moment." };
+    const [{ auth }, authModule] = await Promise.all([
+      import("@/lib/firebase"),
+      import("firebase/auth"),
+    ]);
+    const credential =
+      provider === "google"
+        ? new authModule.GoogleAuthProvider()
+        : new authModule.GithubAuthProvider();
+
+    if (provider === "google") {
+      credential.setCustomParameters({ prompt: "select_account" });
+    } else {
+      // GitHub only returns the account email when this scope is requested.
+      credential.addScope("user:email");
+    }
+
+    const result = await authModule.signInWithPopup(auth, credential);
+    const user = result.user;
+    if (!user.email) {
+      return {
+        started: false,
+        message: "That account didn't share an email address. Try another sign-in method.",
+      };
+    }
+    return {
+      started: true,
+      email: user.email,
+      name: user.displayName ?? undefined,
+      uid: user.uid,
+      // Google/GitHub only return verified mailbox addresses here.
+      emailVerified: user.emailVerified,
+    };
+  } catch (error) {
+    return { started: false, message: friendlyFirebaseError(error) };
   }
 }
 
@@ -331,95 +236,54 @@ export async function deleteFirebaseAccount(): Promise<AuthResult> {
 }
 
 export async function sendPasswordResetEmail(email: string): Promise<AuthResult> {
-  if (isFirebaseConfigured()) {
-    try {
-      const [{ auth }, { sendPasswordResetEmail: firebaseSendPasswordResetEmail }] =
-        await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
-      await firebaseSendPasswordResetEmail(auth, email, {
-        url: `${window.location.origin}/sign-in?reset=1`,
-        handleCodeInApp: false,
-      });
-      return { ok: true, email };
-    } catch (error) {
-      const code = firebaseErrorCode(error);
-      // With email-enumeration protection Firebase reports success even for
-      // unknown addresses. Match that here so the form can't be used to probe
-      // which emails have accounts.
-      if (code === "auth/user-not-found") return { ok: true, email };
-      return { ok: false, message: friendlyFirebaseError(error), code: code || undefined };
-    }
-  }
-
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured()) {
     return {
       ok: false,
       message: "Automated password reset isn't configured on this deployment yet.",
     };
   }
-  if (!(await checkAuthBackend())) {
-    return {
-      ok: false,
-      message:
-        "The sign-in service is unreachable right now, so reset emails can't be sent. Use the contact page and we'll help you get back in.",
-    };
-  }
   try {
-    const { supabase } = await import("@/lib/supabase");
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/sign-in")}`,
+    const [{ auth }, { sendPasswordResetEmail: firebaseSendPasswordResetEmail }] =
+      await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
+    await firebaseSendPasswordResetEmail(auth, email, {
+      url: `${window.location.origin}/sign-in?reset=1`,
+      handleCodeInApp: false,
     });
-    if (error) return { ok: false, message: friendlySupabaseError(error.message) };
     return { ok: true, email };
-  } catch {
-    return { ok: false, message: "Couldn't send the reset email. Try again in a moment." };
+  } catch (error) {
+    const code = firebaseErrorCode(error);
+    // With email-enumeration protection Firebase reports success even for
+    // unknown addresses. Match that here so the form can't be used to probe
+    // which emails have accounts.
+    if (code === "auth/user-not-found") return { ok: true, email };
+    return { ok: false, message: friendlyFirebaseError(error), code: code || undefined };
   }
 }
 
 export async function signInWithEmailPassword(email: string, password: string): Promise<AuthResult> {
-  if (isFirebaseConfigured()) {
-    try {
-      const [{ auth }, { signInWithEmailAndPassword }] = await Promise.all([
-        import("@/lib/firebase"),
-        import("firebase/auth"),
-      ]);
-      const credential = await signInWithEmailAndPassword(auth, email, password);
-      return {
-        ok: true,
-        email: credential.user.email ?? email,
-        name: credential.user.displayName ?? undefined,
-        uid: credential.user.uid,
-        emailVerified: credential.user.emailVerified,
-      };
-    } catch (error) {
-      return {
-        ok: false,
-        message: friendlyFirebaseError(error),
-        code: firebaseErrorCode(error) || undefined,
-      };
-    }
-  }
-
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured()) {
     return { ok: false, message: "Sign-in isn't configured on this deployment yet." };
   }
 
   try {
-    const { supabase } = await import("@/lib/supabase");
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { ok: false, message: friendlySupabaseError(error.message) };
-    if (!data.user) return { ok: false, message: "Sign-in failed. Try again." };
-    const user = fromSupabaseUser(data.user, email);
-    // In preview mode, enforce email verification gate even for password sign-in
-    if (user.ok === true && user.emailVerified === false) {
-      return {
-        ok: false,
-        message: "Verify your email first — audits are disabled until you verify your email.",
-        code: "auth/email-not-verified",
-      };
-    }
-    return user;
-  } catch {
-    return { ok: false, message: "Couldn't reach the auth service. Try again in a moment." };
+    const [{ auth }, { signInWithEmailAndPassword }] = await Promise.all([
+      import("@/lib/firebase"),
+      import("firebase/auth"),
+    ]);
+    const credential = await signInWithEmailAndPassword(auth, email, password);
+    return {
+      ok: true,
+      email: credential.user.email ?? email,
+      name: credential.user.displayName ?? undefined,
+      uid: credential.user.uid,
+      emailVerified: credential.user.emailVerified,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: friendlyFirebaseError(error),
+      code: firebaseErrorCode(error) || undefined,
+    };
   }
 }
 
@@ -428,77 +292,43 @@ export async function signUpWithEmailPassword(
   email: string,
   password: string
 ): Promise<AuthResult | { ok: true; needsConfirmation: true; email: string; name?: string }> {
-  if (isFirebaseConfigured()) {
-    try {
-      const [{ auth }, { createUserWithEmailAndPassword, sendEmailVerification, updateProfile }] =
-        await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
-      const credential = await createUserWithEmailAndPassword(auth, email, password);
-      const trimmedName = name.trim();
-
-      if (trimmedName) {
-        try {
-          await updateProfile(credential.user, { displayName: trimmedName });
-        } catch {
-          // The account already exists; a missing display name is not fatal.
-        }
-      }
-
-      // Best-effort verification mail. The user is signed in immediately, which
-      // matches Firebase's default email/password behaviour. The continue URL
-      // keeps the branded flow and returns people to their settings page.
-      void sendEmailVerification(credential.user, {
-        url: `${window.location.origin}/verify-email`,
-      }).catch(() => {});
-
-      return {
-        ok: true,
-        email: credential.user.email ?? email,
-        name: trimmedName || undefined,
-        uid: credential.user.uid,
-        emailVerified: credential.user.emailVerified,
-      };
-    } catch (error) {
-      return {
-        ok: false,
-        message: friendlyFirebaseError(error),
-        code: firebaseErrorCode(error) || undefined,
-      };
-    }
-  }
-
-  if (!isSupabaseConfigured()) {
+  if (!isFirebaseConfigured()) {
     return { ok: false, message: "Account creation isn't configured on this deployment yet." };
   }
 
   try {
-    const { supabase } = await import("@/lib/supabase");
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name } },
-    });
-    if (error) return { ok: false, message: friendlySupabaseError(error.message) };
-    if (!data.session) {
-      return {
-        ok: true,
-        needsConfirmation: true,
-        email: data.user?.email ?? email,
-        name,
-      };
+    const [{ auth }, { createUserWithEmailAndPassword, sendEmailVerification, updateProfile }] =
+      await Promise.all([import("@/lib/firebase"), import("firebase/auth")]);
+    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    const trimmedName = name.trim();
+
+    if (trimmedName) {
+      try {
+        await updateProfile(credential.user, { displayName: trimmedName });
+      } catch {
+        // The account already exists; a missing display name is not fatal.
+      }
     }
-    if (!data.user) return { ok: false, message: "Couldn't create the account. Try again." };
-    const user = fromSupabaseUser(data.user, email);
-    // In preview mode, newly signed-up users must verify email before access
-    if (user.ok === true && user.emailVerified === false) {
-      return {
-        ok: true,
-        needsConfirmation: true,
-        email: user.email,
-        name: user.name,
-      };
-    }
-    return user;
-  } catch {
-    return { ok: false, message: "Couldn't reach the auth service. Try again in a moment." };
+
+    // Best-effort verification mail. The user is signed in immediately, which
+    // matches Firebase's default email/password behaviour. The continue URL
+    // keeps the branded flow and returns people to their settings page.
+    void sendEmailVerification(credential.user, {
+      url: `${window.location.origin}/verify-email`,
+    }).catch(() => {});
+
+    return {
+      ok: true,
+      email: credential.user.email ?? email,
+      name: trimmedName || undefined,
+      uid: credential.user.uid,
+      emailVerified: credential.user.emailVerified,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: friendlyFirebaseError(error),
+      code: firebaseErrorCode(error) || undefined,
+    };
   }
 }

@@ -21,7 +21,7 @@ app/                 App Router pages and the /api/audit route
 components/          Shared UI (nav, footer, report actions, auth sync)
 lib/audit/           SSRF guard and audit engine
 lib/checkers/        Security, SEO and performance checks
-lib/auth/            Firebase/Supabase provider, session mirror, auth-mode hook
+lib/auth/            Firebase auth provider, session mirror, auth-mode hook
 lib/report/          Report formatting, PDF export, local + Firestore storage
 firestore.rules      Firestore security rules (own reports only)
 ```

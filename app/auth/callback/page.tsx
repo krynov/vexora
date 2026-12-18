@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { setSignedIn } from "@/lib/auth/session";
-import { checkAuthBackend, isFirebaseConfigured } from "@/lib/auth/provider";
+import { isFirebaseConfigured } from "@/lib/auth/provider";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { LogoMark } from "@/components/logo";
 
@@ -18,62 +18,34 @@ function CallbackContent() {
     let cancelled = false;
 
     async function finish() {
-      if (isFirebaseConfigured()) {
-        try {
-          const [{ auth }, { getRedirectResult }] = await Promise.all([
-            import("@/lib/firebase"),
-            import("firebase/auth"),
-          ]);
-
-          // Popup sign-in finishes on the sign-in page; this handles the
-          // redirect fallback and any link that lands here.
-          const result = await getRedirectResult(auth);
-          const user = result?.user ?? auth.currentUser;
-
-          if (user?.email) {
-            setSignedIn(user.email, user.displayName ?? undefined, {
-              uid: user.uid,
-              emailVerified: user.emailVerified,
-            });
-            if (!cancelled) {
-              const next = safeNextPath(params.get("next"));
-              router.replace(user.emailVerified ? next : `/verify-email?next=${encodeURIComponent(next)}`);
-            }
-            return;
-          }
-
-          if (!cancelled) setError("That sign-in link expired or was cancelled. Please try again.");
-        } catch {
-          if (!cancelled) setError("Couldn't complete sign-in. Please try again.");
+      if (!isFirebaseConfigured()) {
+        if (!cancelled) {
+          setError("Sign-in isn't configured on this deployment yet. Use email sign-in instead.");
         }
         return;
       }
 
-      if (!(await checkAuthBackend())) {
-        if (!cancelled) setError("The sign-in service is unreachable right now. Use email sign-in instead.");
-        return;
-      }
-
       try {
-        const { supabase } = await import("@/lib/supabase");
+        const [{ auth }, { getRedirectResult }] = await Promise.all([
+          import("@/lib/firebase"),
+          import("firebase/auth"),
+        ]);
 
-        // Supabase's client exchanges the OAuth code in the URL on load. Give
-        // it a few beats before giving up.
-        for (let attempt = 0; attempt < 12; attempt += 1) {
-          const { data } = await supabase.auth.getSession();
-          const user = data.session?.user;
-          if (user) {
-            const name =
-              typeof user.user_metadata?.name === "string" ? user.user_metadata.name : undefined;
-            const verified = Boolean(user.email_confirmed_at ?? user.confirmed_at);
-            setSignedIn(user.email ?? "", name, { uid: user.id, emailVerified: verified });
-            if (!cancelled) {
-              const next = safeNextPath(params.get("next"));
-              router.replace(verified ? next : `/verify-email?next=${encodeURIComponent(next)}`);
-            }
-            return;
+        // Popup sign-in finishes on the sign-in page; this handles the
+        // redirect flow and any link that lands here.
+        const result = await getRedirectResult(auth);
+        const user = result?.user ?? auth.currentUser;
+
+        if (user?.email) {
+          setSignedIn(user.email, user.displayName ?? undefined, {
+            uid: user.uid,
+            emailVerified: user.emailVerified,
+          });
+          if (!cancelled) {
+            const next = safeNextPath(params.get("next"));
+            router.replace(user.emailVerified ? next : `/verify-email?next=${encodeURIComponent(next)}`);
           }
-          await new Promise((resolve) => setTimeout(resolve, 250));
+          return;
         }
 
         if (!cancelled) setError("That sign-in link expired or was cancelled. Please try again.");

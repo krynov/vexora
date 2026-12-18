@@ -65,10 +65,7 @@ function SignInForm() {
     setError("");
     setErrorCode("");
     setSocialNotice("Opening secure sign-in…");
-    const result = await startSocialSignIn(
-      provider,
-      `${safeNextPath(params.get("next"))}${params.get("url") ? `?url=${encodeURIComponent(params.get("url")!)}` : ""}`
-    );
+    const result = await startSocialSignIn(provider);
     if (!result.started) {
       setSocialNotice(result.message ?? "Single sign-on isn't available right now.");
       return;
