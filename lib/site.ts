@@ -3,7 +3,7 @@
  * Set NEXT_PUBLIC_SITE_URL in Vercel when a custom domain is attached.
  */
 export const siteUrl = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://vexora-wine.vercel.app"
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://vexora-audit.vercel.app"
 ).replace(/\/+$/, "");
 
 export const siteName = "Vexora";

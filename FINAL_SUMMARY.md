@@ -108,7 +108,7 @@
 ## 🚀 Deployment Ready
 - `npm run build` green
 - `npm test` all pass
-- Vercel live: `https://vexora-wine.vercel.app`
+- Vercel live: `https://vexora-audit.vercel.app`
 - GitHub: `https://github.com/krynov/vexora` branch `main`
 - Latest commit: Ready for push
 

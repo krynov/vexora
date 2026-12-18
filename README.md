@@ -69,8 +69,8 @@ Cloudflare Turnstile token when the two keys above are configured:
   previews keep working without Cloudflare credentials.
 
 Create a free widget at https://dash.cloudflare.com → Turnstile, add the
-production hostname, then set the keys in Vercel. `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
-is public; `TURNSTILE_SECRET_KEY` is server-only.
+production hostname (`vexora-audit.vercel.app`), then set the keys in Vercel.
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` is public; `TURNSTILE_SECRET_KEY` is server-only.
 
 ## Audit access and quota
 

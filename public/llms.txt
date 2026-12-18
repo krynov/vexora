@@ -4,12 +4,12 @@
 
 ## Product
 
-- [Home](https://vexora-wine.vercel.app/): what Vexora checks and how it works.
-- [Features](https://vexora-wine.vercel.app/features): every audit category in detail.
-- [Sample report](https://vexora-wine.vercel.app/sample-report): an example result.
-- [Methodology](https://vexora-wine.vercel.app/methodology): how checks are measured.
-- [Pricing](https://vexora-wine.vercel.app/pricing): free plan and Pro waitlist.
-- [Security posture](https://vexora-wine.vercel.app/security): how the scanner is hardened.
+- [Home](https://vexora-audit.vercel.app/): what Vexora checks and how it works.
+- [Features](https://vexora-audit.vercel.app/features): every audit category in detail.
+- [Sample report](https://vexora-audit.vercel.app/sample-report): an example result.
+- [Methodology](https://vexora-audit.vercel.app/methodology): how checks are measured.
+- [Pricing](https://vexora-audit.vercel.app/pricing): free plan and Pro waitlist.
+- [Security posture](https://vexora-audit.vercel.app/security): how the scanner is hardened.
 
 ## Notes
 
