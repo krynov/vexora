@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
+  RotateCw,
+  ShieldCheck,
   Swords,
   Trophy,
   XCircle,
@@ -66,6 +68,18 @@ function BattleContent() {
   const needsSignIn = status === "ready" && !session;
   const needsVerification = Boolean(session && session.emailVerified === false);
   const locked = needsSignIn || needsVerification;
+
+  function retryCaptcha() {
+    setCaptchaToken(null);
+    setCaptchaError("");
+    setCaptchaResetKey((key) => key + 1);
+  }
+
+  function handleCaptchaExpire() {
+    setCaptchaToken(null);
+    setCaptchaError("Security check expired. Complete it again to run the battle.");
+    setCaptchaResetKey((key) => key + 1);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,7 +147,9 @@ function BattleContent() {
         data.code === "captcha_failed" ||
         data.code === "captcha_unavailable"
       ) {
-        setError(data.error || "Browser verification expired. Complete the check again.");
+        const message = data.error || "Security check expired. Complete it again to continue.";
+        setError(message);
+        setCaptchaError(message);
         return;
       }
       if (!response.ok) {
@@ -259,34 +275,58 @@ function BattleContent() {
                 </div>
 
                 {captchaEnabled && (
-                  <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/[0.06] pt-4">
-                    <span className="inline-flex items-center gap-2 text-xs text-slate-400">
+                  <div className="mt-4 rounded-xl border border-white/10 bg-zinc-900/70 p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                          <ShieldCheck size={15} className="text-amber-400" />
+                          Security check
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                          {captchaToken
+                            ? "Verified — your battle is ready to run."
+                            : "Complete the quick check to run the battle."}
+                        </p>
+                      </div>
                       {captchaToken ? (
-                        <>
-                          <CheckCircle2 size={14} className="text-emerald-400" />
-                          Browser verified
-                        </>
+                        <span className="inline-flex items-center justify-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+                          <CheckCircle2 size={14} />
+                          Verified
+                        </span>
                       ) : (
-                        <>
-                          <Loader2 size={14} className="animate-spin text-amber-400" />
-                          Verifying browser…
-                        </>
+                        <div className="flex justify-center rounded-lg border border-white/10 bg-black/30 px-3 py-2">
+                          <TurnstileWidget
+                            action="battle"
+                            onToken={(token) => {
+                              setCaptchaError("");
+                              setCaptchaToken(token);
+                            }}
+                            onError={(message) => {
+                              setCaptchaToken(null);
+                              setCaptchaError(message);
+                            }}
+                            onExpire={handleCaptchaExpire}
+                            resetKey={captchaResetKey}
+                            className="flex min-h-[65px] items-center justify-center"
+                          />
+                        </div>
                       )}
-                    </span>
-                    <TurnstileWidget
-                      action="battle"
-                      onToken={(token) => {
-                        setCaptchaError("");
-                        setCaptchaToken(token);
-                      }}
-                      onError={(message) => setCaptchaError(message)}
-                      resetKey={captchaResetKey}
-                      className="flex items-center"
-                    />
-                    {captchaError && (
-                      <span role="alert" className="text-xs text-rose-300">
-                        {captchaError}
-                      </span>
+                    </div>
+                    {captchaError && !captchaToken && (
+                      <div
+                        role="alert"
+                        className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/20 bg-rose-400/[0.06] px-3 py-2"
+                      >
+                        <p className="text-xs leading-relaxed text-rose-200">{captchaError}</p>
+                        <button
+                          type="button"
+                          onClick={retryCaptcha}
+                          className="ux-press inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                        >
+                          <RotateCw size={12} />
+                          Retry check
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}

@@ -29,7 +29,6 @@ export interface TurnstileRenderOptions {
 }
 
 interface TurnstileApi {
-  ready(callback: () => void): void;
   render(container: HTMLElement | string, options: TurnstileRenderOptions): string;
   execute(widgetId: string): void;
   reset(widgetId: string): void;
@@ -69,35 +68,37 @@ export function loadTurnstile(): Promise<TurnstileApi> {
         reject(new Error("Turnstile did not initialise."));
         return;
       }
-      // `ready` waits for the challenge runtime inside the iframe.
-      if (typeof api.ready === "function") api.ready(() => resolve(api));
-      else resolve(api);
+      // Resolve from the script's own load event. Calling `turnstile.ready()`
+      // on an async/defer script throws TurnstileError, and explicit rendering
+      // does not need it.
+      resolve(api);
     };
+    const fail = () => reject(new Error("Turnstile failed to load."));
 
     const existing = document.getElementById(SCRIPT_ID) as HTMLScriptElement | null;
     if (existing) {
-      existing.addEventListener("load", finish, { once: true });
-      existing.addEventListener(
-        "error",
-        () => reject(new Error("Turnstile failed to load.")),
-        { once: true }
-      );
       // The script tag may have finished before this effect ran.
-      if (readApi()) finish();
+      if (readApi()) {
+        finish();
+        return;
+      }
+      existing.addEventListener("load", finish, { once: true });
+      existing.addEventListener("error", fail, { once: true });
       return;
     }
 
     const script = document.createElement("script");
     script.id = SCRIPT_ID;
     script.src = SCRIPT_SRC;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener("load", finish, { once: true });
-    script.addEventListener(
-      "error",
-      () => reject(new Error("Turnstile failed to load.")),
-      { once: true }
-    );
+    // Keep api.js non-async: Turnstile rejects `turnstile.ready()` when the
+    // script tag carries async/defer. We render explicitly after `onload`.
+    script.async = false;
+    script.onload = finish;
+    script.onerror = () => {
+      // Drop the failed tag so a retry can inject a fresh one.
+      script.remove();
+      fail();
+    };
     document.head.appendChild(script);
   });
 

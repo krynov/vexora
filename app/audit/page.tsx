@@ -22,6 +22,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
+  RotateCw,
+  ShieldCheck,
 } from "lucide-react";
 import type { AuditResult, CheckStatus } from "@/lib/audit/types";
 import { formatQuotaCountdown } from "@/lib/audit/quota-format";
@@ -410,11 +412,13 @@ function AuditContent() {
   const needsVerification = sessionVerified === false && !usingSaved;
   const fetchKey = !usingSaved && url ? url : "";
   // A fresh scan waits for Turnstile (when configured) before the request goes
-  // out, so the visitor sees a short verification state rather than the scan
-  // spinner while the browser check is still running.
+  // out. The security card is shown inline above the scan, not as an overlay.
   const canRunScan =
     status === "ready" && Boolean(sessionEmail) && !needsVerification && !usingSaved;
-  const awaitingCaptcha = captchaEnabled && canRunScan && !captchaToken;
+  const scanComplete = Boolean(fetchKey) && doneKey === fetchKey;
+  const showSecurityCard = captchaEnabled && canRunScan && Boolean(fetchKey) && !scanComplete;
+  const awaitingCaptcha = showSecurityCard && !captchaToken;
+  const captchaVerified = Boolean(captchaToken);
   const fetching = Boolean(fetchKey) && doneKey !== fetchKey && !awaitingCaptcha;
 
   const result = usingSaved
@@ -570,8 +574,15 @@ function AuditContent() {
   const retryIn = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
 
   function retryCaptcha() {
+    setCaptchaToken(null);
     setCaptchaError("");
     captchaRetriesRef.current = 0;
+    setCaptchaResetKey((key) => key + 1);
+  }
+
+  function handleCaptchaExpire() {
+    setCaptchaToken(null);
+    setCaptchaError("Security check expired. Complete it again to continue.");
     setCaptchaResetKey((key) => key + 1);
   }
 
@@ -632,47 +643,64 @@ function AuditContent() {
             </div>
           )}
 
-          {captchaEnabled && canRunScan && (
-            <div
-              className={`mx-auto mt-16 max-w-xl rounded-xl border border-white/10 bg-white/[0.02] p-6 text-center ${
-                awaitingCaptcha ? "" : "hidden"
-              }`}
-            >
-              <div className="flex flex-col items-center gap-3">
-                <Loader2 size={26} className="animate-spin text-amber-400" />
-                <div>
-                  <p className="text-sm font-semibold text-white">Verifying your browser</p>
-                  <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#8B93A7]">
-                    Quick check that this is a real visit before the scan starts. It usually
-                    takes a second.
-                  </p>
-                </div>
+          {showSecurityCard && (
+            <section aria-label="Security check" className="mx-auto mt-16 w-full max-w-md">
+              <div className="rounded-2xl border border-white/10 bg-zinc-900/70 p-6 shadow-2xl shadow-black/40 backdrop-blur-xl">
+                {captchaVerified ? (
+                  <div role="status" className="flex flex-col items-center gap-2 text-center">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-400/25 bg-emerald-400/10">
+                      <CheckCircle2 size={18} className="text-emerald-400" />
+                    </span>
+                    <p className="text-sm font-semibold text-white">Verified</p>
+                    <p className="text-xs text-slate-400">Security check passed.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="text-center">
+                      <h2 className="inline-flex items-center justify-center gap-2 text-sm font-semibold tracking-tight text-white">
+                        <ShieldCheck size={15} className="text-amber-400" />
+                        Security check
+                      </h2>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                        Complete the quick check below to start your audit.
+                      </p>
+                    </div>
+                    <div className="mt-5 flex justify-center rounded-xl border border-white/10 bg-black/30 px-4 py-3">
+                      <TurnstileWidget
+                        action="audit"
+                        onToken={(token) => {
+                          setCaptchaError("");
+                          setCaptchaToken(token);
+                        }}
+                        onError={(message) => {
+                          setCaptchaToken(null);
+                          setCaptchaError(message);
+                        }}
+                        onExpire={handleCaptchaExpire}
+                        resetKey={captchaResetKey}
+                        className="flex min-h-[65px] items-center justify-center"
+                      />
+                    </div>
+                    {captchaError && (
+                      <div
+                        role="alert"
+                        className="mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.06] px-3 py-2.5 text-center"
+                      >
+                        <p className="text-xs leading-relaxed text-rose-200">{captchaError}</p>
+                        <button
+                          type="button"
+                          onClick={retryCaptcha}
+                          className="ux-press mt-2 inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
+                        >
+                          <RotateCw size={12} />
+                          Retry check
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
-              <TurnstileWidget
-                action="audit"
-                onToken={(token) => {
-                  setCaptchaError("");
-                  setCaptchaToken(token);
-                }}
-                onError={(message) => setCaptchaError(message)}
-                resetKey={captchaResetKey}
-                className="mt-5 flex justify-center"
-              />
-              {captchaError && (
-                <>
-                  <p role="alert" className="mt-4 text-sm text-rose-300">
-                    {captchaError}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={retryCaptcha}
-                    className="ux-press mt-4 inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-white/[0.08]"
-                  >
-                    Retry verification
-                  </button>
-                </>
-              )}
-            </div>
+            </section>
           )}
 
           {!needsVerification && !awaitingCaptcha && loading && (

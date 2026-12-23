@@ -53,10 +53,13 @@ All values are documented in `.env.example`. The important ones:
 Live scans are the expensive part of Vexora, so both audit endpoints require a
 Cloudflare Turnstile token when the two keys above are configured:
 
-- The browser widget runs on `/audit` (automatic before the scan starts) and on
-  `/battle` (before the form can submit). It uses Cloudflare's `interaction-only`
-  appearance, so ordinary visitors usually see only a brief "Verifying your
-  browser" state.
+- The browser widget runs on `/audit` (inline security card before the scan
+  starts) and on `/battle` (inline before the form can submit). It renders the
+  standard dark Turnstile checkbox (`theme: "dark"`, `size: "normal"`). Once a
+  token arrives the card shows a brief Verified state and the audit starts
+  automatically; failures and expired challenges offer an inline "Retry check"
+  button. `api.js` is loaded explicitly without `async`/`defer` and rendered
+  from its `onload` callback (no premature `turnstile.ready()` call).
 - `/api/audit` and `/api/battle` call Cloudflare's `siteverify` endpoint with the
   token and the caller's IP **before** spending server time or account quota.
   Tokens are single-use and expire after 300 seconds; the client requests a fresh

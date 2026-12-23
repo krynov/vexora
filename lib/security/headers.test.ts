@@ -51,6 +51,11 @@ describe("security headers", () => {
     expect(headers.get("strict-transport-security")).toContain("max-age=63072000");
   });
 
+  it("keeps auth popups working with COOP same-origin-allow-popups", async () => {
+    const headers = await responseHeaders();
+    expect(headers.get("cross-origin-opener-policy")).toBe("same-origin-allow-popups");
+  });
+
   it("allows the Turnstile script and frame origins", async () => {
     const csp = (await responseHeaders()).get("content-security-policy") ?? "";
     const directives = Object.fromEntries(
