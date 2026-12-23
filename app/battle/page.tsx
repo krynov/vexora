@@ -20,6 +20,7 @@ import type { BattleSummary } from "@/lib/audit/battle";
 import { getAuthHeaders } from "@/lib/auth/client-token";
 import { LogoMark } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
+import { ScanConsole } from "@/components/scan-console";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { useSession } from "@/components/use-session";
 import { isTurnstileEnabled } from "@/lib/bot/turnstile-client";
@@ -60,6 +61,7 @@ function BattleContent() {
   const [error, setError] = useState("");
   const [battle, setBattle] = useState<BattleResponse | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [scanTargets, setScanTargets] = useState<string[]>([]);
   const captchaEnabled = isTurnstileEnabled();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaResetKey, setCaptchaResetKey] = useState(0);
@@ -111,6 +113,7 @@ function BattleContent() {
 
     setLoading(true);
     setBattle(null);
+    setScanTargets([yours, competitor]);
     const next = `/battle?url=${encodeURIComponent(yours)}`;
 
     try {
@@ -364,13 +367,11 @@ function BattleContent() {
               </form>
 
               {loading && (
-                <div className="mt-12 flex flex-col items-center gap-3 text-center">
-                  <Loader2 size={26} className="animate-spin text-amber-400" />
-                  <p className="max-w-lg text-sm text-slate-400">
-                    Running two full audits in parallel — headers, DNS, TLS, SEO and performance.
-                    This usually takes 15–25 seconds.
-                  </p>
-                </div>
+                <ScanConsole
+                  targets={scanTargets}
+                  variant="battle"
+                  className="mx-auto mt-8 max-w-xl"
+                />
               )}
 
               {battle && (

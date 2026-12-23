@@ -577,6 +577,33 @@ details > summary::-webkit-details-marker {
   pointer-events: none;
 }
 
+/* Indeterminate sweep for the live scan console's progress bar. Transform-only
+   so the bar stays smooth without shifting the card layout. */
+@keyframes vexora-scanbar {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.75);
+  }
+  50% {
+    transform: translate3d(92%, 0, 0) scaleX(0.55);
+  }
+  100% {
+    transform: translate3d(265%, 0, 0) scaleX(0.75);
+  }
+}
+.ux-scanbar {
+  width: 38%;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    rgba(240, 180, 41, 0),
+    rgba(240, 180, 41, 0.85) 35%,
+    #fbbf24 62%,
+    rgba(52, 211, 153, 0.85)
+  );
+  animation: vexora-scanbar 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+
 /* Link rows that slide their icon on hover. */
 .ux-link-row {
   transition: color 0.18s ease, transform 0.18s ease;
@@ -604,5 +631,12 @@ details > summary::-webkit-details-marker {
   .ux-press:hover,
   .ux-press:active {
     transform: none;
+  }
+
+  /* Reduced motion: keep a calm static portion of the bar as a status mark. */
+  .ux-scanbar {
+    animation: none !important;
+    transform: none !important;
+    opacity: 0.75;
   }
 }

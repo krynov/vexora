@@ -16,7 +16,6 @@ import {
   XCircle,
   Minus,
   ChevronDown,
-  Loader2,
   Copy,
   Check,
   ArrowLeft,
@@ -38,6 +37,7 @@ import {
 import { LogoMark } from "@/components/logo";
 import { AccountMenu } from "@/components/account-menu";
 import { ReportActions } from "@/components/report-actions";
+import { ScanConsole } from "@/components/scan-console";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { useSession } from "@/components/use-session";
 import { isTurnstileEnabled } from "@/lib/bot/turnstile-client";
@@ -704,19 +704,17 @@ function AuditContent() {
           )}
 
           {!needsVerification && !awaitingCaptcha && loading && (
-            <div className="mt-24 flex flex-col items-center gap-3 text-center">
-              <Loader2 size={28} className="animate-spin text-amber-400" />
-              <p className="max-w-lg text-sm text-[#8B93A7]">
-                {savedId ? (
-                  "Opening your saved report…"
-                ) : (
-                  <>
-                    Running a live scan of <span className="text-white">{url}</span> — real headers,
-                    real DNS, real TLS. This can take up to 15 seconds.
-                  </>
-                )}
-              </p>
-            </div>
+            savedId ? (
+              <div className="mx-auto mt-16 max-w-xl rounded-2xl border border-white/10 bg-zinc-900/70 p-6 text-center shadow-2xl shadow-black/40 backdrop-blur-xl">
+                <p className="text-sm text-[#8B93A7]">Opening your saved report…</p>
+              </div>
+            ) : (
+              <ScanConsole
+                targets={[url]}
+                variant="audit"
+                className={`mx-auto max-w-xl ${showSecurityCard ? "mt-6" : "mt-16"}`}
+              />
+            )
           )}
 
           {!needsVerification && !awaitingCaptcha && !loading && error && (
