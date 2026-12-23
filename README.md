@@ -45,8 +45,10 @@ All values are documented in `.env.example`. The important ones:
 | --- | --- |
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase web config (public identifiers) |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared 5-audits-per-24h quota across instances |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional monitored inbox; empty routes to `/contact` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits run |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
+| `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits and contact messages |
 
 ## Bot verification (Cloudflare Turnstile)
 
@@ -54,17 +56,19 @@ Live scans are the expensive part of Vexora, so both audit endpoints require a
 Cloudflare Turnstile token when the two keys above are configured:
 
 - The browser widget runs on `/audit` (inline security card before the scan
-  starts) and on `/battle` (inline before the form can submit). It renders the
-  standard dark Turnstile checkbox (`theme: "dark"`, `size: "normal"`). Once a
-  token arrives the card shows a brief Verified state and the audit starts
-  automatically; failures and expired challenges offer an inline "Retry check"
-  button. `api.js` is loaded explicitly without `async`/`defer` and rendered
-  from its `onload` callback (no premature `turnstile.ready()` call).
-- `/api/audit` and `/api/battle` call Cloudflare's `siteverify` endpoint with the
-  token and the caller's IP **before** spending server time or account quota.
-  Tokens are single-use and expire after 300 seconds; the client requests a fresh
-  one for each attempt. Actions are pinned (`audit` / `battle`) so a token minted
-  for one form cannot be replayed against the other.
+  starts), on `/battle` (inline before the form can submit) and on `/contact`
+  (inline before a message can be sent). It renders the standard dark Turnstile
+  checkbox (`theme: "dark"`, `size: "normal"`). Once a token arrives the card
+  shows a brief Verified state and the audit starts automatically; failures and
+  expired challenges offer an inline "Retry check" button. `api.js` is loaded
+  explicitly without `async`/`defer` and rendered from its `onload` callback (no
+  premature `turnstile.ready()` call).
+- `/api/audit`, `/api/battle` and `/api/contact` call Cloudflare's `siteverify`
+  endpoint with the token and the caller's IP **before** spending server time,
+  account quota or email delivery. Tokens are single-use and expire after 300
+  seconds; the client requests a fresh one for each attempt. Actions are pinned
+  (`audit` / `battle` / `contact`) so a token minted for one form cannot be
+  replayed against another.
 - Missing or rejected tokens return `400` with `code: "captcha_required"` or
   `"captcha_failed"`; an unreachable Cloudflare returns `503` with
   `code: "captcha_unavailable"`.
@@ -74,6 +78,23 @@ Cloudflare Turnstile token when the two keys above are configured:
 Create a free widget at https://dash.cloudflare.com → Turnstile, add the
 production hostname (`vexora-audit.vercel.app`), then set the keys in Vercel.
 `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is public; `TURNSTILE_SECRET_KEY` is server-only.
+
+## Contact inbox
+
+`/contact` posts to `POST /api/contact`, which sends the message straight to the
+configured Gmail inbox. Configure one delivery provider in Vercel (all names and
+aliases are documented in `.env.example`):
+
+- **Resend** (preferred): `RESEND_API_KEY`, optional `RESEND_FROM_EMAIL`.
+- **Gmail SMTP**: `GMAIL_USER` + `GMAIL_APP_PASSWORD` (a Google App Password).
+
+`NEXT_PUBLIC_SUPPORT_EMAIL` is the copyable inbox badge on the page and the
+default recipient (`CONTACT_TO_EMAIL` overrides it). The sender's address is set
+as `Reply-To`. The route caps payload size, sanitises and length-limits fields,
+enforces a per-IP rate limit (5 messages per 10 minutes, Upstash-backed when
+configured), silently drops honeypot submissions, and verifies Turnstile when
+the keys above are set (action `contact`). A successful send returns a
+`VX-XXXXXX` reference shown in the UI.
 
 ## Audit access and quota
 

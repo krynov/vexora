@@ -12,15 +12,14 @@ export const siteDescription =
   "Vexora runs a real-time audit of any website — security headers, DNS, TLS, SEO, performance and accessibility — then hands you the exact fix to ship.";
 
 /**
- * Optional public support inbox. There is intentionally no invented fallback
- * address: if no mailbox is configured the site routes people to /contact
- * instead of showing an email nobody reads.
+ * Optional public support inbox. Shown as the copyable badge on /contact and
+ * used as the default recipient for contact-form delivery. There is
+ * intentionally no invented fallback address: if no mailbox is configured the
+ * badge is omitted instead of showing an address nobody reads.
  */
 export const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || "";
 
 export const contactHref = "/contact";
-
-export const supportHref = supportEmail ? `mailto:${supportEmail}` : contactHref;
 
 export const githubUrl = "https://github.com/krynov/vexora";
 

@@ -1,42 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Bug, Mail, MessageCircle, ShieldAlert, ShieldCheck } from "lucide-react";
-import { SiteNav } from "@/components/site-nav";
+import { ArrowLeft, ArrowUpRight, Mail, MessageCircle, ShieldAlert } from "lucide-react";
+import { ContactForm } from "@/components/contact-form";
 import { SiteFooter } from "@/components/site-footer";
-import { githubUrl, proWaitlistHref, supportEmail, supportIssueUrl } from "@/lib/site";
+import { SiteNav } from "@/components/site-nav";
+import { githubUrl, supportEmail } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Report a bug, flag a security issue, or ask about Vexora Pro.",
+  description: "Send a bug report, security note, or Pro question straight to the Vexora inbox.",
   alternates: { canonical: "/contact" },
 };
-
-const CHANNELS = [
-  {
-    icon: Bug,
-    title: "Report a bug",
-    body: "Something broken or a check that looks wrong? Open an issue with the URL and what you expected.",
-    label: "Open an issue",
-    href: supportIssueUrl,
-    external: true,
-  },
-  {
-    icon: ShieldAlert,
-    title: "Security report",
-    body: "Found a vulnerability in Vexora itself? Use a private GitHub advisory so details stay out of public view.",
-    label: "Report privately",
-    href: `${githubUrl}/security/advisories/new`,
-    external: true,
-  },
-  {
-    icon: ShieldCheck,
-    title: "Pro access",
-    body: "Pro opens at launch. Join the waitlist and tell us what you need unlimited scans for.",
-    label: "Join the waitlist",
-    href: proWaitlistHref,
-    external: true,
-  },
-];
 
 export default function ContactPage() {
   return (
@@ -59,57 +33,36 @@ export default function ContactPage() {
         <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
           Talk to a human.
         </h1>
-        <p className="mt-3 text-base leading-relaxed text-slate-400">
-          Pick the channel that fits. No contact form that quietly drops your message.
+        <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-400">
+          Send a message straight to our inbox. We read every one and reply by email.
         </p>
 
-        {supportEmail && (
-          <a
-            href={`mailto:${supportEmail}`}
-            className="group mt-8 flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-5 transition-colors hover:border-amber-400/30 hover:bg-white/[0.05]"
-          >
-            <span className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-400/10 text-amber-400">
-                <Mail size={18} />
-              </span>
-              <span>
-                <span className="block text-sm font-semibold text-white">Email us</span>
-                <span className="block text-sm text-slate-400">{supportEmail}</span>
-              </span>
-            </span>
-            <ArrowUpRight size={16} className="text-slate-500 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </a>
-        )}
+        <ContactForm supportEmail={supportEmail} />
 
-        <div className="mt-6 space-y-4">
-          {CHANNELS.map(({ icon: Icon, title, body, label, href, external }) => (
+        <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-white/10 bg-zinc-900/50 px-4 py-3 backdrop-blur-xl">
+          <ShieldAlert size={15} className="mt-0.5 shrink-0 text-slate-500" />
+          <p className="text-xs leading-relaxed text-slate-400">
+            Found a critical vulnerability in Vexora itself? Please report it privately through{" "}
             <a
-              key={title}
-              href={href}
-              {...(external ? { target: "_blank", rel: "noreferrer noopener" } : {})}
-              className="group block rounded-xl border border-white/10 bg-white/[0.02] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.04] hover:shadow-xl hover:shadow-black/30"
+              href={`${githubUrl}/security/advisories/new`}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-1 font-medium text-amber-300 hover:text-amber-200"
             >
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-slate-300 transition-colors group-hover:bg-amber-400/10 group-hover:text-amber-400">
-                  <Icon size={18} />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-white">{title}</h2>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-400">{body}</p>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-400">
-                    {label}
-                    <ArrowUpRight size={13} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </div>
-            </a>
-          ))}
+              GitHub security advisories
+              <ArrowUpRight size={12} />
+            </a>{" "}
+            instead of including exploit details here.
+          </p>
         </div>
 
-        <p className="mt-8 text-xs leading-relaxed text-slate-500">
-          We do not publish an inbox we don&apos;t monitor. If email is not listed above, GitHub is
-          the fastest route and keeps the whole thread searchable.
-        </p>
+        {supportEmail && (
+          <p className="mt-6 inline-flex items-center gap-1.5 text-xs text-slate-500">
+            <Mail size={12} />
+            Prefer email? Send to the inbox shown above — messages from this form land there
+            directly.
+          </p>
+        )}
       </main>
 
       <SiteFooter />

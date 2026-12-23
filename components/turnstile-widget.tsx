@@ -9,7 +9,7 @@ import {
 
 interface TurnstileWidgetProps {
   /** Matches the action checked server-side; keeps tokens form-specific. */
-  action: "audit" | "battle";
+  action: "audit" | "battle" | "contact";
   onToken: (token: string) => void;
   onError?: (message: string) => void;
   onExpire?: () => void;

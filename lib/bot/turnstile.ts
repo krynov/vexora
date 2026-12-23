@@ -1,10 +1,11 @@
-// Server-side Cloudflare Turnstile check for the audit endpoint.
+// Server-side Cloudflare Turnstile check shared by the audit, battle and
+// contact endpoints.
 //
 // The feature is inert until TURNSTILE_SECRET_KEY is set: local development,
 // tests and preview deployments keep working without Cloudflare credentials.
-// When it is set, every scan must arrive with a token the browser obtained
-// from Turnstile, and we confirm that token with Cloudflare before spending
-// any server time or account quota.
+// When it is set, every protected action must arrive with a token the browser
+// obtained from Turnstile, and we confirm that token with Cloudflare before
+// spending any server time, account quota or email delivery.
 
 const SITEVERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
