@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
+  Activity,
   AlertCircle,
   Bug,
   Check,
@@ -57,6 +59,7 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
   const [website, setWebsite] = useState("");
   const [state, setState] = useState<DeliveryState>({ status: "idle" });
   const [copied, setCopied] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
 
   const captchaEnabled = isTurnstileEnabled();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -65,10 +68,12 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
 
   const sendingRef = useRef(false);
   const copyTimerRef = useRef<number | null>(null);
+  const refCopyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      if (refCopyTimerRef.current !== null) window.clearTimeout(refCopyTimerRef.current);
     };
   }, []);
 
@@ -81,6 +86,17 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
       copyTimerRef.current = window.setTimeout(() => setCopied(false), 1_800);
     } catch {
       setCopied(false);
+    }
+  }
+
+  async function copyReference(reference: string) {
+    try {
+      await navigator.clipboard.writeText(reference);
+      setCopiedRef(true);
+      if (refCopyTimerRef.current !== null) window.clearTimeout(refCopyTimerRef.current);
+      refCopyTimerRef.current = window.setTimeout(() => setCopiedRef(false), 1_800);
+    } catch {
+      setCopiedRef(false);
     }
   }
 
@@ -177,6 +193,7 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
     setTopic(DEFAULT_CONTACT_TOPIC);
     setMessage("");
     setAuditUrl("");
+    setCopiedRef(false);
     setState({ status: "idle" });
     resetCaptcha();
   }
@@ -218,17 +235,53 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
             <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-slate-400">
               It landed in our inbox. We&apos;ll reply by email.
             </p>
-            <p className="mt-4 rounded-lg border border-white/10 bg-black/30 px-3 py-2 font-mono text-xs text-slate-300">
-              Reference <span className="text-white">{state.reference}</span>
+            <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.14em] text-slate-500">
+              Reference
             </p>
-            <button
-              type="button"
-              onClick={sendAnother}
-              className="ux-press mt-6 inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.08]"
-            >
-              <RotateCw size={14} />
-              Send another
-            </button>
+            <div className="mt-1.5 flex items-stretch overflow-hidden rounded-lg border border-white/10 bg-black/30">
+              <Link
+                href={`/track?ref=${state.reference}`}
+                aria-label={`Track ticket ${state.reference}`}
+                className="inline-flex items-center px-3 py-2 font-mono text-xs text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-400/50"
+              >
+                <span className="font-semibold text-white underline decoration-white/25 underline-offset-4">
+                  {state.reference}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => void copyReference(state.reference)}
+                aria-label={copiedRef ? "Reference copied" : `Copy reference ${state.reference}`}
+                className="ux-press inline-flex items-center gap-1 border-l border-white/10 bg-white/[0.03] px-2.5 py-2 text-[11px] font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white"
+              >
+                {copiedRef ? (
+                  <Check size={12} className="text-emerald-400" />
+                ) : (
+                  <Copy size={12} />
+                )}
+                {copiedRef ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-500">
+              Save this reference to follow your ticket status any time.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <Link
+                href={`/track?ref=${state.reference}`}
+                className="ux-press inline-flex items-center gap-2 rounded-lg bg-amber-400 px-5 py-2.5 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
+              >
+                <Activity size={15} />
+                Track status
+              </Link>
+              <button
+                type="button"
+                onClick={sendAnother}
+                className="ux-press inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-white/[0.08]"
+              >
+                <RotateCw size={14} />
+                Send another
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="relative space-y-5">

@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ContactTicketRecord } from "./tickets";
 
 const sendMock = vi.hoisted(() => vi.fn(async () => {}));
 const limitMock = vi.hoisted(() => vi.fn());
+const getTicketStoreMock = vi.hoisted(() => vi.fn());
+const ticketCreateMock = vi.hoisted(() => vi.fn(async () => {}));
 
 vi.mock("@/lib/contact/delivery", () => ({
   sendContactEmail: sendMock,
@@ -10,6 +13,11 @@ vi.mock("@/lib/contact/delivery", () => ({
 vi.mock("@/lib/audit/guard", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/audit/guard")>();
   return { ...actual, rateLimit: limitMock };
+});
+
+vi.mock("@/lib/contact/tickets", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/contact/tickets")>();
+  return { ...actual, getTicketStore: getTicketStoreMock };
 });
 
 let POST: typeof import("@/app/api/contact/route").POST;
@@ -54,6 +62,14 @@ beforeEach(() => {
   }
   sendMock.mockClear();
   sendMock.mockImplementation(async () => {});
+  ticketCreateMock.mockReset();
+  ticketCreateMock.mockImplementation(async () => {});
+  getTicketStoreMock.mockReset();
+  getTicketStoreMock.mockResolvedValue({
+    create: ticketCreateMock,
+    get: vi.fn(),
+    update: vi.fn(),
+  });
   limitMock.mockReset();
   limitMock.mockResolvedValue({ allowed: true, retryAfter: 0, remaining: 4 });
 });
@@ -120,6 +136,52 @@ describe("POST /api/contact", () => {
       from: "Vexora Contact <hi@example.com>",
       apiKey: "re_test",
     });
+
+    // A tracker ticket is saved under the delivered reference, without
+    // copying the sender's address or full message into the public record.
+    expect(ticketCreateMock).toHaveBeenCalledOnce();
+    const record = (ticketCreateMock.mock.calls[0] as unknown as [ContactTicketRecord])[0];
+    expect(record.referenceId).toBe(body.reference);
+    expect(record.status).toBe("Received");
+    expect(record.topic).toBe("bug");
+    expect(record.topicLabel).toBe("Bug report");
+    expect(record.summary).toMatch(/audit page returns a 500/i);
+    expect(record.createdAt).toBeTypeOf("number");
+    expect(record.updatedAt).toBe(record.createdAt);
+    expect(record.adminNote).toBe("");
+    expect(JSON.stringify(record)).not.toContain("ada@example.com");
+    expect(JSON.stringify(record)).not.toContain("Ada Lovelace");
+  });
+
+  it("still reports delivery when ticket storage fails", async () => {
+    configureResend();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    ticketCreateMock.mockRejectedValueOnce(new Error("firestore down"));
+
+    const response = await POST(makeRequest());
+    const body = (await response.json()) as { ok?: boolean; reference?: string };
+
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body.reference).toMatch(/^VX-[0-9A-F]{6}$/);
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("still reports delivery when ticket storage is not configured", async () => {
+    configureResend();
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    getTicketStoreMock.mockResolvedValueOnce(null);
+
+    const response = await POST(makeRequest());
+    const body = (await response.json()) as { ok?: boolean; reference?: string };
+
+    expect(response.status).toBe(200);
+    expect(body.ok).toBe(true);
+    expect(body.reference).toMatch(/^VX-[0-9A-F]{6}$/);
+    expect(ticketCreateMock).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 
   it("drops honeypot submissions without sending", async () => {
@@ -132,6 +194,7 @@ describe("POST /api/contact", () => {
     expect(body.ok).toBe(true);
     expect(body.reference).toMatch(/^VX-[0-9A-F]{6}$/);
     expect(sendMock).not.toHaveBeenCalled();
+    expect(ticketCreateMock).not.toHaveBeenCalled();
   });
 
   it("rejects invalid input before delivery", async () => {
@@ -187,6 +250,7 @@ describe("POST /api/contact", () => {
     expect(response.status).toBe(502);
     expect(body.error).toMatch(/try again/i);
     expect(body.error).not.toContain("Resend");
+    expect(ticketCreateMock).not.toHaveBeenCalled();
   });
 
   it("requires a Turnstile token when configured, before delivery", async () => {

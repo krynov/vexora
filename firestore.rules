@@ -29,6 +29,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Contact tickets are created by POST /api/contact and updated by the
+    // admin-only PATCH /api/contact/track. The public tracker reads a stripped
+    // view through /api/contact/track, never directly from Firestore.
+    match /contactTickets/{referenceId} {
+      allow read, write: if false;
+    }
+
     // Everything else is closed by default.
     match /{document=**} {
       allow read, write: if false;

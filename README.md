@@ -48,6 +48,7 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
+| `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track` (admin ticket status updates) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits and contact messages |
 
 ## Bot verification (Cloudflare Turnstile)
@@ -96,6 +97,62 @@ configured), silently drops honeypot submissions, and verifies Turnstile when
 the keys above are set (action `contact`). A successful send returns a
 `VX-XXXXXX` reference shown in the UI.
 
+### Ticket tracking
+
+Every delivered message gets a `VX-XXXXXX` reference (returned by
+`POST /api/contact` and shown on the success card). When the Firebase Admin SDK
+is configured, the route also writes a ticket to Firestore at
+`contactTickets/{referenceId}` with `referenceId`, `status` (`Received`,
+`In Progress` or `Replied`), `createdAt`, `updatedAt`, a short non-sensitive
+`summary` for server-side context, `topic` / `topicLabel` and a public
+`adminNote`. Browser clients have no access to that collection
+(`firestore.rules` denies it), and the public tracker only sees a stripped view
+(reference, status, timestamps and note — never the sender's name, email or
+message). If ticket storage is unavailable the email is still delivered and the
+form still reports success.
+
+`/track` (or `/track?ref=VX-XXXXXX`) is the public tracking page. It shows the
+`Received → In Progress → Replied` timeline, timestamps and any public admin
+note, and refreshes itself while the tab is visible.
+
+`GET /api/contact/track?ref=VX-XXXXXX` returns the public status. It is
+rate-limited to 30 requests per minute per IP and always sends
+`Cache-Control: no-store`:
+
+```bash
+curl "https://vexora-audit.vercel.app/api/contact/track?ref=VX-370689"
+```
+
+```json
+{
+  "referenceId": "VX-370689",
+  "status": "In Progress",
+  "createdAt": "2026-12-24T10:00:00.000Z",
+  "updatedAt": "2026-12-24T10:05:00.000Z",
+  "adminNote": "Looking into this now."
+}
+```
+
+It answers `400` for a malformed reference, `404` when no ticket exists and
+`503` when Firebase Admin storage is not configured or reachable.
+
+To move a ticket and leave a public note, call `PATCH /api/contact/track` with
+`Authorization: Bearer $ADMIN_API_KEY`. Set `ADMIN_API_KEY` in Vercel to a long
+random value (for example `openssl rand -hex 32`); keep it server-only. Without
+that env var the endpoint returns `503`; a missing or wrong token returns
+`401`. `status` is required. The optional `note` (max 320 characters) is sent
+in the JSON body; omitting it keeps the existing note, and `""` clears it.
+
+```bash
+curl -X PATCH "https://vexora-audit.vercel.app/api/contact/track?ref=VX-370689" \
+  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"Replied","note":"Fixed and deployed — please refresh."}'
+```
+
+Valid `status` values are `Received`, `In Progress` and `Replied` (casing and
+extra spaces are normalised). The response is the updated public ticket.
+
 ## Audit access and quota
 
 Every audit request must carry the auth provider's signed token. The API verifies
@@ -118,12 +175,13 @@ database in the Firebase console, then publish `firestore.rules` (Rules tab, or
 `firebase deploy --only firestore:rules`). If Firestore is unavailable, reports
 stay in the browser and nothing breaks.
 
-Audit history and the developer API need the **server-side Admin SDK**. Add a
-service account in Firebase console → Project settings → Service accounts →
-Generate new private key, then set either `FIREBASE_SERVICE_ACCOUNT_JSON` or the
-`FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` trio.
-Without it the app still works, but `/dashboard` history and `/api/v1/*` report
-that they are not enabled.
+Audit history, the developer API and contact ticket tracking need the
+**server-side Admin SDK**. Add a service account in Firebase console → Project
+settings → Service accounts → Generate new private key, then set either
+`FIREBASE_SERVICE_ACCOUNT_JSON` or the `FIREBASE_PROJECT_ID` /
+`FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` trio. Without it the app still
+works, but `/dashboard` history, `/api/v1/*` and `/track` report that they are
+not enabled.
 
 `GET /api/status` checks that the credentials actually reach Firestore:
 `{"admin":"ready"}` means everything is wired up, `"unconfigured"` means the env

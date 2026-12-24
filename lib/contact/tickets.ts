@@ -1,0 +1,195 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type { Firestore } from "firebase-admin/firestore";
+import { getAdminDb } from "@/lib/firebase/admin";
+import {
+  isTicketStatus,
+  normaliseTicketReference,
+  type PublicTicket,
+  type TicketStatus,
+} from "@/lib/contact/ticket-shared";
+
+/**
+ * Contact ticket storage (Firestore, Admin SDK only).
+ *
+ * Layout: `contactTickets/{referenceId}` — one document per delivered contact
+ * message. Documents are written and read only by the server; `firestore.rules`
+ * denies all browser access, and the public endpoint returns the stripped
+ * `PublicTicket` view (no email, name or message body).
+ *
+ * Firestore rejects `undefined`, so every field is always written explicitly.
+ */
+
+export * from "@/lib/contact/ticket-shared";
+
+export const CONTACT_TICKETS_COLLECTION = "contactTickets";
+export const TICKET_SUMMARY_MAX_LENGTH = 160;
+
+export interface ContactTicketRecord {
+  referenceId: string;
+  status: TicketStatus;
+  /** Epoch milliseconds. */
+  createdAt: number;
+  /** Epoch milliseconds. */
+  updatedAt: number;
+  /** Contact topic id, e.g. `bug`. */
+  topic: string;
+  /** Human-readable topic, e.g. `Bug report`. */
+  topicLabel: string;
+  /**
+   * Short, non-sensitive excerpt of the message kept for server-side context.
+   * Never returned by the public status API.
+   */
+  summary: string;
+  /** Public admin note; empty string when none. */
+  adminNote: string;
+}
+
+export interface NewTicketInput {
+  referenceId: string;
+  topic: string;
+  topicLabel: string;
+  message: string;
+  /** Injectable clock for tests; defaults to `Date.now()`. */
+  now?: number;
+}
+
+export interface TicketPatch {
+  status: TicketStatus;
+  /** Omit to keep the stored note; `""` clears it. */
+  adminNote?: string;
+}
+
+export interface TicketStore {
+  create(ticket: ContactTicketRecord): Promise<void>;
+  get(referenceId: string): Promise<ContactTicketRecord | null>;
+  update(referenceId: string, patch: TicketPatch): Promise<ContactTicketRecord | null>;
+}
+
+/** Collapse whitespace and cap the excerpt kept for server-side context. */
+export function summariseTicketMessage(message: string): string {
+  const singleLine = message.replace(/\s+/g, " ").trim();
+  if (singleLine.length <= TICKET_SUMMARY_MAX_LENGTH) return singleLine;
+  return `${singleLine.slice(0, TICKET_SUMMARY_MAX_LENGTH - 1).trimEnd()}…`;
+}
+
+export function createTicketRecord(input: NewTicketInput): ContactTicketRecord {
+  const now = input.now ?? Date.now();
+  return {
+    referenceId: input.referenceId,
+    status: "Received",
+    createdAt: now,
+    updatedAt: now,
+    topic: input.topic,
+    topicLabel: input.topicLabel,
+    summary: summariseTicketMessage(input.message),
+    adminNote: "",
+  };
+}
+
+/** Validate a Firestore document before trusting it. */
+export function parseTicketRecord(value: unknown): ContactTicketRecord | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+
+  const referenceId = normaliseTicketReference(data.referenceId);
+  if (!referenceId || !isTicketStatus(data.status)) return null;
+  if (typeof data.createdAt !== "number" || !Number.isFinite(data.createdAt)) return null;
+  if (typeof data.updatedAt !== "number" || !Number.isFinite(data.updatedAt)) return null;
+
+  return {
+    referenceId,
+    status: data.status,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+    topic: typeof data.topic === "string" ? data.topic : "",
+    topicLabel: typeof data.topicLabel === "string" ? data.topicLabel : "",
+    summary: typeof data.summary === "string" ? data.summary : "",
+    adminNote: typeof data.adminNote === "string" ? data.adminNote : "",
+  };
+}
+
+/** Strip everything except what the public tracker is allowed to show. */
+export function toPublicTicket(record: ContactTicketRecord): PublicTicket {
+  const ticket: PublicTicket = {
+    referenceId: record.referenceId,
+    status: record.status,
+    createdAt: new Date(record.createdAt).toISOString(),
+    updatedAt: new Date(record.updatedAt).toISOString(),
+  };
+  if (record.adminNote) ticket.adminNote = record.adminNote;
+  return ticket;
+}
+
+export function createFirestoreTicketStore(
+  db: Firestore,
+  now: () => number = Date.now
+): TicketStore {
+  const tickets = db.collection(CONTACT_TICKETS_COLLECTION);
+
+  return {
+    async create(ticket) {
+      await tickets.doc(ticket.referenceId).set({
+        referenceId: ticket.referenceId,
+        status: ticket.status,
+        createdAt: ticket.createdAt,
+        updatedAt: ticket.updatedAt,
+        topic: ticket.topic,
+        topicLabel: ticket.topicLabel,
+        summary: ticket.summary,
+        adminNote: ticket.adminNote,
+      });
+    },
+
+    async get(referenceId) {
+      const snapshot = await tickets.doc(referenceId).get();
+      if (!snapshot.exists) return null;
+      return parseTicketRecord(snapshot.data());
+    },
+
+    async update(referenceId, patch) {
+      const doc = tickets.doc(referenceId);
+      const snapshot = await doc.get();
+      if (!snapshot.exists) return null;
+      const existing = parseTicketRecord(snapshot.data());
+      if (!existing) return null;
+
+      const updatedAt = now();
+      const adminNote =
+        patch.adminNote === undefined ? existing.adminNote : patch.adminNote;
+      await doc.update({ status: patch.status, updatedAt, adminNote });
+      return { ...existing, status: patch.status, updatedAt, adminNote };
+    },
+  };
+}
+
+/** Firestore-backed ticket store, or null when Firebase Admin isn't configured. */
+export async function getTicketStore(): Promise<TicketStore | null> {
+  const db = await getAdminDb();
+  return db ? createFirestoreTicketStore(db) : null;
+}
+
+function digest(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+/**
+ * Constant-time check of `Authorization: Bearer <ADMIN_API_KEY>`. Hashing both
+ * sides first keeps the comparison length-independent.
+ */
+export function verifyAdminBearer(header: string | null, adminKey: string): boolean {
+  const configured = adminKey.trim();
+  if (!configured || !header) return false;
+
+  const match = /^Bearer\s+(\S.*)$/i.exec(header.trim());
+  if (!match) return false;
+  const provided = match[1].trim();
+  if (!provided) return false;
+
+  return timingSafeEqual(digest(configured), digest(provided));
+}
+
+export function readAdminApiKey(
+  env: Record<string, string | undefined> = process.env
+): string {
+  return env.ADMIN_API_KEY?.trim() ?? "";
+}

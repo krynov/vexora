@@ -19,6 +19,7 @@ import {
   isHoneypotFilled,
   validateContactInput,
 } from "@/lib/contact/message";
+import { createTicketRecord, getTicketStore } from "@/lib/contact/tickets";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -142,6 +143,30 @@ export async function POST(req: Request) {
     return json(
       { error: "Couldn't deliver your message right now. Please try again in a moment." },
       502
+    );
+  }
+
+  // 7. Record a ticket so the sender can follow its status on /track. The
+  //    email is already on its way, so a storage hiccup must never turn a
+  //    delivered message into an error the sender would retry.
+  try {
+    const store = await getTicketStore();
+    if (!store) {
+      console.error("[contact] ticket not saved: Firebase Admin isn't configured");
+    } else {
+      await store.create(
+        createTicketRecord({
+          referenceId: reference,
+          topic: validation.value.topic,
+          topicLabel: validation.value.topicLabel,
+          message: validation.value.message,
+        })
+      );
+    }
+  } catch (error) {
+    console.error(
+      "[contact] ticket save failed:",
+      error instanceof Error ? error.message : "unknown error"
     );
   }
 
