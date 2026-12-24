@@ -190,6 +190,16 @@ class SmtpSession {
     });
   }
 
+  /** Read a response that was not triggered by one of our commands. */
+  async expect(expected: number[], context: string): Promise<SmtpResponse> {
+    const response = await this.next();
+    if (!expected.includes(response.code)) {
+      const lastLine = response.text.split("\n").pop() ?? "";
+      throw new Error(`${context} (${response.code}): ${lastLine}`);
+    }
+    return response;
+  }
+
   async command(line: string, expected: number[]): Promise<SmtpResponse> {
     this.write(`${line}${CRLF}`);
     const response = await this.next();
@@ -268,33 +278,71 @@ function dotStuff(message: string): string {
     .join(CRLF);
 }
 
-export async function sendMailViaSmtp(options: SmtpOptions, mail: OutgoingMail): Promise<void> {
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const secure = options.port === 465;
+export interface SmtpHooks {
+  connect(options: {
+    host: string;
+    port: number;
+    secure: boolean;
+    timeoutMs: number;
+  }): Promise<net.Socket>;
+  upgrade(socket: net.Socket, host: string, timeoutMs: number): Promise<net.Socket>;
+}
 
-  let socket: net.Socket = secure
-    ? tls.connect({ host: options.host, port: options.port, servername: options.host })
-    : net.connect({ host: options.host, port: options.port });
+const defaultHooks: SmtpHooks = {
+  async connect({ host, port, secure, timeoutMs }) {
+    const socket: net.Socket = secure
+      ? tls.connect({ host, port, servername: host })
+      : net.connect({ host, port });
+    socket.setTimeout(timeoutMs, () => {
+      socket.destroy(new Error("SMTP connection timed out."));
+    });
+    await waitForConnect(socket, secure);
+    return socket;
+  },
+  upgrade: upgradeToTls,
+};
+
+function armTimeout(socket: net.Socket, timeoutMs: number): void {
   socket.setTimeout(timeoutMs, () => {
     socket.destroy(new Error("SMTP connection timed out."));
   });
+}
 
-  await waitForConnect(socket, secure);
+export async function sendMailViaSmtp(
+  options: SmtpOptions,
+  mail: OutgoingMail,
+  hooks: SmtpHooks = defaultHooks
+): Promise<void> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  // Port 465 is implicit TLS: the 220 greeting only arrives after the TLS
+  // handshake. Every other port (Gmail's 587) starts in plaintext and is
+  // upgraded with STARTTLS before credentials are sent.
+  const secure = options.port === 465;
+
+  let socket = await hooks.connect({
+    host: options.host,
+    port: options.port,
+    secure,
+    timeoutMs,
+  });
+  armTimeout(socket, timeoutMs);
   let session = new SmtpSession(socket);
 
   try {
+    // Both connection types open with the server's unsolicited 220 greeting.
+    // Consume it before EHLO so it is never mistaken for a command reply.
+    await session.expect([220], "SMTP server did not accept the connection");
     let ehlo = await session.command("EHLO vexora-audit.vercel.app", [250]);
 
     if (!secure) {
       await session.command("STARTTLS", [220]);
       session.detach();
       socket.setTimeout(0);
-      const tlsSocket = await upgradeToTls(socket, options.host, timeoutMs);
-      socket = tlsSocket;
-      socket.setTimeout(timeoutMs, () => {
-        socket.destroy(new Error("SMTP connection timed out."));
-      });
+      socket = await hooks.upgrade(socket, options.host, timeoutMs);
+      armTimeout(socket, timeoutMs);
       session = new SmtpSession(socket);
+      // After STARTTLS the server does not send another banner; RFC 3207 says
+      // the client immediately re-issues EHLO over the secured channel.
       ehlo = await session.command("EHLO vexora-audit.vercel.app", [250]);
     }
 
