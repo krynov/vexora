@@ -22,8 +22,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
-  isTicketStatus,
   normaliseTicketReference,
+  parsePublicTicket,
   type PublicTicket,
   type TicketStatus,
 } from "@/lib/contact/ticket-shared";
@@ -87,29 +87,6 @@ function formatTimestamp(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : timestampFormatter.format(date);
 }
 
-/** Pick only the fields the public API is allowed to return. */
-function toPublicTicket(payload: Record<string, unknown>): PublicTicket | null {
-  const { referenceId, status, createdAt, updatedAt, adminNote } = payload;
-  if (
-    typeof referenceId !== "string" ||
-    !normaliseTicketReference(referenceId) ||
-    !isTicketStatus(status) ||
-    typeof createdAt !== "string" ||
-    typeof updatedAt !== "string"
-  ) {
-    return null;
-  }
-
-  const ticket: PublicTicket = {
-    referenceId,
-    status,
-    createdAt,
-    updatedAt,
-  };
-  if (typeof adminNote === "string" && adminNote) ticket.adminNote = adminNote;
-  return ticket;
-}
-
 type TicketOutcome =
   | { kind: "found"; ticket: PublicTicket }
   | { kind: "error"; message: string; notFound?: boolean };
@@ -126,7 +103,7 @@ async function requestTicket(reference: string): Promise<TicketOutcome> {
       unknown
     >;
 
-    const ticket = toPublicTicket(payload);
+    const ticket = parsePublicTicket(payload);
     if (response.ok && ticket) return { kind: "found", ticket };
 
     const message =

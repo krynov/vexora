@@ -62,6 +62,8 @@ export interface TicketPatch {
 export interface TicketStore {
   create(ticket: ContactTicketRecord): Promise<void>;
   get(referenceId: string): Promise<ContactTicketRecord | null>;
+  /** Every stored ticket, newest first by `createdAt`. */
+  list(): Promise<ContactTicketRecord[]>;
   update(referenceId: string, patch: TicketPatch): Promise<ContactTicketRecord | null>;
 }
 
@@ -144,6 +146,17 @@ export function createFirestoreTicketStore(
       const snapshot = await tickets.doc(referenceId).get();
       if (!snapshot.exists) return null;
       return parseTicketRecord(snapshot.data());
+    },
+
+    async list() {
+      // Tickets are low-volume, so one collection read plus an in-memory sort
+      // is simpler than maintaining composite indexes. Malformed documents
+      // are skipped rather than breaking the whole admin list.
+      const snapshot = await tickets.get();
+      return snapshot.docs
+        .map((doc) => parseTicketRecord(doc.data()))
+        .filter((record): record is ContactTicketRecord => record !== null)
+        .sort((a, b) => b.createdAt - a.createdAt);
     },
 
     async update(referenceId, patch) {

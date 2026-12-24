@@ -56,6 +56,12 @@ class MemoryTicketStore implements TicketStore {
     return ticket ? { ...ticket } : null;
   }
 
+  async list(): Promise<ContactTicketRecord[]> {
+    return [...this.tickets.values()]
+      .map((ticket) => ({ ...ticket }))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+
   async update(
     referenceId: string,
     patch: TicketPatch
@@ -250,6 +256,154 @@ describe("GET /api/contact/track", () => {
 
     expect(response.status).toBe(503);
     expect(body.error).toMatch(/isn't available right now/i);
+  });
+});
+
+function listRequest(auth?: string | null): Request {
+  const headers: Record<string, string> = { "x-forwarded-for": "203.0.113.9" };
+  if (typeof auth === "string") headers.authorization = auth;
+  return new Request("http://localhost/api/contact/track?all=true", {
+    method: "GET",
+    headers,
+  });
+}
+
+describe("GET /api/contact/track?all=true", () => {
+  const older: ContactTicketRecord = {
+    ...stored,
+    referenceId: "VX-111111",
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  };
+  const middle: ContactTicketRecord = {
+    ...stored,
+    referenceId: "VX-222222",
+    status: "In Progress",
+    createdAt: CREATED_AT + 1_000,
+    updatedAt: UPDATED_AT,
+    adminNote: "Looking into this now.",
+  };
+  const newer: ContactTicketRecord = {
+    ...stored,
+    referenceId: "VX-333333",
+    status: "Replied",
+    createdAt: CREATED_AT + 2_000,
+    updatedAt: UPDATED_AT + 1_000,
+    adminNote: "Fixed and deployed.",
+  };
+
+  it("returns 503 when ADMIN_API_KEY is not configured", async () => {
+    delete process.env.ADMIN_API_KEY;
+
+    const response = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: expect.stringMatching(/isn't configured/i),
+    });
+    expect(getStoreMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects missing or invalid bearer tokens without reading tickets", async () => {
+    for (const auth of [undefined, "", "Bearer wrong-key", `Basic ${ADMIN_KEY}`]) {
+      const response = await GET(listRequest(auth));
+      expect(response.status).toBe(401);
+      expect(response.headers.get("www-authenticate")).toBe("Bearer");
+      expect(await response.json()).toMatchObject({ error: "Unauthorized." });
+    }
+    expect(getStoreMock).not.toHaveBeenCalled();
+  });
+
+  it("returns every ticket newest first, limited to public fields", async () => {
+    // Insert out of order to prove the endpoint sorts independently of storage.
+    store = new MemoryTicketStore([middle, older, newer]);
+    getStoreMock.mockResolvedValue(store);
+
+    const response = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    const body = (await response.json()) as { tickets: Array<Record<string, unknown>> };
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(body.tickets.map((ticket) => ticket.referenceId)).toEqual([
+      "VX-333333",
+      "VX-222222",
+      "VX-111111",
+    ]);
+    expect(body.tickets[0]).toEqual({
+      referenceId: "VX-333333",
+      status: "Replied",
+      createdAt: new Date(CREATED_AT + 2_000).toISOString(),
+      updatedAt: new Date(UPDATED_AT + 1_000).toISOString(),
+      adminNote: "Fixed and deployed.",
+    });
+    expect(body.tickets[1]).toMatchObject({
+      status: "In Progress",
+      adminNote: "Looking into this now.",
+    });
+    expect(body.tickets[2]).toMatchObject({
+      referenceId: "VX-111111",
+      adminNote: "",
+    });
+    expect(Object.keys(body.tickets[2]).sort()).toEqual(
+      ["adminNote", "createdAt", "referenceId", "status", "updatedAt"].sort()
+    );
+
+    const serialised = JSON.stringify(body);
+    expect(serialised).not.toContain("Private summary");
+    expect(serialised).not.toContain("Security report");
+    expect(serialised).not.toContain("topic");
+    expect(serialised).not.toContain("email");
+  });
+
+  it("returns an empty list when there are no tickets yet", async () => {
+    store = new MemoryTicketStore([]);
+    getStoreMock.mockResolvedValue(store);
+
+    const response = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ tickets: [] });
+  });
+
+  it("does not treat other values of all as the admin list", async () => {
+    // all=1 falls through to the public lookup and still requires a ref.
+    const response = await GET(
+      new Request("http://localhost/api/contact/track?all=1", {
+        headers: { "x-forwarded-for": "203.0.113.9" },
+      })
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: expect.stringMatching(/VX-XXXXXX/),
+    });
+  });
+
+  it("returns 503 when ticket storage is unavailable or the list query fails", async () => {
+    getStoreMock.mockResolvedValueOnce(null);
+    const unconfigured = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    expect(unconfigured.status).toBe(503);
+
+    getStoreMock.mockResolvedValueOnce({
+      create: async () => {},
+      get: async () => null,
+      list: async () => {
+        throw new Error("firestore exploded: internal detail");
+      },
+      update: async () => null,
+    });
+    const failed = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    const body = (await failed.json()) as { error: string };
+    expect(failed.status).toBe(503);
+    expect(body.error).toMatch(/couldn't load tickets/i);
+    expect(body.error).not.toContain("firestore");
+    expect(body.error).not.toContain("internal detail");
+  });
+
+  it("rate-limits the admin list as well", async () => {
+    limitMock.mockResolvedValueOnce({ allowed: false, retryAfter: 9, remaining: 0 });
+
+    const response = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("9");
+    expect(getStoreMock).not.toHaveBeenCalled();
   });
 });
 

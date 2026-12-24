@@ -19,9 +19,10 @@ import {
  * Contact ticket tracking.
  *
  *   GET   /api/contact/track?ref=VX-XXXXXX   public status lookup
+ *   GET   /api/contact/track?all=true        admin list (Bearer ADMIN_API_KEY)
  *   PATCH /api/contact/track?ref=VX-XXXXXX   admin update (Bearer ADMIN_API_KEY)
  *
- * The public view is limited to the reference, status, timestamps and an
+ * The views here are limited to the reference, status, timestamps and an
  * optional short admin note. Names, emails and message bodies never leave
  * Firestore through this endpoint.
  */
@@ -32,6 +33,8 @@ export const dynamic = "force-dynamic";
 const MAX_BODY_BYTES = 4_096;
 const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60_000;
+const STORAGE_UNAVAILABLE =
+  "Ticket tracking isn't available right now. Please try again later.";
 
 function json(
   body: unknown,
@@ -75,12 +78,20 @@ function referenceFrom(
   return normaliseTicketReference(query ?? raw.ref ?? raw.referenceId);
 }
 
-async function loadStore(): Promise<TicketStore | null> {
-  const store = await getTicketStore();
-  if (!store) {
-    console.error("[contact/track] ticket storage is not configured");
+async function resolveStore(): Promise<TicketStore | null> {
+  try {
+    const store = await getTicketStore();
+    if (!store) {
+      console.error("[contact/track] ticket storage is not configured");
+    }
+    return store;
+  } catch (error) {
+    console.error(
+      "[contact/track] ticket storage failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    return null;
   }
-  return store;
 }
 
 function invalidReference(): NextResponse {
@@ -90,29 +101,61 @@ function invalidReference(): NextResponse {
   );
 }
 
+function unauthorized(): NextResponse {
+  return json({ error: "Unauthorized." }, 401, { "WWW-Authenticate": "Bearer" });
+}
+
+/**
+ * Admin-only list used by `/admin/tickets`. Validates the bearer key before
+ * reading anything from Firestore and returns only the public ticket fields.
+ */
+async function listAllTickets(req: Request): Promise<NextResponse> {
+  const adminKey = readAdminApiKey();
+  if (!adminKey) {
+    console.error("[contact/track] ADMIN_API_KEY is not configured");
+    return json({ error: "Admin ticket access isn't configured." }, 503);
+  }
+  if (!verifyAdminBearer(req.headers.get("authorization"), adminKey)) {
+    return unauthorized();
+  }
+
+  const store = await resolveStore();
+  if (!store) return json({ error: STORAGE_UNAVAILABLE }, 503);
+
+  try {
+    const records = await store.list();
+    // Newest first, regardless of the backing store's default ordering. The
+    // admin list always carries `adminNote` (empty string when there is none)
+    // so every row has the same shape; everything else stays stripped.
+    const tickets = [...records]
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((record) => ({ ...toPublicTicket(record), adminNote: record.adminNote }));
+    return json({ tickets }, 200);
+  } catch (error) {
+    console.error(
+      "[contact/track] list failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    return json(
+      { error: "Couldn't load tickets right now. Please try again in a moment." },
+      503
+    );
+  }
+}
+
 export async function GET(req: Request): Promise<NextResponse> {
   const limited = await enforceRateLimit(req);
   if (limited) return limited;
 
+  if (new URL(req.url).searchParams.get("all") === "true") {
+    return listAllTickets(req);
+  }
+
   const reference = referenceFrom(req);
   if (!reference) return invalidReference();
 
-  let store: TicketStore | null;
-  try {
-    store = await loadStore();
-  } catch (error) {
-    console.error(
-      "[contact/track] ticket storage failed:",
-      error instanceof Error ? error.message : "unknown error"
-    );
-    store = null;
-  }
-  if (!store) {
-    return json(
-      { error: "Ticket tracking isn't available right now. Please try again later." },
-      503
-    );
-  }
+  const store = await resolveStore();
+  if (!store) return json({ error: STORAGE_UNAVAILABLE }, 503);
 
   try {
     const record = await store.get(reference);
@@ -142,7 +185,7 @@ export async function PATCH(req: Request): Promise<NextResponse> {
     return json({ error: "Admin ticket updates aren't configured." }, 503);
   }
   if (!verifyAdminBearer(req.headers.get("authorization"), adminKey)) {
-    return json({ error: "Unauthorized." }, 401, { "WWW-Authenticate": "Bearer" });
+    return unauthorized();
   }
 
   let body: unknown;
@@ -169,22 +212,8 @@ export async function PATCH(req: Request): Promise<NextResponse> {
   const update = parseTicketUpdate(raw);
   if (!update.ok) return json({ error: update.error }, 400);
 
-  let store: TicketStore | null;
-  try {
-    store = await loadStore();
-  } catch (error) {
-    console.error(
-      "[contact/track] ticket storage failed:",
-      error instanceof Error ? error.message : "unknown error"
-    );
-    store = null;
-  }
-  if (!store) {
-    return json(
-      { error: "Ticket tracking isn't available right now. Please try again later." },
-      503
-    );
-  }
+  const store = await resolveStore();
+  if (!store) return json({ error: STORAGE_UNAVAILABLE }, 503);
 
   try {
     const record = await store.update(reference, update.value);

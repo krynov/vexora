@@ -68,6 +68,7 @@ beforeEach(() => {
   getTicketStoreMock.mockResolvedValue({
     create: ticketCreateMock,
     get: vi.fn(),
+    list: vi.fn(async () => []),
     update: vi.fn(),
   });
   limitMock.mockReset();

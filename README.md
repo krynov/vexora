@@ -48,7 +48,7 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
-| `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track` (admin ticket status updates) |
+| `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track`, `GET /api/contact/track?all=true` and the `/admin/tickets` dashboard |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits and contact messages |
 
 ## Bot verification (Cloudflare Turnstile)
@@ -152,6 +152,46 @@ curl -X PATCH "https://vexora-audit.vercel.app/api/contact/track?ref=VX-370689" 
 
 Valid `status` values are `Received`, `In Progress` and `Replied` (casing and
 extra spaces are normalised). The response is the updated public ticket.
+
+### Admin dashboard
+
+`/admin/tickets` is a private dashboard for triaging tickets without curl. It
+is marked `noindex` and its data is fetched only after the operator enters
+`ADMIN_API_KEY`. The key is kept in React state and `sessionStorage` for the
+current tab only (never in the client bundle, `localStorage` or a cookie), is
+validated by the server before any ticket is shown, and can be cleared with
+the **Lock** button.
+
+The dashboard lists every ticket newest first (with status counts and a manual
+Refresh), and each ticket card has a status dropdown, an optional public note
+input (max 320 characters; an empty note clears it) and a **Save** button that
+calls `PATCH /api/contact/track` and confirms immediately. The list comes from
+the admin-only endpoint:
+
+```bash
+curl "https://vexora-audit.vercel.app/api/contact/track?all=true" \
+  -H "Authorization: Bearer $ADMIN_API_KEY"
+```
+
+```json
+{
+  "tickets": [
+    {
+      "referenceId": "VX-370689",
+      "status": "In Progress",
+      "createdAt": "2026-12-24T10:00:00.000Z",
+      "updatedAt": "2026-12-24T10:05:00.000Z",
+      "adminNote": "Looking into this now."
+    }
+  ]
+}
+```
+
+`all=true` requires the same Bearer key as `PATCH` (503 when `ADMIN_API_KEY`
+is unset, 401 for a missing or wrong token) and returns only the public ticket
+fields, ordered by `createdAt` descending (with `adminNote` always present,
+empty when unset). Any other `all` value is ignored and the request falls back
+to the public `ref` lookup.
 
 ## Audit access and quota
 

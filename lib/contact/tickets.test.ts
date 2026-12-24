@@ -7,6 +7,7 @@ import {
   createFirestoreTicketStore,
   createTicketRecord,
   normaliseTicketReference,
+  parsePublicTicket,
   parseTicketRecord,
   parseTicketStatus,
   parseTicketUpdate,
@@ -52,6 +53,14 @@ function fakeFirestore() {
       return {
         doc(id: string) {
           return new FakeDocument(documents, `${name}/${id}`);
+        },
+        async get() {
+          const prefix = `${name}/`;
+          return {
+            docs: [...documents.entries()]
+              .filter(([path]) => path.startsWith(prefix))
+              .map(([, data]) => ({ data: () => ({ ...data }) })),
+          };
         },
       };
     },
@@ -222,6 +231,48 @@ describe("ticket records", () => {
       adminNote: "Fixed and deployed.",
     });
   });
+  it("parses API payloads into the public view and drops extra fields", () => {
+    const payload = {
+      referenceId: "vx-370689",
+      status: "In Progress",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      updatedAt: "2026-12-24T10:05:00.000Z",
+      adminNote: "Looking into this now.",
+      summary: "must be ignored",
+      email: "ada@example.com",
+    };
+    const ticket = parsePublicTicket(payload);
+    expect(ticket).toEqual({
+      referenceId: "VX-370689",
+      status: "In Progress",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      updatedAt: "2026-12-24T10:05:00.000Z",
+      adminNote: "Looking into this now.",
+    });
+    expect(JSON.stringify(ticket)).not.toContain("ada@example.com");
+    expect(JSON.stringify(ticket)).not.toContain("must be ignored");
+
+    expect(parsePublicTicket({ ...payload, adminNote: "" })).not.toHaveProperty(
+      "adminNote"
+    );
+  });
+
+  it("rejects malformed API payloads", () => {
+    const valid = {
+      referenceId: "VX-370689",
+      status: "Received",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      updatedAt: "2026-12-24T10:00:00.000Z",
+    };
+    expect(parsePublicTicket(null)).toBeNull();
+    expect(parsePublicTicket([])).toBeNull();
+    expect(parsePublicTicket("ticket")).toBeNull();
+    expect(parsePublicTicket({ ...valid, referenceId: "nope" })).toBeNull();
+    expect(parsePublicTicket({ ...valid, status: "Closed" })).toBeNull();
+    expect(parsePublicTicket({ ...valid, createdAt: 123 })).toBeNull();
+    expect(parsePublicTicket({ ...valid, updatedAt: "not-a-date" })).toBeNull();
+    expect(parsePublicTicket({ ...valid, adminNote: 42 })).toEqual(valid);
+  });
 });
 
 describe("createFirestoreTicketStore", () => {
@@ -265,6 +316,50 @@ describe("createFirestoreTicketStore", () => {
       adminNote: "Looking into this now.",
     });
     expect(documents.get("contactTickets/VX-370689")).toEqual(progressed);
+  });
+
+  it("lists every stored ticket newest first and skips malformed documents", async () => {
+    const { db, documents } = fakeFirestore();
+    const store = createFirestoreTicketStore(db);
+
+    expect(await store.list()).toEqual([]);
+
+    const older: ContactTicketRecord = {
+      ...base,
+      referenceId: "VX-111111",
+      createdAt: 1_800_000_000_000,
+      updatedAt: 1_800_000_000_000,
+    };
+    const middle: ContactTicketRecord = {
+      ...base,
+      referenceId: "VX-222222",
+      status: "In Progress",
+      createdAt: 1_800_000_500_000,
+      updatedAt: 1_800_000_600_000,
+    };
+    const newer: ContactTicketRecord = {
+      ...base,
+      referenceId: "VX-333333",
+      status: "Replied",
+      createdAt: 1_800_001_000_000,
+      updatedAt: 1_800_001_100_000,
+      adminNote: "Sorted.",
+    };
+
+    documents.set("contactTickets/VX-111111", { ...older });
+    documents.set("contactTickets/VX-222222", { ...middle });
+    documents.set("contactTickets/VX-333333", { ...newer });
+    documents.set("contactTickets/VX-BROKEN", { ...base, referenceId: "nope" });
+
+    expect(await store.list()).toEqual([newer, middle, older]);
+  });
+
+  it("returns an empty list when the collection is empty", async () => {
+    const { db, documents } = fakeFirestore();
+    const store = createFirestoreTicketStore(db);
+    documents.set("otherCollection/VX-111111", { ...base });
+
+    expect(await store.list()).toEqual([]);
   });
 
   it("keeps an existing note when the patch omits it and clears it on empty string", async () => {

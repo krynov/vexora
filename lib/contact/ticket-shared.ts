@@ -35,6 +35,35 @@ export function isTicketStatus(value: unknown): value is TicketStatus {
   );
 }
 
+/** Validate an API payload and keep only the public ticket fields. */
+export function parsePublicTicket(value: unknown): PublicTicket | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const data = value as Record<string, unknown>;
+
+  const referenceId = normaliseTicketReference(data.referenceId);
+  if (!referenceId || !isTicketStatus(data.status)) return null;
+  if (typeof data.createdAt !== "string" || typeof data.updatedAt !== "string") {
+    return null;
+  }
+  if (
+    Number.isNaN(Date.parse(data.createdAt)) ||
+    Number.isNaN(Date.parse(data.updatedAt))
+  ) {
+    return null;
+  }
+
+  const ticket: PublicTicket = {
+    referenceId,
+    status: data.status,
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+  if (typeof data.adminNote === "string" && data.adminNote) {
+    ticket.adminNote = data.adminNote;
+  }
+  return ticket;
+}
+
 const STATUS_BY_KEY = new Map<string, TicketStatus>(
   TICKET_STATUSES.map((status) => [status.toLowerCase(), status])
 );
