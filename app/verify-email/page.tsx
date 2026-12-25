@@ -99,8 +99,9 @@ function VerifyEmailContent() {
               Free plan quota
             </p>
             <p className="mt-1.5 text-sm text-slate-300">
-              5 free audits per verified account. After the fifth scan a strict 24-hour cooldown
-              starts, enforced on the server and shared across devices.
+              2 free audits per verified account every UTC day. Your daily allowance resets at
+              00:00 UTC and is enforced on the server and shared across devices, web audits,
+              battles and the Developer API.
             </p>
           </div>
 

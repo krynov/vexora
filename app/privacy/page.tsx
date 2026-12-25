@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         </Link>
 
         <h1 className="mt-8 text-3xl font-bold tracking-tight text-white sm:text-4xl">Privacy</h1>
-        <p className="mt-2 text-sm text-slate-500">Last updated 7 December 2026</p>
+        <p className="mt-2 text-sm text-slate-500">Last updated 26 December 2026</p>
 
         <div className="mt-8 space-y-7 text-sm leading-relaxed text-slate-400">
           <section>
@@ -61,9 +61,12 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-semibold text-white">Accounts and payments</h2>
             <p className="mt-2">
-              Paid billing is not active. Pricing shows a waitlist until checkout is configured. If
-              you join the waitlist, we only use the details you choose to share to reply about
-              access.
+              Each account stores its current plan, plan expiry and billing source in Cloud
+              Firestore so entitlements can be enforced server-side. Paid checkout and crypto
+              rails are processed by third-party payment providers; local / PK transfers are
+              arranged and recorded manually by our team. We do not store full card details on our
+              servers. Contact details you send through the contact form are used only to reply
+              about your request or upgrade.
             </p>
           </section>
 
@@ -71,7 +74,8 @@ export default function PrivacyPage() {
             <h2 className="text-lg font-semibold text-white">Third parties</h2>
             <p className="mt-2">
               The site is hosted on Vercel. Google Firebase provides authentication and Cloud
-              Firestore storage for accounts and saved reports, and a Redis provider may process
+              Firestore storage for accounts, plans and saved reports. Lemon Squeezy and any
+              configured crypto checkout provider process payments, and Upstash Redis may process
               rate-limit counters when configured. We do not include advertising trackers or
               third-party analytics scripts in the product.
             </p>

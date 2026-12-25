@@ -4,15 +4,30 @@ import { ArrowLeft, ArrowUpRight, Mail, MessageCircle, ShieldAlert } from "lucid
 import { ContactForm } from "@/components/contact-form";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
+import {
+  initialContactTopic,
+  parseContactUpgradeQuery,
+} from "@/lib/contact/upgrade";
 import { githubUrl, supportEmail } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Send a bug report, security note, or Pro question straight to the Vexora inbox.",
+  description:
+    "Send a bug report, security note, or plan upgrade request straight to the Vexora inbox.",
   alternates: { canonical: "/contact" },
 };
 
-export default function ContactPage() {
+type ContactSearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function ContactPage({
+  searchParams,
+}: {
+  searchParams: ContactSearchParams;
+}) {
+  const params = await searchParams;
+  const upgrade = parseContactUpgradeQuery(params);
+  const initialTopic = initialContactTopic(params);
+
   return (
     <div className="min-h-screen bg-[#07090e] text-slate-100">
       <SiteNav />
@@ -37,7 +52,21 @@ export default function ContactPage() {
           Send a message straight to our inbox. We read every one and reply by email.
         </p>
 
-        <ContactForm supportEmail={supportEmail} />
+        <ContactForm
+          supportEmail={supportEmail}
+          initialTopic={initialTopic}
+          upgrade={
+            upgrade
+              ? {
+                  plan: upgrade.plan,
+                  planName: upgrade.planName,
+                  priceLabel: upgrade.priceLabel,
+                  methodLabel: upgrade.methodLabel,
+                  defaultMessage: upgrade.defaultMessage,
+                }
+              : null
+          }
+        />
 
         <div className="mt-8 flex items-start gap-2.5 rounded-xl border border-white/10 bg-zinc-900/50 px-4 py-3 backdrop-blur-xl">
           <ShieldAlert size={15} className="mt-0.5 shrink-0 text-slate-500" />

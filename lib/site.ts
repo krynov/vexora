@@ -28,8 +28,8 @@ export const supportIssueUrl = `${githubUrl}/issues/new`;
 export const supportIssueChooserUrl = `${supportIssueUrl}/choose`;
 
 /**
- * Pro stays a waitlist until a real checkout is configured. The waitlist is a
- * prefilled GitHub issue rather than a fake email address.
+ * Legacy waitlist link kept for compatibility. Pricing now routes upgrades
+ * through `getCheckoutLinks` in `@/lib/plans/config`.
  */
 export const proWaitlistHref = `${supportIssueUrl}?title=${encodeURIComponent(
   "Vexora Pro waitlist"

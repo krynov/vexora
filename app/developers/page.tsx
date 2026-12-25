@@ -17,7 +17,7 @@ import { siteUrl } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Vexora API — audit any site from your code",
   description:
-    "Run Vexora's real-time website audit from CI, a CLI or your app. Bearer-key auth, structured JSON results, 60 requests per minute per key.",
+    "Run Vexora's real-time website audit from CI, a CLI or your app. Bearer-key auth, structured JSON results and plan-based rate limits (10/30/60 requests per minute).",
   alternates: { canonical: "/developers" },
 };
 
@@ -59,7 +59,12 @@ const ENDPOINTS = [
 const ERRORS = [
   { code: "401", meaning: "Missing, invalid or revoked API key." },
   { code: "400", meaning: "The URL is missing, too long, or not a public http(s) URL." },
-  { code: "429", meaning: "Rate limit reached — wait Retry-After seconds, then try again." },
+  {
+    code: "402",
+    meaning:
+      "Daily audit allowance spent (Free 2, Growth 5, Pro 8 per UTC day). The body includes plan, limit, remaining, retryAfter and resetAt — upgrade at /pricing.",
+  },
+  { code: "429", meaning: "Burst rate limit reached — wait Retry-After seconds, then try again." },
   { code: "502", meaning: "The target site couldn't be fetched. It may be offline." },
   { code: "503", meaning: "The API isn't enabled on this deployment (Admin SDK missing)." },
 ];
@@ -196,18 +201,24 @@ export default function DevelopersPage() {
               Rate limits
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              <span className="font-semibold text-slate-200">60 requests/minute</span> and{" "}
-              <span className="font-semibold text-slate-200">200 audits/day</span> per API key.
-              Requests without a valid key, and the session-only key management endpoints, are
-              limited to <span className="font-semibold text-slate-200">30 requests/minute per IP</span>.
-              A blocked request returns <code className="text-xs">429 Too Many Requests</code>.
+              Per-key burst limits follow your plan:{" "}
+              <span className="font-semibold text-slate-200">Free 10</span>,{" "}
+              <span className="font-semibold text-slate-200">Growth 30</span> and{" "}
+              <span className="font-semibold text-slate-200">Pro 60 requests/minute</span>. Scans
+              share your account&apos;s daily audit allowance (Free 2, Growth 5, Pro 8 per UTC day,
+              reset at 00:00 UTC). Requests without a valid key, and the session-only key
+              management endpoints, are limited to{" "}
+              <span className="font-semibold text-slate-200">30 requests/minute per IP</span>. A
+              blocked burst returns <code className="text-xs">429 Too Many Requests</code>; an
+              exhausted daily allowance returns <code className="text-xs">402</code> with{" "}
+              <code className="text-xs">code: &quot;audit_quota_exceeded&quot;</code>.
             </p>
             <ul className="mt-3 space-y-1.5 text-xs text-slate-400">
-              <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Limit</code> — allowed requests in the window</li>
+              <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Limit</code> — allowed requests in the burst window</li>
               <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Remaining</code> — requests left in this window</li>
               <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Reset</code> — Unix time (seconds) when the window resets</li>
-              <li><code className="rounded bg-black/40 px-1 py-0.5">Retry-After</code> — seconds to wait; sent on every 429</li>
-              <li><code className="rounded bg-black/40 px-1 py-0.5 break-words">X-RateLimit-Daily-Limit</code>, <code className="rounded bg-black/40 px-1 py-0.5 break-words">-Remaining</code>, <code className="rounded bg-black/40 px-1 py-0.5 break-words">-Reset</code> — daily scan cap on <code>POST /api/v1/audits</code></li>
+              <li><code className="rounded bg-black/40 px-1 py-0.5">Retry-After</code> — seconds to wait; sent on 429 and quota 402</li>
+              <li><code className="rounded bg-black/40 px-1 py-0.5 break-words">X-RateLimit-Daily-Limit</code>, <code className="rounded bg-black/40 px-1 py-0.5 break-words">-Remaining</code>, <code className="rounded bg-black/40 px-1 py-0.5 break-words">-Reset</code> — daily scan allowance on <code>POST /api/v1/audits</code>, mirrored in <code>X-Audit-Quota-*</code></li>
             </ul>
             <p className="mt-3 text-xs leading-relaxed text-slate-500">
               Successful and error responses include the standard rate-limit headers. Limits are

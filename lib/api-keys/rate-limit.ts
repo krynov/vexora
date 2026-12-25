@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
 import { Redis } from "@upstash/redis";
+import {
+  apiRateLimitForPlan,
+  dailyAuditLimit,
+  normalizePlanId,
+  type PlanId,
+} from "@/lib/plans/config";
 
 /**
  * Rate limits for the developer API.
@@ -7,9 +13,9 @@ import { Redis } from "@upstash/redis";
  * The public API is authenticated with an API key rather than a browser
  * session, so it has its own limiter:
  *
- * - Per API key: 60 requests per 60s burst window, plus a 200 audits/day cap
- *   for scan-heavy `POST /api/v1/audits` so a leaked key cannot run unbounded
- *   paid work.
+ * - Per API key: plan-based requests per 60s burst window (free 10/min,
+ *   growth 30/min, pro 60/min). The daily audit allowance (2/5/8) is enforced
+ *   separately by the shared per-account audit quota on POST /api/v1/audits.
  * - Per IP fallback: 30 requests per 60s for calls that have no valid API key
  *   (missing/invalid/revoked keys) and for the session-authenticated key
  *   management endpoints (`/api/v1/keys`). This slows down key guessing and
@@ -25,9 +31,11 @@ import { Redis } from "@upstash/redis";
  * instances can reset a bucket and each instance has its own budget.
  */
 
-export const API_RATE_LIMIT = 60;
+/** Highest plan burst limit; use `apiRateLimitForPlan(plan)` for enforcement. */
+export const API_RATE_LIMIT = apiRateLimitForPlan("pro");
 export const API_RATE_WINDOW_SECONDS = 60;
-export const API_DAILY_LIMIT = 200;
+/** Highest plan daily audit limit (legacy export); enforcement shares quota.ts. */
+export const API_DAILY_LIMIT = dailyAuditLimit("pro");
 export const API_DAILY_WINDOW_SECONDS = 86_400;
 export const API_IP_RATE_LIMIT = 30;
 export const API_IP_WINDOW_SECONDS = 60;
@@ -199,14 +207,25 @@ async function consumeCounter(
   return result(window.count, limit, window.count > limit ? retryAfter : 0, reset);
 }
 
-/** Short burst window: 60 requests per minute per API key. */
-export async function consumeApiRateLimit(keyId: string): Promise<ApiRateLimit> {
-  return consumeCounter(`api:ratelimit:${keyId}`, API_RATE_LIMIT, API_RATE_WINDOW_SECONDS);
+/** Short burst window: plan-based requests per minute per API key. */
+export async function consumeApiRateLimit(
+  keyId: string,
+  plan: PlanId | string = "free"
+): Promise<ApiRateLimit> {
+  const limit = apiRateLimitForPlan(normalizePlanId(plan));
+  return consumeCounter(`api:ratelimit:${keyId}`, limit, API_RATE_WINDOW_SECONDS);
 }
 
-/** Daily scan cap: 200 audits per API key per day. */
-export async function consumeApiDailyQuota(keyId: string): Promise<ApiRateLimit> {
-  return consumeCounter(`api:daily:${keyId}`, API_DAILY_LIMIT, API_DAILY_WINDOW_SECONDS);
+/**
+ * Legacy per-key daily counter. Public audit scans now share the account's
+ * plan daily quota via `consumeAuditQuota` in `lib/audit/quota.ts`.
+ */
+export async function consumeApiDailyQuota(
+  keyId: string,
+  plan: PlanId | string = "free"
+): Promise<ApiRateLimit> {
+  const limit = dailyAuditLimit(normalizePlanId(plan));
+  return consumeCounter(`api:daily:${keyId}`, limit, API_DAILY_WINDOW_SECONDS);
 }
 
 function ipBucket(ip: string): string {

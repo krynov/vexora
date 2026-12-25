@@ -20,8 +20,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { AuditLauncher } from "@/components/audit-launcher";
 import { CompetitorCta } from "@/components/competitor-cta";
 import { CompetitorShowcase } from "@/components/competitor-showcase";
-import { LockedProTools } from "@/components/locked-pro-tools";
-import { proWaitlistHref } from "@/lib/site";
+import { PlanTools } from "@/components/plan-tools";
+import { getCheckoutLinks, PLANS } from "@/lib/plans/config";
 
 const STATS = [
   { value: "20", label: "check categories" },
@@ -85,38 +85,8 @@ const SAMPLE_METRICS = [
   { label: "Accessibility", value: 88, tone: "amber" },
 ];
 
-const PLANS = [
-  {
-    name: "Community",
-    price: "$0",
-    cadence: "forever",
-    blurb: "For side projects and first launches.",
-    features: [
-      "5 free audits, then a 24h cooldown",
-      "400 live checks",
-      "PDF, JSON & Markdown export",
-      "Saved reports synced to your account",
-    ],
-    cta: "Start for free",
-    href: "/sign-up",
-    highlight: false,
-  },
-  {
-    name: "Pro",
-    price: "$19",
-    cadence: "at launch",
-    blurb: "For teams auditing every release.",
-    features: [
-      "Unlimited audits",
-      "Priority scan queue",
-      "Shareable report links",
-      "Team seats",
-    ],
-    cta: "Join the waitlist",
-    href: proWaitlistHref,
-    highlight: true,
-  },
-];
+const GROWTH_CHECKOUT = getCheckoutLinks("growth");
+const PRO_CHECKOUT = getCheckoutLinks("pro");
 
 const FAQ = [
   {
@@ -133,7 +103,7 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever: sign in, verify your email, and run 5 audits. After the fifth scan a strict 24-hour cooldown starts, enforced server-side per account. Pro is a waitlist until billing opens.",
+    a: "Free is $0 with 2 audits per day, Growth is $5/month with 5 audits per day, and Pro is $15/month with 8 audits per day. Each payment gives 30 days of access and paid plans downgrade automatically at expiry. Daily limits reset at 00:00 UTC and are enforced server-side per account across web audits and the Developer API.",
   },
 ];
 
@@ -265,25 +235,26 @@ export default function HomePage() {
       {/* COMPETITOR SHOWCASE */}
       <CompetitorShowcase />
 
-      {/* LOCKED PRO CONTROLS */}
+      {/* PLAN TOOLS */}
       <section className="border-t border-white/5 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300">
               <Lock size={13} className="text-amber-400" />
-              Advanced controls — locked
+              More on Growth &amp; Pro
             </span>
             <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Competitor VS Battle is live. Crawling and scheduling are locked.
+              Built for teams shipping more sites, more often.
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Verified accounts can put their site against one competitor right now. Full-site
-              crawl, scheduled audits and advanced scan options stay locked until Pro launches —
-              locked controls never start a scan, navigate or charge.
+              Every plan runs the full audit engine. Paid plans add more daily scans, Developer
+              API access, competitor battles, priority queues and — on Pro — bulk audits with CSV
+              export. Every payment gives 30 days of access and downgrades to Free automatically
+              at expiry.
             </p>
           </div>
           <div className="mt-7">
-            <LockedProTools compact />
+            <PlanTools />
           </div>
         </div>
       </section>
@@ -428,53 +399,84 @@ export default function HomePage() {
               Start free. Upgrade when you ship more.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-400">
-              Same engine on every plan. Pro opens at launch.
+              Same engine on every plan. Free forever, Growth at $5/mo, Pro at $15/mo.
             </p>
           </div>
 
-          <div className="mx-auto mt-12 grid max-w-4xl gap-4 md:grid-cols-2">
-            {PLANS.map((plan) => (
-              <div
-                key={plan.name}
-                className={`ux-lift relative rounded-2xl border p-7 ${
-                  plan.highlight
-                    ? "border-amber-400/40 bg-gradient-to-b from-amber-400/[0.08] to-transparent"
-                    : "border-white/10 bg-white/[0.02] hover:border-white/20"
-                }`}
-              >
-                {plan.highlight && (
-                  <span className="absolute -top-3 right-6 rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0A0E14]">
-                    Waitlist
-                  </span>
-                )}
-                <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
-                <p className="mt-1 text-sm text-slate-400">{plan.blurb}</p>
-                <div className="mt-5 flex items-baseline gap-1.5">
-                  <span className="text-4xl font-black text-white">{plan.price}</span>
-                  <span className="text-sm text-slate-400">/ {plan.cadence}</span>
-                </div>
-                <ul className="mt-6 space-y-2.5">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5 text-sm text-slate-300">
-                      <Check size={16} className="mt-0.5 shrink-0 text-emerald-400" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  href={plan.href}
-                  className={`ux-press group mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold ${
-                    plan.highlight
-                      ? "bg-amber-400 text-[#0A0E14] hover:bg-amber-300"
-                      : "border border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]"
+          <div className="mx-auto mt-12 grid max-w-6xl items-stretch gap-5 md:grid-cols-3">
+            {PLANS.map((plan) => {
+              const highlight = plan.popular;
+              const paid = plan.id !== "free";
+              const checkout =
+                plan.id === "growth"
+                  ? GROWTH_CHECKOUT
+                  : plan.id === "pro"
+                    ? PRO_CHECKOUT
+                    : null;
+              const href = paid && checkout ? checkout.primaryHref : "/sign-up";
+              const external = Boolean(paid && checkout?.primaryExternal);
+              return (
+                <div
+                  key={plan.id}
+                  className={`relative flex min-w-0 flex-col rounded-2xl border p-7 ${
+                    highlight
+                      ? "border-amber-400/40 bg-gradient-to-b from-amber-400/[0.08] to-transparent"
+                      : "border-white/10 bg-white/[0.02] hover:border-white/20"
                   }`}
                 >
-                  {plan.cta}
-                  <ArrowRight size={15} className="ux-arrow" />
-                </Link>
-              </div>
-            ))}
+                  {highlight && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#0A0E14]">
+                      Most popular
+                    </span>
+                  )}
+                  <h3 className="text-lg font-semibold text-white">{plan.name}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-400">{plan.tagline}</p>
+                  <div className="mt-5 flex items-baseline gap-1.5">
+                    <span className="text-4xl font-black text-white">{plan.priceLabel}</span>
+                    <span className="text-sm text-slate-400">
+                      {plan.id === "free" ? plan.cadence : `${plan.cadence} · 30 days`}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs font-medium text-amber-200/80">
+                    {plan.auditsPerDay} audits per day
+                    {paid ? ` · API ${plan.apiRequestsPerMinute} req/min` : ""}
+                  </p>
+                  <ul className="mt-6 flex-1 space-y-2.5">
+                    {plan.features.slice(0, 5).map((feature) => (
+                      <li key={feature} className="flex min-w-0 items-start gap-2.5 text-sm text-slate-300">
+                        <Check size={16} className="mt-0.5 shrink-0 text-emerald-400" />
+                        <span className="min-w-0 break-words">{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    href={href}
+                    {...(external ? { target: "_blank", rel: "noreferrer noopener" } : {})}
+                    className={`ux-press group mt-7 inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold ${
+                      highlight
+                        ? "bg-amber-400 text-[#0A0E14] hover:bg-amber-300"
+                        : "border border-white/10 bg-white/[0.03] text-white hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    {paid ? "Upgrade now" : "Start free"}
+                    <ArrowRight size={15} className="ux-arrow" />
+                  </Link>
+                </div>
+              );
+            })}
           </div>
+
+          <p className="mt-8 text-center text-sm text-slate-400">
+            Crypto and local / PK transfers are arranged through{" "}
+            <Link href="/contact?topic=upgrade&plan=growth&method=crypto" className="text-amber-300 hover:text-amber-200">
+              contact
+            </Link>
+            .{" "}
+            <Link href="/pricing" className="font-medium text-amber-300 hover:text-amber-200">
+              Compare all plans
+            </Link>
+            .
+          </p>
         </div>
       </section>
 
@@ -517,7 +519,8 @@ export default function HomePage() {
               Find out what your site is hiding.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              Five free audits, then a 24-hour cooldown. Real findings, ready-to-ship fixes.
+              Two free audits every day — 5 a day on Growth, 8 a day on Pro. Real findings,
+              ready-to-ship fixes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link

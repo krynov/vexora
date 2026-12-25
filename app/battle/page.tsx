@@ -61,6 +61,8 @@ function BattleContent() {
   const [error, setError] = useState("");
   const [battle, setBattle] = useState<BattleResponse | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [quotaLimit, setQuotaLimit] = useState<number | null>(null);
+  const [quotaBlocked, setQuotaBlocked] = useState(false);
   const [scanTargets, setScanTargets] = useState<string[]>([]);
   const captchaEnabled = isTurnstileEnabled();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -112,6 +114,8 @@ function BattleContent() {
     }
 
     setLoading(true);
+    setError("");
+    setQuotaBlocked(false);
     setBattle(null);
     setScanTargets([yours, competitor]);
     const next = `/battle?url=${encodeURIComponent(yours)}`;
@@ -135,6 +139,13 @@ function BattleContent() {
       const remainingHeader = response.headers.get("X-Audit-Quota-Remaining");
       if (remainingHeader !== null && !Number.isNaN(Number(remainingHeader))) {
         setRemaining(Number(remainingHeader));
+      }
+      const limitHeader = response.headers.get("X-Audit-Quota-Limit");
+      if (limitHeader !== null && !Number.isNaN(Number(limitHeader))) {
+        setQuotaLimit(Number(limitHeader));
+      }
+      if (response.status === 402) {
+        setQuotaBlocked(true);
       }
 
       if (response.status === 401) {
@@ -206,7 +217,8 @@ function BattleContent() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
             Both sites run through the same read-only engine and the same security guards. A battle
-            uses one scan from your 5-per-24h account quota.
+            uses one scan from your daily account allowance (2/day on Free, 5/day on Growth, 8/day
+            on Pro, shared with web audits and the Developer API).
           </p>
 
           {locked ? (
@@ -354,15 +366,24 @@ function BattleContent() {
                   </button>
                   <p className="text-xs text-slate-500">
                     {remaining !== null
-                      ? `${remaining} of 5 scans left in this 24-hour window.`
+                      ? `${remaining} of ${quotaLimit ?? "?"} daily scans left today (resets 00:00 UTC).`
                       : "Read-only scans. No login, no writes to either site."}
                   </p>
                 </div>
 
                 {error && (
-                  <p role="alert" className="mt-3 text-sm text-rose-400">
-                    {error}
-                  </p>
+                  <div role="alert" className="mt-3 space-y-2">
+                    <p className="text-sm text-rose-400">{error}</p>
+                    {quotaBlocked && (
+                      <Link
+                        href="/pricing"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200"
+                      >
+                        Compare plans for more daily audits
+                        <ArrowRight size={13} />
+                      </Link>
+                    )}
+                  </div>
                 )}
               </form>
 

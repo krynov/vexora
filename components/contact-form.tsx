@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  CreditCard,
   Loader2,
   Mail,
   MessageCircle,
@@ -27,9 +28,19 @@ import {
   type ContactTopicId,
 } from "@/lib/contact/message";
 
+interface UpgradeContextProp {
+  plan: "growth" | "pro";
+  planName: string;
+  priceLabel: string;
+  methodLabel: string;
+  defaultMessage: string;
+}
+
 interface ContactFormProps {
   /** Monitored inbox shown in the copyable badge, when configured. */
   supportEmail: string;
+  initialTopic?: ContactTopicId;
+  upgrade?: UpgradeContextProp | null;
 }
 
 type DeliveryState =
@@ -41,6 +52,7 @@ type DeliveryState =
 const TOPIC_ICONS: Record<ContactTopicId, typeof Bug> = {
   bug: Bug,
   security: ShieldAlert,
+  upgrade: CreditCard,
   pro: Sparkles,
   general: MessageCircle,
 };
@@ -48,11 +60,15 @@ const TOPIC_ICONS: Record<ContactTopicId, typeof Bug> = {
 const FIELD_CLASS =
   "w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2.5 text-sm text-white placeholder:text-slate-600 outline-none transition-colors focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20";
 
-export function ContactForm({ supportEmail }: ContactFormProps) {
+export function ContactForm({
+  supportEmail,
+  initialTopic,
+  upgrade,
+}: ContactFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [topic, setTopic] = useState<ContactTopicId>(DEFAULT_CONTACT_TOPIC);
-  const [message, setMessage] = useState("");
+  const [topic, setTopic] = useState<ContactTopicId>(initialTopic ?? DEFAULT_CONTACT_TOPIC);
+  const [message, setMessage] = useState(upgrade?.defaultMessage ?? "");
   const [auditUrl, setAuditUrl] = useState("");
   // Honeypot: hidden from humans and assistive tech; bots that fill it get a
   // harmless success and no email is sent.
@@ -190,8 +206,8 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
   function sendAnother() {
     setName("");
     setEmail("");
-    setTopic(DEFAULT_CONTACT_TOPIC);
-    setMessage("");
+    setTopic(initialTopic ?? DEFAULT_CONTACT_TOPIC);
+    setMessage(upgrade?.defaultMessage ?? "");
     setAuditUrl("");
     setCopiedRef(false);
     setState({ status: "idle" });
@@ -200,6 +216,18 @@ export function ContactForm({ supportEmail }: ContactFormProps) {
 
   return (
     <div className="ux-enter mt-8">
+      {upgrade && (
+        <div className="mb-5 rounded-xl border border-amber-400/25 bg-amber-400/[0.06] px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-300">
+            Upgrade request · {upgrade.planName} · {upgrade.priceLabel}/mo
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-amber-100/75">
+            {upgrade.methodLabel}. Send this message and we&apos;ll reply with payment
+            instructions and attach the plan to your account. Global checkout is also
+            available on the pricing page.
+          </p>
+        </div>
+      )}
       {supportEmail && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-zinc-900/70 px-4 py-3 shadow-xl shadow-black/20 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-3">

@@ -393,6 +393,7 @@ function AuditContent() {
   const [fetchError, setFetchError] = useState("");
   const [doneKey, setDoneKey] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [quotaLimit, setQuotaLimit] = useState<number | null>(null);
   const [retryAt, setRetryAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
 
@@ -490,9 +491,20 @@ function AuditContent() {
           if (remainingHeader !== null && !Number.isNaN(Number(remainingHeader))) {
             setRemaining(Number(remainingHeader));
           }
+          const limitHeader = res.headers.get("X-Audit-Quota-Limit");
+          if (limitHeader !== null && !Number.isNaN(Number(limitHeader))) {
+            setQuotaLimit(Number(limitHeader));
+          }
           if (!res.ok) {
-            const retryAfter = Number(res.headers.get("Retry-After") ?? 0);
-            if (res.status === 429 && retryAfter > 0) {
+            const headerRetryAfter = Number(res.headers.get("Retry-After") ?? 0);
+            const retryAfter =
+              headerRetryAfter > 0
+                ? headerRetryAfter
+                : typeof data.retryAfter === "number"
+                  ? data.retryAfter
+                  : 0;
+            // 402 is the plan's daily allowance; 429 is the short-window limiter.
+            if ((res.status === 429 || res.status === 402) && retryAfter > 0) {
               const resetAt = Date.now();
               setNow(resetAt);
               setRetryAt(resetAt + retryAfter * 1000);
@@ -730,8 +742,15 @@ function AuditContent() {
                     Next scan unlocks in {formatQuotaCountdown(retryIn)}
                   </p>
                   <p className="mt-2 text-xs text-slate-500">
-                    Your five free audits refresh 24 hours after the fifth scan.
+                    Your daily audit allowance refreshes at 00:00 UTC.
                   </p>
+                  <Link
+                    href="/pricing"
+                    className="ux-press group mt-4 inline-flex items-center gap-1.5 rounded-md border border-amber-400/25 bg-amber-400/[0.06] px-4 py-2 text-sm font-semibold text-amber-200 transition-colors hover:bg-amber-400/[0.12]"
+                  >
+                    See plans for more audits
+                    <ArrowRight size={15} className="ux-arrow" />
+                  </Link>
                 </div>
               ) : (
                 <Link
@@ -763,7 +782,7 @@ function AuditContent() {
                       {result.categories.reduce((sum, category) => sum + category.items.length, 0)}{" "}
                       checks run live
                       {remaining !== null
-                        ? ` · ${remaining} of 5 free scan${remaining === 1 ? "" : "s"} left before a 24-hour cooldown`
+                        ? ` · ${remaining} of ${quotaLimit ?? "?"} daily scans left today (resets 00:00 UTC)`
                         : ""}.
                     </p>
                     <ReportActions result={result} />

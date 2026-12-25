@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  API_IP_RATE_LIMIT,
-  API_RATE_LIMIT,
-} from "./rate-limit";
+import { API_IP_RATE_LIMIT } from "./rate-limit";
 
 const verifyApiKeyMock = vi.hoisted(() => vi.fn());
 const isAdminAvailableMock = vi.hoisted(() => vi.fn());
+const readUserPlanMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/plans/user-plan", () => ({
+  readUserPlan: readUserPlanMock,
+  getEffectivePlan: async (uid: string) => (await readUserPlanMock(uid)).effectivePlan,
+}));
 
 vi.mock("@/lib/api-keys/keys", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api-keys/keys")>();
@@ -45,6 +48,13 @@ beforeEach(() => {
   verifyApiKeyMock.mockReset();
   isAdminAvailableMock.mockReset();
   isAdminAvailableMock.mockReturnValue(true);
+  readUserPlanMock.mockReset();
+  readUserPlanMock.mockResolvedValue({
+    uid: "user-1",
+    effectivePlan: "free",
+    plan: "free",
+    expired: false,
+  });
 });
 
 afterEach(() => {
@@ -112,10 +122,11 @@ describe("authenticateDeveloperApi", () => {
     if (!result.ok) return;
 
     expect(result.key.keyId).toBe(VERIFIED_KEY.keyId);
-    expect(result.rate.limit).toBe(API_RATE_LIMIT);
-    expect(result.rate.remaining).toBe(API_RATE_LIMIT - 1);
-    expect(result.headers["X-RateLimit-Limit"]).toBe(String(API_RATE_LIMIT));
-    expect(result.headers["X-RateLimit-Remaining"]).toBe(String(API_RATE_LIMIT - 1));
+    expect(result.plan).toBe("free");
+    expect(result.rate.limit).toBe(10);
+    expect(result.rate.remaining).toBe(9);
+    expect(result.headers["X-RateLimit-Limit"]).toBe("10");
+    expect(result.headers["X-RateLimit-Remaining"]).toBe("9");
     expect(Number(result.headers["X-RateLimit-Reset"])).toBeGreaterThan(
       Math.floor(Date.now() / 1000)
     );
@@ -126,6 +137,48 @@ describe("authenticateDeveloperApi", () => {
     expect(after.response.headers.get("X-RateLimit-Remaining")).toBe(
       String(API_IP_RATE_LIMIT - 2)
     );
+  });
+
+  it.each([
+    ["growth", 30],
+    ["pro", 60],
+  ] as const)("uses the owner's %s plan burst limit", async (plan, limit) => {
+    readUserPlanMock.mockResolvedValue({
+      uid: VERIFIED_KEY.uid,
+      effectivePlan: plan,
+      plan,
+      expired: false,
+    });
+    verifyApiKeyMock.mockResolvedValue({
+      ...VERIFIED_KEY,
+      keyId: `plan-${plan}-${Date.now()}`,
+    });
+
+    const result = await authenticateDeveloperApi(
+      request(freshIp(), "vx_live_good_key")
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan).toBe(plan);
+    expect(result.rate.limit).toBe(limit);
+    expect(result.rate.remaining).toBe(limit - 1);
+    expect(result.headers["X-RateLimit-Limit"]).toBe(String(limit));
+  });
+
+  it("falls back to free when the plan lookup fails", async () => {
+    readUserPlanMock.mockRejectedValue(new Error("firestore down"));
+    verifyApiKeyMock.mockResolvedValue({
+      ...VERIFIED_KEY,
+      keyId: `plan-fail-${Date.now()}`,
+    });
+
+    const result = await authenticateDeveloperApi(
+      request(freshIp(), "vx_live_good_key")
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.plan).toBe("free");
+    expect(result.rate.limit).toBe(10);
   });
 
   it("returns 503 when key verification itself fails", async () => {

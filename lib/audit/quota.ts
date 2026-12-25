@@ -1,38 +1,71 @@
 import { Redis } from "@upstash/redis";
+import {
+  dailyAuditLimit,
+  DAY_MS,
+  normalizePlanId,
+  type PlanId,
+} from "@/lib/plans/config";
 import { formatQuotaWait } from "./quota-format";
 
 export { formatQuotaWait };
 
 /**
- * Free-plan audit quota for a verified account.
+ * Daily audit quota for a verified account.
  *
- * Five scans, then a strict 24-hour cooldown that starts the moment the fifth
- * scan is charged. The cooldown is deliberately anchored to the last allowed
- * scan (not a rolling window from the first scan), so the message is always
- * "come back in 24 hours" once the limit is hit instead of a confusing partial
- * countdown. The key is the provider's immutable user id, never an email or a
- * browser value.
+ * Limits are plan-based: free 2/day, growth 5/day, pro 8/day. The counter is
+ * keyed by the provider's immutable user id and the current UTC day, so web
+ * audits, battle scans and Developer API scans share one daily allowance and
+ * reset cleanly at 00:00 UTC. The reset timestamp is returned in headers and
+ * structured 402 bodies.
  *
  * When Upstash Redis is configured the counter is shared across every
  * serverless instance and incremented atomically. Without it an in-memory
  * fallback is used (per instance, documented residual risk).
  */
-export const AUDIT_QUOTA_LIMIT = 5;
-export const AUDIT_QUOTA_WINDOW_MS = 24 * 60 * 60 * 1_000;
-const BLOCK_TTL_SECONDS = Math.ceil(AUDIT_QUOTA_WINDOW_MS / 1_000);
-// Keep the counter a little longer than the block so a stale counter can never
-// outlive its cooldown and silently deny the next cycle.
-const COUNTER_TTL_SECONDS = BLOCK_TTL_SECONDS + 3_600;
+
+/** Default (free-plan) daily limit kept as a convenience export. */
+export const AUDIT_QUOTA_LIMIT = dailyAuditLimit("free");
+export const AUDIT_QUOTA_WINDOW_MS = DAY_MS;
+const QUOTA_BUFFER_SECONDS = 3_600;
 
 export interface AuditQuota {
   allowed: boolean;
+  plan: PlanId;
   limit: number;
   remaining: number;
+  used: number;
+  /** Seconds until the next UTC-day reset; positive on denial, 0 when allowed. */
   retryAfter: number;
+  /** Unix timestamp in seconds when the daily quota resets. */
+  resetAt: number;
 }
 
 export function quotaKey(uid: string): string {
   return `audit:quota:${uid}`;
+}
+
+export function quotaDayKey(uid: string, now: number): string {
+  return `${quotaKey(uid)}:${new Date(now).toISOString().slice(0, 10)}`;
+}
+
+export function quotaWindow(now: number): {
+  dayKey: string;
+  resetAtMs: number;
+  resetAt: number;
+  retryAfter: number;
+} {
+  const date = new Date(now);
+  const resetAtMs = Date.UTC(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate() + 1
+  );
+  return {
+    dayKey: date.toISOString().slice(0, 10),
+    resetAtMs,
+    resetAt: Math.ceil(resetAtMs / 1_000),
+    retryAfter: Math.max(1, Math.ceil((resetAtMs - now) / 1_000)),
+  };
 }
 
 export function auditQuotaHeaders(quota: AuditQuota): Record<string, string> {
@@ -40,38 +73,88 @@ export function auditQuotaHeaders(quota: AuditQuota): Record<string, string> {
     "X-Audit-Quota-Limit": String(quota.limit),
     "X-Audit-Quota-Remaining": String(Math.max(0, quota.remaining)),
   };
-  if (!quota.allowed && quota.retryAfter > 0) {
-    headers["X-Audit-Quota-Reset"] = String(quota.retryAfter);
-    headers["Retry-After"] = String(quota.retryAfter);
+  if (!quota.allowed) {
+    headers["X-Audit-Quota-Reset"] = String(quota.resetAt);
+    headers["Retry-After"] = String(Math.max(1, quota.retryAfter));
   }
   return headers;
 }
 
-function denied(retryAfter: number): AuditQuota {
+export interface AuditQuotaErrorBody {
+  error: string;
+  code: "audit_quota_exceeded";
+  plan: PlanId;
+  limit: number;
+  remaining: 0;
+  used: number;
+  retryAfter: number;
+  resetAt: string;
+  resetAtUnix: number;
+  upgradeUrl: "/pricing";
+  [key: string]: string | number;
+}
+
+/** Structured body returned with 402 when the daily audit allowance is spent. */
+export function auditQuotaErrorBody(quota: AuditQuota): AuditQuotaErrorBody {
+  const resetIso = new Date(quota.resetAt * 1_000).toISOString();
   return {
-    allowed: false,
-    limit: AUDIT_QUOTA_LIMIT,
+    error: `You've used all ${quota.limit} ${quota.plan} audits for today. Your quota resets at ${resetIso} (in ${formatQuotaWait(
+      quota.retryAfter
+    )}).`,
+    code: "audit_quota_exceeded",
+    plan: quota.plan,
+    limit: quota.limit,
     remaining: 0,
-    retryAfter: Math.max(1, Math.ceil(retryAfter)),
+    used: quota.used,
+    retryAfter: quota.retryAfter,
+    resetAt: resetIso,
+    resetAtUnix: quota.resetAt,
+    upgradeUrl: "/pricing",
   };
 }
 
-function allowed(remaining: number): AuditQuota {
+function result(
+  plan: PlanId,
+  limit: number,
+  count: number,
+  resetAt: number,
+  now: number
+): AuditQuota {
+  const allowed = count <= limit;
+  const window = quotaWindow(now);
   return {
-    allowed: true,
-    limit: AUDIT_QUOTA_LIMIT,
-    remaining: Math.max(0, remaining),
-    retryAfter: 0,
+    allowed,
+    plan,
+    limit,
+    remaining: allowed ? Math.max(0, limit - count) : 0,
+    used: Math.min(Math.max(0, count), limit),
+    retryAfter: allowed ? 0 : window.retryAfter,
+    resetAt,
   };
 }
 
 interface MemoryRecord {
   count: number;
-  blockedUntil: number;
-  expiresAt: number;
+  resetAtMs: number;
 }
 
 const memory = new Map<string, MemoryRecord>();
+const MEMORY_SOFT_LIMIT = 5_000;
+
+function pruneMemory(now: number): void {
+  if (memory.size <= MEMORY_SOFT_LIMIT) return;
+  for (const [key, record] of memory) {
+    if (record.resetAtMs <= now) memory.delete(key);
+  }
+  if (memory.size <= MEMORY_SOFT_LIMIT) return;
+  const excess = memory.size - MEMORY_SOFT_LIMIT + 500;
+  let removed = 0;
+  for (const key of memory.keys()) {
+    memory.delete(key);
+    removed += 1;
+    if (removed >= excess) break;
+  }
+}
 
 let redisClient: Redis | null | undefined;
 
@@ -91,69 +174,51 @@ function getRedis(): Redis | null {
   return redisClient;
 }
 
-/** Atomically reserve one scan for this account. */
-export async function consumeAuditQuota(uid: string): Promise<AuditQuota> {
-  const key = quotaKey(uid);
-  const now = Date.now();
+export interface AuditQuotaOptions {
+  plan?: PlanId;
+  now?: number;
+}
+
+/**
+ * Atomically reserve one audit for this account and plan. The plan is resolved
+ * by the caller from Firestore (auto-downgrading expired paid plans).
+ */
+export async function consumeAuditQuota(
+  uid: string,
+  planOrOptions: PlanId | AuditQuotaOptions = "free",
+  nowArg?: number
+): Promise<AuditQuota> {
+  const options: AuditQuotaOptions =
+    typeof planOrOptions === "string"
+      ? { plan: planOrOptions, now: nowArg }
+      : planOrOptions;
+  const plan = normalizePlanId(options.plan);
+  const limit = dailyAuditLimit(plan);
+  const now = options.now ?? Date.now();
+  const window = quotaWindow(now);
+  const key = quotaDayKey(uid, now);
   const redis = getRedis();
 
   if (redis) {
     try {
-      const blockedUntil = Number(await redis.get(`${key}:blocked`)) || 0;
-      if (blockedUntil > now) {
-        return denied((blockedUntil - now) / 1_000);
-      }
-
-      // A finished cooldown leaves the old counter behind; start a clean cycle.
-      const current = Number(await redis.get(key)) || 0;
-      if (current >= AUDIT_QUOTA_LIMIT) {
-        await redis.del(key);
-      }
-
-      const count = await redis.incr(key);
+      const count = Number(await redis.incr(key));
       if (count === 1) {
-        await redis.expire(key, COUNTER_TTL_SECONDS);
+        const ttl = Math.max(60, Math.ceil((window.resetAtMs - now) / 1_000) + QUOTA_BUFFER_SECONDS);
+        await redis.expire(key, ttl);
       }
-      if (count === AUDIT_QUOTA_LIMIT) {
-        await redis.set(`${key}:blocked`, now + AUDIT_QUOTA_WINDOW_MS, {
-          ex: BLOCK_TTL_SECONDS,
-        });
-      }
-      if (count > AUDIT_QUOTA_LIMIT) {
-        // Concurrency safety: a racing request can push the counter past the
-        // limit before the block key is visible.
-        await redis.set(`${key}:blocked`, now + AUDIT_QUOTA_WINDOW_MS, {
-          ex: BLOCK_TTL_SECONDS,
-        });
-        return denied(BLOCK_TTL_SECONDS);
-      }
-
-      return allowed(AUDIT_QUOTA_LIMIT - count);
+      return result(plan, limit, count, window.resetAt, now);
     } catch {
       // Redis hiccup: fall back to memory rather than failing the request open.
     }
   }
 
-  const record = memory.get(key);
-  if (record && record.expiresAt > now) {
-    if (record.blockedUntil > now) {
-      return denied((record.blockedUntil - now) / 1_000);
-    }
-    if (record.count >= AUDIT_QUOTA_LIMIT) {
-      record.count = 0;
-    }
-    record.count += 1;
-    if (record.count === AUDIT_QUOTA_LIMIT) {
-      record.blockedUntil = now + AUDIT_QUOTA_WINDOW_MS;
-    }
-    record.expiresAt = Math.max(record.expiresAt, now + AUDIT_QUOTA_WINDOW_MS + 3_600_000);
-    return allowed(AUDIT_QUOTA_LIMIT - record.count);
-  }
-
-  memory.set(key, {
-    count: 1,
-    blockedUntil: 0,
-    expiresAt: now + AUDIT_QUOTA_WINDOW_MS + 3_600_000,
-  });
-  return allowed(AUDIT_QUOTA_LIMIT - 1);
+  const existing = memory.get(key);
+  const record =
+    existing && existing.resetAtMs > now
+      ? existing
+      : { count: 0, resetAtMs: window.resetAtMs };
+  record.count += 1;
+  pruneMemory(now);
+  memory.set(key, record);
+  return result(plan, limit, record.count, window.resetAt, now);
 }

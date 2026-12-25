@@ -7,6 +7,7 @@
 export const CONTACT_TOPICS = [
   { id: "bug", label: "Bug report" },
   { id: "security", label: "Security report" },
+  { id: "upgrade", label: "Plan upgrade" },
   { id: "pro", label: "Pro access" },
   { id: "general", label: "General" },
 ] as const;

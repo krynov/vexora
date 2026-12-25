@@ -8,7 +8,7 @@
 - [Features](https://vexora-audit.vercel.app/features): every audit category in detail.
 - [Sample report](https://vexora-audit.vercel.app/sample-report): an example result.
 - [Methodology](https://vexora-audit.vercel.app/methodology): how checks are measured.
-- [Pricing](https://vexora-audit.vercel.app/pricing): free plan and Pro waitlist.
+- [Pricing](https://vexora-audit.vercel.app/pricing): Free ($0, 2 audits/day), Growth ($5/mo, 5 audits/day) and Pro ($15/mo, 8 audits/day). 30 days of access per payment; paid plans downgrade to Free automatically at expiry.
 - [Security posture](https://vexora-audit.vercel.app/security): how the scanner is hardened.
 
 ## Notes
@@ -16,4 +16,4 @@
 - Audits are read-only: Vexora never changes the target site.
 - Accounts use Firebase Authentication (email, Google, GitHub).
 - Saved reports sync through Cloud Firestore when enabled.
-- The API accepts `POST /api/audit` with a JSON body `{ "url": "https://example.com" }`, rate limited per client.
+- The API accepts `POST /api/audit` or `POST /api/v1/audits` with a JSON body `{ "url": "https://example.com" }`. Account limits are Free 2, Growth 5 and Pro 8 audits per UTC day (shared by web audits and the API), with Developer API burst limits of 10/30/60 requests per minute per key.

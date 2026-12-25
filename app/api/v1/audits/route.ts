@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { runAudit } from "@/lib/audit/engine";
 import { assertPublicHttpUrl, BlockedUrlError } from "@/lib/audit/guard";
 import {
+  auditQuotaErrorBody,
+  auditQuotaHeaders,
+  consumeAuditQuota,
+  type AuditQuota,
+} from "@/lib/audit/quota";
+import {
   PayloadTooLargeError,
   readJsonBody,
   UnsupportedMediaTypeError,
@@ -9,13 +15,8 @@ import {
 import { listAuditSummaries, recordAudit } from "@/lib/audit/history-store";
 import {
   apiJson,
-  apiRateLimited,
   authenticateDeveloperApi,
 } from "@/lib/api-keys/api-guard";
-import {
-  apiDailyQuotaHeaders,
-  consumeApiDailyQuota,
-} from "@/lib/api-keys/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,44 +24,39 @@ export const dynamic = "force-dynamic";
 const MAX_URL_LENGTH = 2048;
 const MAX_BODY_BYTES = 4_096;
 
+function dailyQuotaHeaders(quota: AuditQuota): Record<string, string> {
+  return {
+    "X-RateLimit-Daily-Limit": String(quota.limit),
+    "X-RateLimit-Daily-Remaining": String(Math.max(0, quota.remaining)),
+    "X-RateLimit-Daily-Reset": String(quota.resetAt),
+  };
+}
+
 export async function POST(request: Request): Promise<NextResponse> {
   const auth = await authenticateDeveloperApi(request);
   if (!auth.ok) return auth.response;
 
-  // A scan costs real work, so it also counts against a daily cap.
-  const daily = await consumeApiDailyQuota(auth.key.keyId);
-  if (!daily.allowed) {
-    return apiRateLimited(daily, {
-      code: "daily_limit",
-      message: `Daily limit reached (${daily.limit} audits per key). Try again in ${Math.max(1, Math.ceil(daily.retryAfter))}s.`,
-      headers: apiDailyQuotaHeaders(daily),
-    });
-  }
-
-  const headers: Record<string, string> = {
-    ...auth.headers,
-    ...apiDailyQuotaHeaders(daily),
-  };
+  const authHeaders: Record<string, string> = { ...auth.headers };
 
   let body: unknown;
   try {
     body = await readJsonBody(request, MAX_BODY_BYTES);
   } catch (error) {
     if (error instanceof PayloadTooLargeError) {
-      return apiJson({ error: error.message }, 413, headers);
+      return apiJson({ error: error.message }, 413, authHeaders);
     }
     if (error instanceof UnsupportedMediaTypeError) {
-      return apiJson({ error: error.message }, 415, headers);
+      return apiJson({ error: error.message }, 415, authHeaders);
     }
-    return apiJson({ error: "Invalid request body." }, 400, headers);
+    return apiJson({ error: "Invalid request body." }, 400, authHeaders);
   }
 
   const url = (body as { url?: unknown } | null)?.url;
   if (!url || typeof url !== "string") {
-    return apiJson({ error: "A `url` field is required.", code: "invalid_url" }, 400, headers);
+    return apiJson({ error: "A `url` field is required.", code: "invalid_url" }, 400, authHeaders);
   }
   if (url.length > MAX_URL_LENGTH) {
-    return apiJson({ error: "That URL is too long to audit.", code: "invalid_url" }, 400, headers);
+    return apiJson({ error: "That URL is too long to audit.", code: "invalid_url" }, 400, authHeaders);
   }
 
   let target: string;
@@ -69,7 +65,21 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "That URL can't be audited.";
-    return apiJson({ error: message, code: "invalid_url" }, 400, headers);
+    return apiJson({ error: message, code: "invalid_url" }, 400, authHeaders);
+  }
+
+  // A scan costs real work and shares the account's plan daily allowance
+  // (free 2, growth 5, pro 8) with web audits. Charge after validation so bad
+  // input never burns quota.
+  const quota = await consumeAuditQuota(auth.key.uid, auth.plan);
+  const dailyHeaders = dailyQuotaHeaders(quota);
+  const headers: Record<string, string> = {
+    ...authHeaders,
+    ...auditQuotaHeaders(quota),
+    ...dailyHeaders,
+  };
+  if (!quota.allowed) {
+    return apiJson(auditQuotaErrorBody(quota), 402, headers);
   }
 
   try {

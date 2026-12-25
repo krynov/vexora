@@ -18,7 +18,7 @@ const SECTIONS = [
   },
   {
     title: "Abuse and rate limiting",
-    body: "Every audit requires a signed-in account with a verified email. The free plan allows 5 audits, after which a strict 24-hour cooldown begins, keyed by the provider's immutable user id. With Upstash Redis configured the counter is shared across all serverless instances; without it a per-instance fallback applies.",
+    body: "Every audit requires a signed-in account with a verified email. Daily allowances are enforced server-side per account and reset at 00:00 UTC: Free allows 2 audits/day, Growth 5/day and Pro 8/day, shared across web audits, battles and the Developer API. Developer API bursts are limited per key to 10/30/60 requests per minute by plan, with a 30 requests per minute per-IP fallback. With Upstash Redis configured counters are shared across all serverless instances; without it a per-instance fallback applies.",
   },
   {
     title: "Injection and SQL safety",

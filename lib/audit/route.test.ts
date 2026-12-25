@@ -1,6 +1,7 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const verifyMock = vi.hoisted(() => vi.fn());
+const planMock = vi.hoisted(() => vi.fn());
 const runAuditMock = vi.hoisted(() => vi.fn(async () => ({ overallScore: 9.1 })));
 const limitMock = vi.hoisted(() => {
   const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -34,6 +35,11 @@ vi.mock("@/lib/auth/token", () => ({
   verifyRequestUser: verifyMock,
 }));
 
+vi.mock("@/lib/plans/user-plan", () => ({
+  readUserPlan: planMock,
+  getEffectivePlan: async (uid: string) => (await planMock(uid)).effectivePlan,
+}));
+
 vi.mock("@/lib/audit/engine", () => ({ runAudit: runAuditMock }));
 
 vi.mock("@/lib/audit/guard", async (importOriginal) => {
@@ -47,6 +53,11 @@ beforeAll(async () => {
   ({ POST } = await import("@/app/api/audit/route"));
 });
 
+beforeEach(() => {
+  planMock.mockReset();
+  planMock.mockResolvedValue({ effectivePlan: "free" });
+});
+
 function request(url = "https://1.1.1.1/", captchaToken?: string) {
   return new Request("http://localhost/api/audit", {
     method: "POST",
@@ -56,7 +67,7 @@ function request(url = "https://1.1.1.1/", captchaToken?: string) {
 }
 
 describe("POST /api/audit account quota", () => {
-  it("allows exactly five scans per account and rejects the sixth", async () => {
+  it("allows exactly two free scans per account and rejects the third with 402", async () => {
     const uid = `route-quota-${Date.now()}-${Math.random()}`;
     verifyMock.mockResolvedValue({
       uid,
@@ -66,26 +77,94 @@ describe("POST /api/audit account quota", () => {
     });
 
     const statuses: number[] = [];
-    for (let attempt = 0; attempt < 6; attempt += 1) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
       const response = await POST(request());
       statuses.push(response.status);
       if (attempt === 0) {
-        expect(response.headers.get("x-audit-quota-limit")).toBe("5");
-        expect(response.headers.get("x-audit-quota-remaining")).toBe("4");
+        expect(response.headers.get("x-audit-quota-limit")).toBe("2");
+        expect(response.headers.get("x-audit-quota-remaining")).toBe("1");
       }
-      if (attempt === 4) {
+      if (attempt === 1) {
         expect(response.headers.get("x-audit-quota-remaining")).toBe("0");
       }
-      if (attempt === 5) {
+      if (attempt === 2) {
         expect(response.headers.get("retry-after")).toBeTruthy();
-        const body = (await response.json()) as { error?: string; remaining?: number };
-        expect(body.error).toMatch(/used all 5 free audits/i);
+        expect(response.headers.get("x-audit-quota-reset")).toBeTruthy();
+        const body = (await response.json()) as {
+          error?: string;
+          code?: string;
+          plan?: string;
+          limit?: number;
+          remaining?: number;
+          resetAt?: string;
+          resetAtUnix?: number;
+          upgradeUrl?: string;
+        };
+        expect(body.error).toMatch(/used all 2 free audits/i);
+        expect(body.code).toBe("audit_quota_exceeded");
+        expect(body.plan).toBe("free");
+        expect(body.limit).toBe(2);
         expect(body.remaining).toBe(0);
+        expect(body.resetAtUnix).toBeGreaterThan(Math.floor(Date.now() / 1000));
+        expect(new Date(body.resetAt ?? "").toISOString()).toBe(body.resetAt);
+        expect(body.upgradeUrl).toBe("/pricing");
       }
     }
 
-    expect(statuses).toEqual([200, 200, 200, 200, 200, 429]);
-    expect(runAuditMock).toHaveBeenCalledTimes(5);
+    expect(statuses).toEqual([200, 200, 402]);
+    expect(runAuditMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["growth", 5],
+    ["pro", 8],
+  ] as const)("enforces the %s plan's %i daily scans", async (plan, limit) => {
+    const uid = `route-plan-${plan}-${Date.now()}-${Math.random()}`;
+    verifyMock.mockResolvedValue({
+      uid,
+      email: "verified@example.com",
+      emailVerified: true,
+      provider: "firebase",
+    });
+    planMock.mockResolvedValue({ effectivePlan: plan });
+
+    for (let attempt = 0; attempt < limit; attempt += 1) {
+      const response = await POST(request());
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-audit-quota-limit")).toBe(String(limit));
+      expect(response.headers.get("x-audit-quota-remaining")).toBe(String(limit - attempt - 1));
+    }
+
+    const denied = await POST(request());
+    expect(denied.status).toBe(402);
+    expect(denied.headers.get("x-audit-quota-limit")).toBe(String(limit));
+    const body = (await denied.json()) as {
+      code?: string;
+      plan?: string;
+      limit?: number;
+      error?: string;
+    };
+    expect(body).toMatchObject({
+      code: "audit_quota_exceeded",
+      plan,
+      limit,
+    });
+    expect(body.error).toMatch(new RegExp(`all ${limit} ${plan} audits`, "i"));
+  });
+
+  it("falls back to the free allowance when plan lookup fails", async () => {
+    const uid = `route-plan-fail-${Date.now()}-${Math.random()}`;
+    verifyMock.mockResolvedValue({
+      uid,
+      email: "verified@example.com",
+      emailVerified: true,
+      provider: "firebase",
+    });
+    planMock.mockRejectedValue(new Error("firestore down"));
+
+    const first = await POST(request());
+    expect(first.status).toBe(200);
+    expect(first.headers.get("x-audit-quota-limit")).toBe("2");
   });
 });
 

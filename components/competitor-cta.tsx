@@ -9,7 +9,8 @@ import { useAuthMode } from "@/lib/auth/use-auth-mode";
 /**
  * Competitor VS Battle entry point shown under the hero audit box.
  *
- * Verified signed-in accounts get 3 competitor audits per 24h.
+ * Verified signed-in accounts can run a competitor battle. Each battle uses
+ * one scan from the account's daily allowance (Free 2, Growth 5, Pro 8).
  * Everyone else sees a disabled control that explains how to unlock it.
  */
 export function CompetitorCta() {
@@ -34,15 +35,15 @@ export function CompetitorCta() {
           <ArrowRight size={13} />
         </Link>
         <p className="text-[11px] text-slate-500">
-          Side-by-side VS report · 3 audits per 24h · uses 1 of your 5 scans
+          Side-by-side VS report · uses 1 daily audit scan
         </p>
       </div>
     );
   }
 
   const lockedNotice = needsSignIn
-    ? "Sign in to unlock 3 competitor audits per 24h"
-    : "Verify your email to unlock 3 competitor audits per 24h";
+    ? "Sign in to run competitor battles"
+    : "Verify your email to run competitor battles";
 
   return (
     <div className="mt-4 flex flex-col items-center gap-1.5">

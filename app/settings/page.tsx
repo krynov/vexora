@@ -16,6 +16,7 @@ import {
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/components/use-session";
+import { AccountPlanCard } from "@/components/account-plan-card";
 import {
   setSessionEmailVerified,
   signOut,
@@ -343,6 +344,9 @@ export default function SettingsPage() {
                 </p>
               </div>
             </section>
+
+            {/* PLAN */}
+            <AccountPlanCard />
 
             {/* SESSION */}
             <section className={cardClass}>

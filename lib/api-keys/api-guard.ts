@@ -8,19 +8,23 @@ import {
   peekApiIpRateLimit,
   type ApiRateLimit,
 } from "@/lib/api-keys/rate-limit";
+import { normalizePlanId, type PlanId } from "@/lib/plans/config";
+import { readUserPlan } from "@/lib/plans/user-plan";
 
 /**
  * Shared HTTP helpers for the developer API (`/api/v1/*`).
  *
  * Every endpoint is rate limited:
- * - Key-authenticated endpoints use the verified API key's bucket (60/min).
+ * - Key-authenticated endpoints use the verified API key's bucket, sized by
+ *   the owner's effective plan (free 10/min, growth 30/min, pro 60/min).
  * - Requests without a valid key are limited by IP (30/min) so key guessing
  *   and unauthenticated traffic are throttled. An exhausted IP bucket also
  *   short-circuits key lookups from that IP.
  * - Session-authenticated key management endpoints are limited by IP too.
  *
  * Every response carries `X-RateLimit-Limit`, `X-RateLimit-Remaining` and
- * `X-RateLimit-Reset`; blocked requests are `429` with `Retry-After`.
+ * `X-RateLimit-Reset`; blocked requests are `429` with `Retry-After` and a
+ * structured body including `retryAfter` and `resetAt`.
  */
 
 export function apiJson(
@@ -52,6 +56,11 @@ export function apiRateLimited(
     {
       error: options.message ?? `Rate limit reached. Try again in ${wait}s.`,
       code: options.code ?? "rate_limited",
+      limit: rate.limit,
+      remaining: rate.remaining,
+      retryAfter: wait,
+      resetAt: new Date(rate.reset * 1_000).toISOString(),
+      resetAtUnix: rate.reset,
     },
     429,
     { ...apiRateLimitHeaders(rate), ...options.headers }
@@ -98,6 +107,7 @@ export type DeveloperApiAuth =
   | {
       ok: true;
       key: VerifiedApiKey;
+      plan: PlanId;
       rate: ApiRateLimit;
       headers: Record<string, string>;
     }
@@ -170,10 +180,17 @@ export async function authenticateDeveloperApi(
     };
   }
 
-  const rate = await consumeApiRateLimit(key.keyId);
+  let plan: PlanId = "free";
+  try {
+    plan = normalizePlanId((await readUserPlan(key.uid)).effectivePlan);
+  } catch {
+    plan = "free";
+  }
+
+  const rate = await consumeApiRateLimit(key.keyId, plan);
   if (!rate.allowed) {
     return { ok: false, response: apiRateLimited(rate) };
   }
 
-  return { ok: true, key, rate, headers: apiRateLimitHeaders(rate) };
+  return { ok: true, key, plan, rate, headers: apiRateLimitHeaders(rate) };
 }

@@ -24,7 +24,7 @@ export default function TermsPage() {
         </Link>
 
         <h1 className="mt-8 text-3xl font-bold tracking-tight text-white sm:text-4xl">Terms of use</h1>
-        <p className="mt-2 text-sm text-slate-500">Last updated 7 December 2026</p>
+        <p className="mt-2 text-sm text-slate-500">Last updated 26 December 2026</p>
 
         <div className="mt-8 space-y-7 text-sm leading-relaxed text-slate-400">
           <section>
@@ -41,8 +41,10 @@ export default function TermsPage() {
             <p className="mt-2">
               Only scan sites you own or have permission to test. Do not use Vexora to probe internal
               networks, bypass access controls, overload a target, or resell the service as your own.
-              Audits require a signed-in account with a verified email, and the free plan is limited
-              to 5 audits, after which a 24-hour cooldown applies. Automated abuse is blocked.
+              Audits require a signed-in account with a verified email. Daily allowances reset at
+              00:00 UTC and are enforced server-side per account: Free includes 2 audits/day,
+              Growth 5/day and Pro 8/day, shared across web audits and the Developer API. Automated
+              abuse is blocked.
             </p>
           </section>
 
@@ -59,9 +61,12 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-white">Accounts and billing</h2>
             <p className="mt-2">
               Sign-in uses Firebase Authentication, and audits are available only after your email
-              is verified. The free plan includes 5 audits, then a 24-hour cooldown. Paid
-              plans are not being charged yet; the Pro card is a waitlist until checkout is enabled.
-              If billing launches, prices and cancellation terms will be shown before payment.
+              is verified. Free is $0 with 2 audits/day. Growth is $5/month with 5 audits/day, and
+              Pro is $15/month with 8 audits/day; each payment gives 30 days of access and paid
+              plans downgrade to Free automatically at expiry. Global checkout and optional crypto
+              checkout are available on the pricing page, and local / PK transfers can be arranged
+              through contact. Paid plans are activated on the account after payment is confirmed
+              and are never auto-renewed without a new payment.
             </p>
           </section>
 

@@ -1,6 +1,7 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const verifyMock = vi.hoisted(() => vi.fn());
+const planMock = vi.hoisted(() => vi.fn());
 const runAuditMock = vi.hoisted(() =>
   vi.fn(async (url: string) => ({
     requestedUrl: url,
@@ -56,6 +57,11 @@ vi.mock("@/lib/auth/token", () => ({
   verifyRequestUser: verifyMock,
 }));
 
+vi.mock("@/lib/plans/user-plan", () => ({
+  readUserPlan: planMock,
+  getEffectivePlan: async (uid: string) => (await planMock(uid)).effectivePlan,
+}));
+
 vi.mock("@/lib/audit/engine", () => ({ runAudit: runAuditMock }));
 
 vi.mock("@/lib/audit/guard", async (importOriginal) => {
@@ -71,6 +77,11 @@ let POST: typeof import("@/app/api/battle/route").POST;
 
 beforeAll(async () => {
   ({ POST } = await import("@/app/api/battle/route"));
+});
+
+beforeEach(() => {
+  planMock.mockReset();
+  planMock.mockResolvedValue({ effectivePlan: "free" });
 });
 
 function request(
@@ -107,8 +118,8 @@ describe("POST /api/battle", () => {
     verifyMock.mockResolvedValue({ ...verifiedUser, uid: `battle-${Date.now()}` });
     const response = await POST(request());
     expect(response.status).toBe(200);
-    expect(response.headers.get("x-audit-quota-limit")).toBe("5");
-    expect(response.headers.get("x-audit-quota-remaining")).toBe("4");
+    expect(response.headers.get("x-audit-quota-limit")).toBe("2");
+    expect(response.headers.get("x-audit-quota-remaining")).toBe("1");
 
     const body = (await response.json()) as {
       summary: { winner: string; lead: number };
@@ -126,14 +137,45 @@ describe("POST /api/battle", () => {
     expect(runAuditMock.mock.calls.length).toBe(callsBefore);
   });
 
-  it("stops the sixth battle for the same account", async () => {
+  it("stops the third free-plan battle for the same account with a structured 402", async () => {
     verifyMock.mockResolvedValue({ ...verifiedUser, uid: `battle-quota-${Date.now()}` });
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
       expect((await POST(request())).status).toBe(200);
     }
+    const third = await POST(request());
+    expect(third.status).toBe(402);
+    expect(third.headers.get("retry-after")).toBeTruthy();
+    expect(third.headers.get("x-audit-quota-reset")).toBeTruthy();
+    const body = (await third.json()) as {
+      code?: string;
+      plan?: string;
+      limit?: number;
+      upgradeUrl?: string;
+    };
+    expect(body).toMatchObject({
+      code: "audit_quota_exceeded",
+      plan: "free",
+      limit: 2,
+      upgradeUrl: "/pricing",
+    });
+  });
+
+  it("charges Growth battles against the 5/day allowance", async () => {
+    const uid = `battle-growth-${Date.now()}`;
+    verifyMock.mockResolvedValue({ ...verifiedUser, uid });
+    planMock.mockResolvedValue({ effectivePlan: "growth" });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const response = await POST(request());
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-audit-quota-limit")).toBe("5");
+    }
     const sixth = await POST(request());
-    expect(sixth.status).toBe(429);
-    expect(sixth.headers.get("retry-after")).toBeTruthy();
+    expect(sixth.status).toBe(402);
+    expect((await sixth.json())).toMatchObject({
+      code: "audit_quota_exceeded",
+      plan: "growth",
+      limit: 5,
+    });
   });
 });
 

@@ -24,7 +24,7 @@ const FAQ_DATA = [
   },
   {
     q: "What does it cost?",
-    a: "Community is free forever: sign in, verify your email, and run 5 audits. After the fifth scan a strict 24-hour cooldown starts, enforced server-side per account. Pro is a waitlist until billing opens.",
+    a: "Free is $0 forever: sign in, verify your email, and run 2 audits per UTC day. Growth is $5/month for 5 audits/day and Developer API access at 30 requests/minute; Pro is $15/month for 8 audits/day, bulk audits, CSV export and 60 requests/minute. Each payment gives 30 days of access and paid plans downgrade automatically at expiry. Daily limits are enforced server-side per account and shared across web audits and the API.",
   },
   {
     q: "How accurate are the scores?",

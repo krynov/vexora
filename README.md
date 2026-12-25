@@ -48,7 +48,11 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
-| `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track`, `GET /api/contact/track?all=true` and the `/admin/tickets` dashboard |
+| `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track`, `GET /api/contact/track?all=true`, the `/admin/tickets` dashboard and `POST/PATCH /api/admin/plans` |
+| `NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL` / `NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL` | Optional hosted Lemon Squeezy checkout links for each paid plan (fall back to `/contact` upgrade requests) |
+| `NEXT_PUBLIC_CRYPTO_GROWTH_URL` / `NEXT_PUBLIC_CRYPTO_PRO_URL` | Optional crypto checkout links (fall back to `/contact?topic=upgrade&method=crypto`) |
+| `LEMONSQUEEZY_WEBHOOK_SECRET` | Signing secret for `POST /api/webhooks/lemonsqueezy` (verifies `X-Signature` HMAC-SHA256) |
+| `LEMONSQUEEZY_GROWTH_VARIANT_ID` / `LEMONSQUEEZY_PRO_VARIANT_ID` | Optional variant ID mapping when webhook `custom_data.plan` is absent |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits and contact messages |
 
 ## Bot verification (Cloudflare Turnstile)
@@ -193,7 +197,14 @@ fields, ordered by `createdAt` descending (with `adminNote` always present,
 empty when unset). Any other `all` value is ignored and the request falls back
 to the public `ref` lookup.
 
-## Audit access and quota
+## Plans, audit quota and billing
+
+Plans are **Free** ($0, 2 audits/day, 10 API requests/min), **Growth** ($5/month,
+5 audits/day, 30 API requests/min) and **Pro** ($15/month, 8 audits/day, 60 API
+requests/min). Each payment grants **30 days of access** and paid plans downgrade
+back to Free automatically at expiry. Entitlements live on `users/{uid}` in
+Firestore as `plan`, `planExpiresAt` and `billingProvider`; helpers in
+`lib/plans/` resolve the effective plan and persist expiry downgrades.
 
 Every audit request must carry the auth provider's signed token. The API verifies
 the Firebase ID token (signature against Google's published certificates, issuer,
@@ -201,12 +212,57 @@ audience, expiry) and requires a verified email before any scan starts:
 
 - no token or an invalid token → `401`
 - signed in but email not verified → `403`
-- verified account over quota → `429` with `Retry-After`
+- daily plan quota spent → `402` with `code: "audit_quota_exceeded"`, `plan`,
+  `limit`, `remaining`, `retryAfter`, `resetAt` (ISO and Unix) and `upgradeUrl`
 
-The free plan allows **5 audits per account, then a strict 24-hour cooldown**, keyed by the
-provider's immutable user id. With `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN` set, the counter is shared across every serverless
-instance. Without them the in-memory fallback resets when an instance cold-starts.
+Web audits (`/api/audit`), battles (`/api/battle`) and Developer API scans
+(`POST /api/v1/audits`) share one per-account counter keyed by the provider's
+immutable user id and the UTC day (`audit:quota:<uid>:<YYYY-MM-DD>`). Limits are
+Free 2, Growth 5 and Pro 8 per day, reset at 00:00 UTC, and are enforced
+server-side. Responses include `X-Audit-Quota-Limit`, `X-Audit-Quota-Remaining`
+and, when exhausted, `X-Audit-Quota-Reset` plus `Retry-After`. With
+`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set, the counter is shared
+across every serverless instance. Without them the in-memory fallback resets when
+an instance cold-starts.
+
+### Checkout and upgrade rails
+
+`/pricing` shows Free, Growth and Pro cards with server-derived account state
+(`GET /api/account/plan`): the active plan gets an emerald border and
+`YOUR CURRENT PLAN` badge, signed-in users see `Manage in account`, and paid
+cards show stacked payment options:
+
+- **Upgrade now** — `NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL` or
+  `NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL` when configured, else
+  `/contact?topic=upgrade&plan=<tier>&method=global`.
+- **Pay with crypto** — optional `NEXT_PUBLIC_CRYPTO_GROWTH_URL` /
+  `NEXT_PUBLIC_CRYPTO_PRO_URL`, else `/contact?topic=upgrade&plan=<tier>&method=crypto`.
+- **Or pay another way** — `/contact?topic=upgrade&plan=<tier>&method=other`,
+  which prefills the contact form for local / PK transfer arrangements.
+
+`POST /api/webhooks/lemonsqueezy` verifies the HMAC-SHA256 `X-Signature` over the
+raw body, claims the event id in `webhookEvents/{sha256(eventId)}` inside a
+Firestore transaction (plus an optional Redis NX lock) so retries are
+idempotent, then applies subscription/order entitlement updates. Downgrade events
+(`subscription_expired`, `subscription_paused`, `order_refunded`, or statuses
+`expired`/`unpaid`/`paused`/`void`/`refunded`) set Free immediately; cancellations
+keep the paid plan until `ends_at`; one-time `order_created` grants 30 days.
+Unrelated events return `200` and are ignored.
+
+Manual/local transfers are recorded with the protected admin endpoint:
+
+```bash
+curl -X POST https://vexora-audit.vercel.app/api/admin/plans \
+  -H "Authorization: Bearer $ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"uid":"<firebase uid>","plan":"growth","extendDays":30,"billingProvider":"manual","note":"PK transfer ref"}'
+```
+
+Body fields: `uid`, `plan` (`free`, `growth` or `pro`), optional `extendDays`
+(1–3650) or `planExpiresAt` (future ISO/epoch ms), optional `billingProvider` and
+`note`. Each change updates `users/{uid}` and appends a `planAuditLogs` entry in
+one transaction. Without `ADMIN_API_KEY` and the Firebase Admin SDK the endpoint
+returns `503`; missing or wrong bearer tokens return `401`.
 
 ## Firestore
 
@@ -254,32 +310,27 @@ Public docs live at `/developers`. Endpoints:
 | `DELETE` | `/api/v1/keys/:id` | Revoke a key |
 
 API keys use the form `vx_live_<keyId>_<secret>`; only a SHA-256 hash is stored
-(`apiKeys/{keyId}`). Every endpoint is rate limited:
+(`apiKeys/{keyId}`). Limits follow the account's effective plan:
 
-- **Per API key:** 60 requests/minute (`POST /api/v1/audits` also counts toward a
-  200 audits/day cap).
+- **Per API key burst:** Free 10, Growth 30, Pro 60 requests per 60-second window.
+  The daily audit allowance (Free 2, Growth 5, Pro 8 per UTC day) is shared with
+  web audits through the per-account quota above; `POST /api/v1/audits` returns
+  `402 audit_quota_exceeded` when it is spent.
 - **Per IP fallback:** 30 requests/minute. Applied to calls without a valid API
   key (missing, invalid or revoked) and to the session-authenticated key
   management endpoints (`/api/v1/keys`). Once an IP bucket is exhausted, further
   key lookups from that IP are rejected before reaching the database.
 
-Blocked requests return `429 Too Many Requests` with `Retry-After`, plus
+A blocked burst returns `429 Too Many Requests` with `Retry-After`, plus
 `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix
 seconds). Successful and error responses include the same `X-RateLimit-*`
 headers, and `POST /api/v1/audits` adds `X-RateLimit-Daily-Limit`, `-Remaining`
-and `-Reset` for the daily scan cap. The limiter (`lib/api-keys/rate-limit.ts`) reuses the
-Upstash Redis instance configured through `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN` (for example the `vexora-redis` database) when
-present, so budgets are shared across serverless instances. Without those
-variables it falls back to a bounded per-instance in-memory counter — set both
-in production.
-
-## Billing
-
-Pro is a waitlist, not a checkout. There is deliberately no payment link until an
-entitlement backend exists: taking a payment without upgrading the account would
-be worse than waiting. Billing needs a provider account, a webhook with signature
-verification, and an entitlement record the app can enforce.
+and `-Reset` (plus `X-Audit-Quota-*`) for the daily scan allowance. The limiter
+(`lib/api-keys/rate-limit.ts`) reuses the Upstash Redis instance configured
+through `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (for example the
+`vexora-redis` database) when present, so budgets are shared across serverless
+instances. Without those variables it falls back to a bounded per-instance
+in-memory counter — set both in production.
 
 ## Checks
 

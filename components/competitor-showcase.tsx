@@ -201,7 +201,8 @@ export function CompetitorShowcase() {
         </div>
 
         <p className="mt-4 text-center text-xs text-slate-500">
-          Verified accounts get 3 competitor battles per 24h · each uses 1 of your 5 scans
+          Verified accounts can run head-to-head battles · each uses 1 scan from your daily
+          allowance (Free 2, Growth 5, Pro 8)
         </p>
       </div>
     </section>

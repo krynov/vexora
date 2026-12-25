@@ -3,11 +3,12 @@ import { runAudit } from "@/lib/audit/engine";
 import { buildBattle } from "@/lib/audit/battle";
 import { assertPublicHttpUrl, BlockedUrlError } from "@/lib/audit/guard";
 import {
+  auditQuotaErrorBody,
   auditQuotaHeaders,
   consumeAuditQuota,
-  formatQuotaWait,
-  type AuditQuota,
 } from "@/lib/audit/quota";
+import { normalizePlanId, type PlanId } from "@/lib/plans/config";
+import { readUserPlan } from "@/lib/plans/user-plan";
 import {
   PayloadTooLargeError,
   readJsonBody,
@@ -41,17 +42,6 @@ function json(
       ...extraHeaders,
     },
   });
-}
-
-function quotaBody(quota: AuditQuota): Record<string, string | number> {
-  return {
-    error: `You've used all ${quota.limit} free audits for this account. Your next scan unlocks in ${formatQuotaWait(
-      quota.retryAfter
-    )}.`,
-    limit: quota.limit,
-    remaining: 0,
-    retryAfter: quota.retryAfter,
-  };
 }
 
 function readUrl(body: unknown, field: string): string | null {
@@ -127,10 +117,16 @@ export async function POST(req: Request) {
     );
   }
 
-  // 3. A battle is one scan from the account quota, charged atomically up front.
-  const quota = await consumeAuditQuota(user.uid);
+  // 3. A battle is one scan from the plan's daily quota, charged atomically.
+  let plan: PlanId = "free";
+  try {
+    plan = normalizePlanId((await readUserPlan(user.uid)).effectivePlan);
+  } catch {
+    plan = "free";
+  }
+  const quota = await consumeAuditQuota(user.uid, plan);
   if (!quota.allowed) {
-    return json(quotaBody(quota), 429, auditQuotaHeaders(quota));
+    return json(auditQuotaErrorBody(quota), 402, auditQuotaHeaders(quota));
   }
 
   try {

@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { runAudit } from "@/lib/audit/engine";
 import { assertPublicHttpUrl, BlockedUrlError } from "@/lib/audit/guard";
 import {
+  auditQuotaErrorBody,
   auditQuotaHeaders,
   consumeAuditQuota,
-  formatQuotaWait,
-  type AuditQuota,
 } from "@/lib/audit/quota";
+import { normalizePlanId, type PlanId } from "@/lib/plans/config";
+import { readUserPlan } from "@/lib/plans/user-plan";
 import {
   PayloadTooLargeError,
   readJsonBody,
@@ -42,17 +43,6 @@ function json(
       ...extraHeaders,
     },
   });
-}
-
-function quotaBody(quota: AuditQuota): Record<string, string | number> {
-  return {
-    error: `You've used all ${quota.limit} free audits for this account. Your next scan unlocks in ${formatQuotaWait(
-      quota.retryAfter
-    )}.`,
-    limit: quota.limit,
-    remaining: 0,
-    retryAfter: quota.retryAfter,
-  };
 }
 
 export async function POST(req: Request) {
@@ -120,11 +110,19 @@ export async function POST(req: Request) {
     );
   }
 
-  // 4. Charge one scan only after the target passed validation. Reservations
-  //    are atomic, so parallel requests cannot overspend the account quota.
-  const quota = await consumeAuditQuota(user.uid);
+  // 4. Charge one scan only after the target passed validation. The plan is
+  //    resolved server-side from Firestore (expired paid plans auto-downgrade
+  //    to free). Reservations are atomic, so parallel requests cannot
+  //    overspend the account's daily allowance.
+  let plan: PlanId = "free";
+  try {
+    plan = normalizePlanId((await readUserPlan(user.uid)).effectivePlan);
+  } catch {
+    plan = "free";
+  }
+  const quota = await consumeAuditQuota(user.uid, plan);
   if (!quota.allowed) {
-    return json(quotaBody(quota), 429, auditQuotaHeaders(quota));
+    return json(auditQuotaErrorBody(quota), 402, auditQuotaHeaders(quota));
   }
 
   try {

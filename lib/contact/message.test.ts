@@ -20,14 +20,16 @@ const validInput = {
 };
 
 describe("contact topics", () => {
-  it("defines the four quick topics in order", () => {
+  it("defines the quick topics in order, including plan upgrades", () => {
     expect(CONTACT_TOPICS.map((topic) => topic.label)).toEqual([
       "Bug report",
       "Security report",
+      "Plan upgrade",
       "Pro access",
       "General",
     ]);
     expect(contactTopicLabel("pro")).toBe("Pro access");
+    expect(contactTopicLabel("upgrade")).toBe("Plan upgrade");
   });
 });
 
