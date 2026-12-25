@@ -2,84 +2,21 @@ import { NextResponse } from "next/server";
 import { getAuditResult, getAuditSummary } from "@/lib/audit/history-store";
 import type { AuditSummary } from "@/lib/audit/history";
 import type { AuditResult } from "@/lib/audit/types";
-import { isAdminAvailable, verifyApiKey, type VerifiedApiKey } from "@/lib/api-keys/keys";
-import { consumeApiRateLimit } from "@/lib/api-keys/rate-limit";
+import { apiJson, authenticateDeveloperApi } from "@/lib/api-keys/api-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function json(body: unknown, status: number, extraHeaders: Record<string, string> = {}) {
-  return NextResponse.json(body, {
-    status,
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      ...extraHeaders,
-    },
-  });
-}
-
-function bearer(request: Request): string | null {
-  const header = request.headers.get("authorization")?.trim() ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(header);
-  return match?.[1]?.trim() || null;
-}
-
-async function authenticate(
-  request: Request
-): Promise<{ key: VerifiedApiKey } | { error: NextResponse }> {
-  if (!isAdminAvailable()) {
-    return {
-      error: json({ error: "The Vexora API is not enabled on this deployment yet.", code: "api_disabled" }, 503),
-    };
-  }
-  const raw = bearer(request);
-  if (!raw) {
-    return {
-      error: json(
-        { error: "Missing API key. Send it as `Authorization: Bearer vx_live_...`.", code: "missing_api_key" },
-        401
-      ),
-    };
-  }
-  let key: VerifiedApiKey | null = null;
-  try {
-    key = await verifyApiKey(raw);
-  } catch {
-    return {
-      error: json(
-        { error: "The API is temporarily unavailable. Try again shortly.", code: "api_unavailable" },
-        503
-      ),
-    };
-  }
-  if (!key) {
-    return {
-      error: json({ error: "That API key is invalid or revoked.", code: "invalid_api_key" }, 401),
-    };
-  }
-  return { key };
-}
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const auth = await authenticate(request);
-  if ("error" in auth) return auth.error;
-
-  const rate = await consumeApiRateLimit(auth.key.keyId);
-  if (!rate.allowed) {
-    return json(
-      { error: `Rate limit reached. Try again in ${rate.retryAfter}s.`, code: "rate_limited" },
-      429,
-      { "Retry-After": String(rate.retryAfter) }
-    );
-  }
+  const auth = await authenticateDeveloperApi(request);
+  if (!auth.ok) return auth.response;
 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
-    return json({ error: "Invalid audit id.", code: "invalid_id" }, 400);
+    return apiJson({ error: "Invalid audit id.", code: "invalid_id" }, 400, auth.headers);
   }
 
   let summary: AuditSummary | null = null;
@@ -90,17 +27,16 @@ export async function GET(
       getAuditResult(auth.key.uid, id),
     ]);
   } catch {
-    return json(
+    return apiJson(
       { error: "Audit history is temporarily unavailable.", code: "api_unavailable" },
-      503
+      503,
+      auth.headers
     );
   }
 
   if (!summary || !result) {
-    return json({ error: "Audit not found.", code: "not_found" }, 404);
+    return apiJson({ error: "Audit not found.", code: "not_found" }, 404, auth.headers);
   }
 
-  return json({ id, audit: summary, result }, 200, {
-    "X-RateLimit-Remaining": String(rate.remaining),
-  });
+  return apiJson({ id, audit: summary, result }, 200, auth.headers);
 }

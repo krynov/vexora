@@ -3,8 +3,8 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
-import { LogoMark } from "@/components/logo";
+import { ArrowRight, Loader2, MailCheck, RefreshCw, ShieldCheck } from "lucide-react";
+import { AuthHeader } from "@/components/auth-header";
 import { useSession } from "@/components/use-session";
 import { refreshVerifiedIdentity } from "@/lib/auth/client-token";
 import { resendVerificationEmail } from "@/lib/auth/provider";
@@ -79,19 +79,7 @@ function VerifyEmailContent() {
       />
 
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <LogoMark className="h-8 w-8" />
-            <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-[#8B93A7] transition-colors hover:text-white"
-          >
-            <ArrowLeft size={14} />
-            Home
-          </Link>
-        </div>
+        <AuthHeader actionHref="/" actionLabel="Home" />
 
         <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-400/10 text-amber-400">

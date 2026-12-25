@@ -3,7 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
 import { setSignedIn, signOut } from "@/lib/auth/session";
 import {
   AUTH_CODE_INVALID_CREDENTIAL,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/auth/provider";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 import { safeNextPath } from "@/lib/safe-redirect";
-import { LogoMark } from "@/components/logo";
+import { AuthHeader } from "@/components/auth-header";
 import { useSession } from "@/components/use-session";
 
 function GoogleIcon({ className = "h-4 w-4" }: { className?: string }) {
@@ -160,19 +160,7 @@ function SignInForm() {
       />
 
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <LogoMark className="h-8 w-8" />
-            <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-[#8B93A7] transition-colors hover:text-white"
-          >
-            <ArrowLeft size={14} />
-            Home
-          </Link>
-        </div>
+        <AuthHeader actionHref="/" actionLabel="Home" />
 
         <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           {/* Show already signed in message ONLY when there's a real session */}

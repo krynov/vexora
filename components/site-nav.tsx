@@ -80,9 +80,9 @@ export function SiteNav() {
         aria-label="Main navigation"
         className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8"
       >
-        <Logo onClick={handleLogoClick} />
+        <Logo className="shrink-0" onClick={handleLogoClick} />
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden min-w-0 items-center gap-0.5 xl:flex">
           {NAV_LINKS.map((link) => {
             const active = pathname === link.href;
             return (
@@ -90,7 +90,7 @@ export function SiteNav() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                className={`whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors 2xl:px-3 ${
                   active
                     ? "bg-white/[0.06] text-white"
                     : "text-slate-300 hover:bg-white/5 hover:text-white"
@@ -102,7 +102,7 @@ export function SiteNav() {
           })}
         </div>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className="hidden shrink-0 items-center gap-2 xl:flex">
           {status === "loading" && (
             <span
               aria-hidden="true"
@@ -121,7 +121,7 @@ export function SiteNav() {
 
           <Link
             href="/#audit"
-            className="ux-press group inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
+            className="ux-press group inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-amber-400 px-4 py-2 text-sm font-semibold text-[#0A0E14] hover:bg-amber-300"
           >
             Run free audit
             <ArrowRight size={15} className="ux-arrow" />
@@ -136,7 +136,7 @@ export function SiteNav() {
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-menu"
-          className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 md:hidden"
+          className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 xl:hidden"
         >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
@@ -148,13 +148,13 @@ export function SiteNav() {
             type="button"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
-            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 backdrop-blur-sm md:hidden"
+            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 backdrop-blur-sm xl:hidden"
           />
           <div
             ref={menuRef}
             id="mobile-menu"
             aria-label="Mobile navigation"
-            className="ux-pop fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl md:hidden"
+            className="ux-pop fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl xl:hidden"
           >
             <div className="flex flex-col gap-1">
               {NAV_LINKS.map((link) => {

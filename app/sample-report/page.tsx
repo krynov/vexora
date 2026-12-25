@@ -70,8 +70,8 @@ function StatusRow({
 }) {
   const isGood = status === "good";
   return (
-    <div className="flex items-center justify-between border-b border-white/[0.06] py-3 last:border-0">
-      <div className="flex items-center gap-2.5">
+    <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] py-3 last:border-0">
+      <div className="flex min-w-0 items-center gap-2.5">
         {isGood ? (
           <CheckCircle2 size={16} className="shrink-0 text-emerald-400" />
         ) : (
@@ -79,7 +79,7 @@ function StatusRow({
         )}
         <span className="text-sm text-slate-300">{label}</span>
       </div>
-      {value && <span className="text-sm font-medium text-slate-100">{value}</span>}
+      {value && <span className="shrink-0 text-sm font-medium text-slate-100">{value}</span>}
     </div>
   );
 }
@@ -124,7 +124,7 @@ export default function SampleReportPage() {
         <div className="mt-6 rounded-2xl border border-amber-400/20 bg-amber-400/[0.05] p-6">
           <div className="flex items-start gap-3">
             <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-400" />
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-white">Priority fix</h2>
               <p className="mt-1 text-sm leading-relaxed text-slate-300">
                 Add explicit <code className="text-amber-200">canonical</code> tags to every page.

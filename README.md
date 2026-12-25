@@ -44,7 +44,7 @@ All values are documented in `.env.example`. The important ones:
 | Variable | Purpose |
 | --- | --- |
 | `NEXT_PUBLIC_FIREBASE_*` | Firebase web config (public identifiers) |
-| `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared 5-audits-per-24h quota across instances |
+| `UPSTASH_REDIS_REST_URL` / `TOKEN` | Shared audit quota and developer API rate limits across instances |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
@@ -254,9 +254,25 @@ Public docs live at `/developers`. Endpoints:
 | `DELETE` | `/api/v1/keys/:id` | Revoke a key |
 
 API keys use the form `vx_live_<keyId>_<secret>`; only a SHA-256 hash is stored
-(`apiKeys/{keyId}`). Requests are limited to 60/minute per key, and a scan also
-counts toward a 200/day cap, both backed by the same Upstash Redis instance when
-configured (with an in-memory fallback otherwise).
+(`apiKeys/{keyId}`). Every endpoint is rate limited:
+
+- **Per API key:** 60 requests/minute (`POST /api/v1/audits` also counts toward a
+  200 audits/day cap).
+- **Per IP fallback:** 30 requests/minute. Applied to calls without a valid API
+  key (missing, invalid or revoked) and to the session-authenticated key
+  management endpoints (`/api/v1/keys`). Once an IP bucket is exhausted, further
+  key lookups from that IP are rejected before reaching the database.
+
+Blocked requests return `429 Too Many Requests` with `Retry-After`, plus
+`X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix
+seconds). Successful and error responses include the same `X-RateLimit-*`
+headers, and `POST /api/v1/audits` adds `X-RateLimit-Daily-Limit`, `-Remaining`
+and `-Reset` for the daily scan cap. The limiter (`lib/api-keys/rate-limit.ts`) reuses the
+Upstash Redis instance configured through `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` (for example the `vexora-redis` database) when
+present, so budgets are shared across serverless instances. Without those
+variables it falls back to a bounded per-instance in-memory counter — set both
+in production.
 
 ## Billing
 

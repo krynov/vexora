@@ -4,6 +4,7 @@ import {
   verifyRequestUser,
   type VerifiedUser,
 } from "@/lib/auth/token";
+import { apiJson, enforceApiIpRateLimit } from "@/lib/api-keys/api-guard";
 import {
   createApiKey,
   isAdminAvailable,
@@ -15,77 +16,78 @@ export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 2_048;
 
-function json(body: unknown, status: number) {
-  return NextResponse.json(body, {
-    status,
-    headers: {
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+function apiDisabled(): NextResponse {
+  return apiJson(
+    { error: "API keys are not enabled on this deployment yet.", code: "api_disabled" },
+    503
+  );
 }
 
 async function requireUser(
-  request: Request
+  request: Request,
+  rateHeaders: Record<string, string>
 ): Promise<{ user: VerifiedUser } | { error: NextResponse }> {
   try {
     return { user: await verifyRequestUser(request) };
   } catch (error) {
     if (error instanceof AuthVerificationError) {
-      return { error: json({ error: error.message }, error.status) };
+      return {
+        error: apiJson({ error: error.message }, error.status, rateHeaders),
+      };
     }
     console.error(
       "[api/v1/keys] auth failed:",
       error instanceof Error ? error.message : "unknown error"
     );
-    return { error: json({ error: "Couldn't verify your session." }, 503) };
+    return {
+      error: apiJson({ error: "Couldn't verify your session." }, 503, rateHeaders),
+    };
   }
 }
 
 export async function GET(request: Request): Promise<NextResponse> {
-  if (!isAdminAvailable()) {
-    return json(
-      { error: "API keys are not enabled on this deployment yet.", code: "api_disabled" },
-      503
-    );
-  }
+  if (!isAdminAvailable()) return apiDisabled();
 
-  const auth = await requireUser(request);
+  const gate = await enforceApiIpRateLimit(request);
+  if (!gate.ok) return gate.response;
+  const headers = gate.headers;
+
+  const auth = await requireUser(request, headers);
   if ("error" in auth) return auth.error;
 
   try {
     const keys = await listApiKeys(auth.user.uid);
-    return json({ keys, email: auth.user.email }, 200);
+    return apiJson({ keys, email: auth.user.email }, 200, headers);
   } catch {
-    return json({ error: "API keys are temporarily unavailable." }, 503);
+    return apiJson({ error: "API keys are temporarily unavailable." }, 503, headers);
   }
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
-  if (!isAdminAvailable()) {
-    return json(
-      { error: "API keys are not enabled on this deployment yet.", code: "api_disabled" },
-      503
-    );
-  }
+  if (!isAdminAvailable()) return apiDisabled();
 
-  const auth = await requireUser(request);
+  const gate = await enforceApiIpRateLimit(request);
+  if (!gate.ok) return gate.response;
+  const headers = gate.headers;
+
+  const auth = await requireUser(request, headers);
   if ("error" in auth) return auth.error;
 
   let existing;
   try {
     existing = await listApiKeys(auth.user.uid);
   } catch {
-    return json({ error: "API keys are temporarily unavailable." }, 503);
+    return apiJson({ error: "API keys are temporarily unavailable." }, 503, headers);
   }
   if (existing.filter((key) => !key.revokedAt).length >= 10) {
-    return json(
+    return apiJson(
       {
         error:
           "You already have 10 active keys. Revoke one before creating another.",
         code: "key_limit",
       },
-      409
+      409,
+      headers
     );
   }
 
@@ -93,7 +95,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const raw = await request.text();
     if (raw.length > MAX_BODY_BYTES) {
-      return json({ error: "Request body is too large." }, 413);
+      return apiJson({ error: "Request body is too large." }, 413, headers);
     }
     if (raw.trim()) {
       const parsed = JSON.parse(raw) as { name?: unknown };
@@ -102,18 +104,18 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
     }
   } catch {
-    return json({ error: "Invalid JSON body." }, 400);
+    return apiJson({ error: "Invalid JSON body." }, 400, headers);
   }
 
   let created;
   try {
     created = await createApiKey(auth.user.uid, auth.user.email, name);
   } catch {
-    return json({ error: "Couldn't create the key. Try again." }, 503);
+    return apiJson({ error: "Couldn't create the key. Try again." }, 503, headers);
   }
   if (!created) {
-    return json({ error: "Couldn't create the key. Try again." }, 500);
+    return apiJson({ error: "Couldn't create the key. Try again." }, 500, headers);
   }
 
-  return json({ key: created }, 201);
+  return apiJson({ key: created }, 201, headers);
 }

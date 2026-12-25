@@ -233,7 +233,7 @@ function CategoryCard({
   const warnings = cat.items.filter((item) => item.status === "warn").length;
 
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.02]">
+    <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02]">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -333,7 +333,7 @@ function FixCard({ fix }: { fix: AuditResult["fixes"][number] }) {
   }
 
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-5">
+    <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02] p-5">
       <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-xs font-medium text-amber-400">
         {fix.categoryLabel}
       </span>

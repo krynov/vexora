@@ -17,7 +17,6 @@ import {
   Info,
   Code2,
 } from "lucide-react";
-import { LogoMark } from "@/components/logo";
 import { BackToTop } from "@/components/back-to-top";
 import { contactHref } from "@/lib/site";
 
@@ -98,10 +97,12 @@ export function SiteFooter() {
       <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <div>
-            <Link href="/" className="inline-flex items-center gap-3">
-              <LogoMark className="h-10 w-10" />
-              <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-            </Link>
+            {/* The brand lockup lives once per page in the header. Repeating the
+                Vexora logo here made short pages like /pricing look like the
+                brand rendered twice in the same viewport. */}
+            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
+              About
+            </h3>
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
               Live security, SEO and performance audits with fixes you can actually ship.
             </p>

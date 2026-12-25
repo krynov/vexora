@@ -3,8 +3,8 @@
 import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, Mail, MessageSquare } from "lucide-react";
-import { LogoMark } from "@/components/logo";
+import { ArrowRight, Loader2, Mail, MessageSquare } from "lucide-react";
+import { AuthHeader } from "@/components/auth-header";
 import { sendPasswordResetEmail } from "@/lib/auth/provider";
 import { useAuthMode } from "@/lib/auth/use-auth-mode";
 
@@ -57,19 +57,7 @@ function ForgotPasswordForm() {
       />
 
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <LogoMark className="h-8 w-8" />
-            <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-          </Link>
-          <Link
-            href="/sign-in"
-            className="inline-flex items-center gap-1.5 text-xs text-[#8B93A7] transition-colors hover:text-white"
-          >
-            <ArrowLeft size={14} />
-            Sign in
-          </Link>
-        </div>
+        <AuthHeader actionHref="/sign-in" actionLabel="Sign in" />
 
         <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           <h1 className="text-xl font-semibold text-white">Reset your password</h1>

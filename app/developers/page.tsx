@@ -59,7 +59,7 @@ const ENDPOINTS = [
 const ERRORS = [
   { code: "401", meaning: "Missing, invalid or revoked API key." },
   { code: "400", meaning: "The URL is missing, too long, or not a public http(s) URL." },
-  { code: "429", meaning: "Rate limit reached — see Retry-After." },
+  { code: "429", meaning: "Rate limit reached — wait Retry-After seconds, then try again." },
   { code: "502", meaning: "The target site couldn't be fetched. It may be offline." },
   { code: "503", meaning: "The API isn't enabled on this deployment (Admin SDK missing)." },
 ];
@@ -190,22 +190,33 @@ export default function DevelopersPage() {
         </section>
 
         <section className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+          <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <h2 className="flex items-center gap-2 text-base font-semibold text-white">
               <Gauge size={16} className="text-amber-400" />
               Rate limits
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              60 requests per minute and 200 audits per day per key. Every response includes:
+              <span className="font-semibold text-slate-200">60 requests/minute</span> and{" "}
+              <span className="font-semibold text-slate-200">200 audits/day</span> per API key.
+              Requests without a valid key, and the session-only key management endpoints, are
+              limited to <span className="font-semibold text-slate-200">30 requests/minute per IP</span>.
+              A blocked request returns <code className="text-xs">429 Too Many Requests</code>.
             </p>
             <ul className="mt-3 space-y-1.5 text-xs text-slate-400">
-              <li><code className="rounded bg-black/40 px-1 py-0.5">X-RateLimit-Limit</code> — allowed requests</li>
-              <li><code className="rounded bg-black/40 px-1 py-0.5">X-RateLimit-Remaining</code> — left in this window</li>
-              <li><code className="rounded bg-black/40 px-1 py-0.5">Retry-After</code> — seconds to wait when limited</li>
+              <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Limit</code> — allowed requests in the window</li>
+              <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Remaining</code> — requests left in this window</li>
+              <li><code className="break-words rounded bg-black/40 px-1 py-0.5">X-RateLimit-Reset</code> — Unix time (seconds) when the window resets</li>
+              <li><code className="rounded bg-black/40 px-1 py-0.5">Retry-After</code> — seconds to wait; sent on every 429</li>
+              <li><code className="rounded bg-black/40 px-1 py-0.5 break-words">X-RateLimit-Daily-Limit</code>, <code className="rounded bg-black/40 px-1 py-0.5 break-words">-Remaining</code>, <code className="rounded bg-black/40 px-1 py-0.5 break-words">-Reset</code> — daily scan cap on <code>POST /api/v1/audits</code></li>
             </ul>
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">
+              Successful and error responses include the standard rate-limit headers. Limits are
+              shared across instances when Upstash Redis is configured, with a per-instance
+              in-memory fallback otherwise.
+            </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+          <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.02] p-6">
             <h2 className="flex items-center gap-2 text-base font-semibold text-white">
               <CheckCircle2 size={16} className="text-emerald-400" />
               CI example

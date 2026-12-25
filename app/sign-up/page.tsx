@@ -4,7 +4,7 @@ import { Suspense, useState, FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, User, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck } from "lucide-react";
-import { Logo } from "@/components/logo";
+import { AuthHeader } from "@/components/auth-header";
 import { setSignedIn, signOut } from "@/lib/auth/session";
 import {
   AUTH_CODE_EMAIL_IN_USE,
@@ -169,12 +169,7 @@ function SignUpForm() {
       />
 
       <div className="w-full max-w-md">
-        <div className="mb-8 text-center">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <Logo />
-            <span className="text-lg font-semibold tracking-tight text-white">Vexora</span>
-          </Link>
-        </div>
+        <AuthHeader actionHref="/" actionLabel="Home" />
 
         <div className="ux-enter rounded-xl border border-white/10 bg-white/[0.03] p-7 shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-8">
           {/* Show already signed in message ONLY when email is verified */}

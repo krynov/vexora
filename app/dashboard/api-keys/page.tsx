@@ -164,7 +164,8 @@ export default function ApiKeysPage() {
         <h2 className="text-lg font-semibold text-white">API keys</h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-400">
           Call the Vexora API from your CI, CLI or app. Keys are shown once — store them somewhere
-          safe. Limits: 60 requests per minute and 200 audits per day per key.
+          safe. Limits: 60 requests per minute and 200 audits per day per key; key management is
+          limited to 30 requests per minute per IP.
         </p>
         <a
           href="/developers"
