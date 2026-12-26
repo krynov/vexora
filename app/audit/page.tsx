@@ -454,8 +454,10 @@ function AuditContent() {
   useEffect(() => {
     if (status !== "ready") return;
 
-    if (!sessionEmail) {
-      const next = savedId ? `/audit?saved=${encodeURIComponent(savedId)}` : "/audit";
+    // Saved reports are local-only and read-only, so they can be opened without
+    // an account; running a fresh scan still requires sign-in and verification.
+    if (!sessionEmail && !savedId) {
+      const next = `/audit`;
       router.replace(`/sign-in?next=${encodeURIComponent(next)}&url=${encodeURIComponent(url)}`);
       return;
     }

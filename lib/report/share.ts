@@ -1,5 +1,4 @@
 import type { AuditResult } from "@/lib/audit/types";
-import { createBadgeToken } from "./badge";
 
 /**
  * Public share card payload.
@@ -121,21 +120,50 @@ export function shareUrl(origin: string, result: AuditResult): string {
   return `${origin}/share#r=${encodeShare(toSharePayload(result))}`;
 }
 
-export function badgeImageUrl(origin: string, score: number): string {
-  const safe = Math.max(0, Math.min(10, Math.round(score * 10) / 10));
-  return `${origin}/api/badge?token=${createBadgeToken(safe)}`;
+/**
+ * Read a shared scorecard snapshot from a URL hash like `#r=<base64url>`.
+ * Returns null for missing, malformed or truncated payloads.
+ */
+export function readShareHash(hash: string): SharedReport | null {
+  const raw = hash ?? "";
+  const marker = raw.indexOf("#");
+  const clean = marker >= 0 ? raw.slice(marker + 1) : raw;
+  const match = /(?:^|&)r=([^&]+)/.exec(clean);
+  if (!match) return null;
+  try {
+    return decodeShare(decodeURIComponent(match[1]));
+  } catch {
+    return null;
+  }
 }
 
-export function markdownBadge(origin: string, result: AuditResult, link: string): string {
+export function badgeImageUrl(origin: string, _score: number, token = ""): string {
+  // The badge route only trusts the signed token, never a plain score query.
+  return `${origin}/api/badge?token=${encodeURIComponent(token)}`;
+}
+
+export function markdownBadge(
+  origin: string,
+  result: AuditResult,
+  link: string,
+  token = ""
+): string {
   return `[![Audited by Vexora: ${result.overallScore.toFixed(1)}/10](${badgeImageUrl(
     origin,
-    result.overallScore
+    result.overallScore,
+    token
   )})](${link})`;
 }
 
-export function htmlBadge(origin: string, result: AuditResult, link: string): string {
+export function htmlBadge(
+  origin: string,
+  result: AuditResult,
+  link: string,
+  token = ""
+): string {
   return `<a href="${link}"><img src="${badgeImageUrl(
     origin,
-    result.overallScore
+    result.overallScore,
+    token
   )}" alt="Audited by Vexora: ${result.overallScore.toFixed(1)}/10" height="28"></a>`;
 }

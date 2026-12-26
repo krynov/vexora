@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ExternalLink, ShieldCheck, Trophy } from "lucide-react";
 import { LogoMark } from "@/components/logo";
-import { decodeShare, type SharedReport } from "@/lib/report/share";
+import { readShareHash } from "@/lib/report/share";
 
 function scoreColour(score: number): string {
   return score >= 8 ? "text-emerald-400" : score >= 5 ? "text-amber-400" : "text-rose-400";
@@ -12,17 +12,6 @@ function scoreColour(score: number): string {
 
 function barColour(score: number): string {
   return score >= 8 ? "bg-emerald-400" : score >= 5 ? "bg-amber-400" : "bg-rose-400";
-}
-
-function readPayloadFromHash(hash: string): SharedReport | null {
-  const clean = hash.replace(/^#/, "");
-  const match = /(?:^|&)r=([^&]+)/.exec(clean);
-  if (!match) return null;
-  try {
-    return decodeShare(decodeURIComponent(match[1]));
-  } catch {
-    return null;
-  }
 }
 
 function subscribeHash(callback: () => void): () => void {
@@ -49,7 +38,7 @@ export default function SharePage() {
   // effect (and follows in-page hash changes).
   const hash = useSyncExternalStore(subscribeHash, getHashSnapshot, getServerHashSnapshot);
   const hydrated = useSyncExternalStore(subscribeNothing, getHydrated, getServerHydrated);
-  const payload = useMemo(() => readPayloadFromHash(hash), [hash]);
+  const payload = useMemo(() => readShareHash(hash), [hash]);
 
   const date = payload?.d ? new Date(payload.d) : null;
   const validDate = date && !Number.isNaN(date.getTime());

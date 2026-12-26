@@ -27,21 +27,21 @@ describe("contact upgrade query", () => {
     expect(context?.defaultMessage).toContain("pay with crypto");
   });
 
-  it("maps local, pk, bank and transfer methods to the manual rail", () => {
-    for (const method of ["other", "local", "pk", "bank", "transfer", " OTHER "]) {
-      expect(normalizeUpgradeMethod(method)).toBe("other");
+  it("maps local, other, pk, bank and transfer methods to the manual rail", () => {
+    for (const method of ["local", "other", "pk", "bank", "transfer", " LOCAL "]) {
+      expect(normalizeUpgradeMethod(method)).toBe("local");
     }
     const context = parseContactUpgradeQuery({
       topic: "upgrade",
       plan: "pro",
-      method: "pk",
+      method: "local",
     });
     expect(context).toMatchObject({
       plan: "pro",
       planName: "Pro",
       priceLabel: "$15.00",
       auditsPerDay: 8,
-      method: "other",
+      method: "local",
       methodLabel: "Local / PK transfer",
     });
     expect(context?.defaultMessage).toContain("Pro plan");

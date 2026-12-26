@@ -1,4 +1,5 @@
-import { verifyBadgeToken, badgeColor } from "@/lib/report/badge";
+import { verifyBadgeToken } from "@/lib/report/badge-token";
+import { badgeColor } from "@/lib/report/badge";
 import type { NextRequest } from "next/server";
 
 const ORIGIN_SCORE = 8.9; // default score when no valid token present

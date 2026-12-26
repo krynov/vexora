@@ -10,7 +10,7 @@ import {
 
 /**
  * Query helpers for the manual upgrade rail:
- * `/contact?topic=upgrade&plan=growth&method=crypto|other`.
+ * `/contact?topic=upgrade&plan=growth&method=crypto|local`.
  */
 
 export interface ContactUpgradeContext {
@@ -36,13 +36,13 @@ export function normalizeUpgradeMethod(value: unknown): UpgradeMethod {
   const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (normalized === "crypto") return "crypto";
   if (
-    normalized === "other" ||
     normalized === "local" ||
+    normalized === "other" ||
     normalized === "pk" ||
     normalized === "bank" ||
     normalized === "transfer"
   ) {
-    return "other";
+    return "local";
   }
   return "global";
 }
@@ -71,7 +71,7 @@ export function parseContactUpgradeQuery(
   const methodLine =
     method === "crypto"
       ? "I'd like to pay with crypto."
-      : method === "other"
+      : method === "local"
         ? "I'd like to arrange a local / PK transfer."
         : "I'd like help completing the global checkout.";
 

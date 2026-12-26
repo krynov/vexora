@@ -255,7 +255,7 @@ export function AccountPlanCard() {
             )}
             {paid && (
               <Link
-                href={`/contact?topic=upgrade&plan=${state?.plan}&method=other`}
+                href={`/contact?topic=upgrade&plan=${state?.plan}&method=local`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
               >
                 Renew by local / PK transfer

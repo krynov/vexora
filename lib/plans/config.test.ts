@@ -37,6 +37,9 @@ describe("plan catalogue", () => {
       "Full multi-area deep audit breakdown",
       "Priority fixes with code snippets",
       "Real browser-rendered Lighthouse/CrUX (bring your own Google Cloud key)",
+      "2 audits per day, shared across web and API",
+      "Saved reports with PDF, JSON and Markdown export",
+      "Shareable scorecard and badge",
     ]);
     expect(PLANS[1].features).toEqual([
       "Everything in Free",
@@ -44,6 +47,8 @@ describe("plan catalogue", () => {
       "Priority queue for report generation",
       "Developer API access (30 req/min)",
       "30-day access per payment",
+      "5 audits per day, shared across web and API",
+      "No automatic renewal — add time whenever you pay",
     ]);
     expect(PLANS[2].features).toEqual([
       "Everything in Growth",
@@ -54,6 +59,8 @@ describe("plan catalogue", () => {
       "Developer API access (60 req/min)",
       "Priority email/ticket support",
     ]);
+    // Every card renders the same number of feature rows so actions line up.
+    expect(PLANS.map((plan) => plan.features.length)).toEqual([7, 7, 7]);
   });
 
   it("enforces the plan limits through pure lookups with safe fallbacks", () => {
@@ -212,20 +219,19 @@ describe("checkout links and upgrade routes", () => {
     expect(safeCheckoutUrl(undefined)).toBeNull();
   });
 
-  it("falls back to /contact upgrade routes when no checkout env is configured", () => {
+  it("falls back to /contact upgrade routes and hides crypto checkout when unconfigured", () => {
     const growth = getCheckoutLinks("growth", noEnv);
     expect(growth).toEqual({
       plan: "growth",
       primaryHref: "/contact?topic=upgrade&plan=growth&method=global",
       primaryExternal: false,
-      cryptoHref: "/contact?topic=upgrade&plan=growth&method=crypto",
-      cryptoExternal: false,
-      localHref: "/contact?topic=upgrade&plan=growth&method=other",
+      cryptoHref: null,
+      localHref: "/contact?topic=upgrade&plan=growth&method=local",
     });
     const pro = getCheckoutLinks("pro", noEnv);
     expect(pro.primaryHref).toBe("/contact?topic=upgrade&plan=pro&method=global");
-    expect(pro.cryptoHref).toBe("/contact?topic=upgrade&plan=pro&method=crypto");
-    expect(pro.localHref).toBe("/contact?topic=upgrade&plan=pro&method=other");
+    expect(pro.cryptoHref).toBeNull();
+    expect(pro.localHref).toBe("/contact?topic=upgrade&plan=pro&method=local");
   });
 
   it("uses configured global and crypto checkout URLs per plan", () => {
@@ -233,14 +239,12 @@ describe("checkout links and upgrade routes", () => {
     expect(growth.primaryHref).toBe(withEnv.NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL);
     expect(growth.primaryExternal).toBe(true);
     expect(growth.cryptoHref).toBe(withEnv.NEXT_PUBLIC_CRYPTO_GROWTH_URL);
-    expect(growth.cryptoExternal).toBe(true);
-    expect(growth.localHref).toBe("/contact?topic=upgrade&plan=growth&method=other");
+    expect(growth.localHref).toBe("/contact?topic=upgrade&plan=growth&method=local");
 
     const pro = getCheckoutLinks("pro", withEnv);
     expect(pro.primaryHref).toBe(withEnv.NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL);
     expect(pro.cryptoHref).toBe(withEnv.NEXT_PUBLIC_CRYPTO_PRO_URL);
     expect(pro.primaryExternal).toBe(true);
-    expect(pro.cryptoExternal).toBe(true);
   });
 
   it("ignores unsafe or partial checkout URLs and keeps contact fallbacks", () => {
@@ -250,15 +254,13 @@ describe("checkout links and upgrade routes", () => {
     });
     expect(links.primaryHref).toBe("/contact?topic=upgrade&plan=growth&method=global");
     expect(links.primaryExternal).toBe(false);
-    expect(links.cryptoHref).toBe("/contact?topic=upgrade&plan=growth&method=crypto");
-    expect(links.cryptoExternal).toBe(false);
+    expect(links.cryptoHref).toBeNull();
 
     const cryptoOnly = getCheckoutLinks("pro", {
       NEXT_PUBLIC_CRYPTO_PRO_URL: "https://pay.example/crypto/pro",
     });
     expect(cryptoOnly.primaryHref).toBe("/contact?topic=upgrade&plan=pro&method=global");
     expect(cryptoOnly.cryptoHref).toBe("https://pay.example/crypto/pro");
-    expect(cryptoOnly.cryptoExternal).toBe(true);
   });
 
   it("builds contact upgrade hrefs with optional methods", () => {
@@ -266,8 +268,8 @@ describe("checkout links and upgrade routes", () => {
     expect(contactUpgradeHref("pro", "crypto")).toBe(
       "/contact?topic=upgrade&plan=pro&method=crypto"
     );
-    expect(contactUpgradeHref("pro", "other")).toBe(
-      "/contact?topic=upgrade&plan=pro&method=other"
+    expect(contactUpgradeHref("pro", "local")).toBe(
+      "/contact?topic=upgrade&plan=pro&method=local"
     );
   });
 });

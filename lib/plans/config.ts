@@ -51,6 +51,9 @@ export const PLANS: readonly PlanDefinition[] = [
       "Full multi-area deep audit breakdown",
       "Priority fixes with code snippets",
       "Real browser-rendered Lighthouse/CrUX (bring your own Google Cloud key)",
+      "2 audits per day, shared across web and API",
+      "Saved reports with PDF, JSON and Markdown export",
+      "Shareable scorecard and badge",
     ],
     ...PLAN_LIMITS.free,
   },
@@ -68,6 +71,8 @@ export const PLANS: readonly PlanDefinition[] = [
       "Priority queue for report generation",
       "Developer API access (30 req/min)",
       "30-day access per payment",
+      "5 audits per day, shared across web and API",
+      "No automatic renewal — add time whenever you pay",
     ],
     ...PLAN_LIMITS.growth,
   },
@@ -281,12 +286,12 @@ export function planPeriodEnd(now: number, days = PLAN_ACCESS_DAYS): number {
 /* Checkout / contact routing                                                 */
 /* -------------------------------------------------------------------------- */
 
-export type UpgradeMethod = "global" | "crypto" | "other";
+export type UpgradeMethod = "global" | "crypto" | "local";
 
 export const UPGRADE_METHOD_LABELS: Record<UpgradeMethod, string> = {
   global: "Global checkout",
   crypto: "Crypto payment",
-  other: "Local / PK transfer",
+  local: "Local / PK transfer",
 };
 
 export interface CheckoutEnv {
@@ -302,9 +307,8 @@ export interface CheckoutLinks {
   /** Primary "Upgrade now" — Lemon Squeezy when configured, else contact. */
   primaryHref: string;
   primaryExternal: boolean;
-  /** Optional crypto checkout URL; falls back to the contact crypto rail. */
-  cryptoHref: string;
-  cryptoExternal: boolean;
+  /** Configured crypto checkout URL only; null hides the crypto button. */
+  cryptoHref: string | null;
   /** Manual local / PK transfer request through /contact. */
   localHref: string;
 }
@@ -352,8 +356,7 @@ export function getCheckoutLinks(
     plan,
     primaryHref: globalUrl ?? contactUpgradeHref(plan, "global"),
     primaryExternal: globalUrl !== null,
-    cryptoHref: cryptoUrl ?? contactUpgradeHref(plan, "crypto"),
-    cryptoExternal: cryptoUrl !== null,
-    localHref: contactUpgradeHref(plan, "other"),
+    cryptoHref: cryptoUrl,
+    localHref: contactUpgradeHref(plan, "local"),
   };
 }

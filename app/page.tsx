@@ -467,8 +467,8 @@ export default function HomePage() {
           </div>
 
           <p className="mt-8 text-center text-sm text-slate-400">
-            Crypto and local / PK transfers are arranged through{" "}
-            <Link href="/contact?topic=upgrade&plan=growth&method=crypto" className="text-amber-300 hover:text-amber-200">
+            Local / PK transfers and other manual arrangements are handled through{" "}
+            <Link href="/contact?topic=upgrade&plan=growth&method=local" className="text-amber-300 hover:text-amber-200">
               contact
             </Link>
             .{" "}

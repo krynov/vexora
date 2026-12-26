@@ -50,7 +50,7 @@ All values are documented in `.env.example`. The important ones:
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
 | `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track`, `GET /api/contact/track?all=true`, the `/admin/tickets` dashboard and `POST/PATCH /api/admin/plans` |
 | `NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL` / `NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL` | Optional hosted Lemon Squeezy checkout links for each paid plan (fall back to `/contact` upgrade requests) |
-| `NEXT_PUBLIC_CRYPTO_GROWTH_URL` / `NEXT_PUBLIC_CRYPTO_PRO_URL` | Optional crypto checkout links (fall back to `/contact?topic=upgrade&method=crypto`) |
+| `NEXT_PUBLIC_CRYPTO_GROWTH_URL` / `NEXT_PUBLIC_CRYPTO_PRO_URL` | Optional crypto checkout links; when unset the "Pay with crypto" action is hidden |
 | `LEMONSQUEEZY_WEBHOOK_SECRET` | Signing secret for `POST /api/webhooks/lemonsqueezy` (verifies `X-Signature` HMAC-SHA256) |
 | `LEMONSQUEEZY_GROWTH_VARIANT_ID` / `LEMONSQUEEZY_PRO_VARIANT_ID` | Optional variant ID mapping when webhook `custom_data.plan` is absent |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot check before audits and contact messages |
@@ -235,9 +235,9 @@ cards show stacked payment options:
 - **Upgrade now** — `NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL` or
   `NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL` when configured, else
   `/contact?topic=upgrade&plan=<tier>&method=global`.
-- **Pay with crypto** — optional `NEXT_PUBLIC_CRYPTO_GROWTH_URL` /
-  `NEXT_PUBLIC_CRYPTO_PRO_URL`, else `/contact?topic=upgrade&plan=<tier>&method=crypto`.
-- **Or pay another way** — `/contact?topic=upgrade&plan=<tier>&method=other`,
+- **Pay with crypto** — shown only when `NEXT_PUBLIC_CRYPTO_GROWTH_URL` /
+  `NEXT_PUBLIC_CRYPTO_PRO_URL` is configured for that plan.
+- **Or pay another way** — `/contact?topic=upgrade&plan=<tier>&method=local`,
   which prefills the contact form for local / PK transfer arrangements.
 
 `POST /api/webhooks/lemonsqueezy` verifies the HMAC-SHA256 `X-Signature` over the

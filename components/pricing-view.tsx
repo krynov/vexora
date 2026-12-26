@@ -6,10 +6,10 @@ import {
   ArrowRight,
   Check,
   CreditCard,
+  Gauge,
   Landmark,
   Loader2,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteNav } from "@/components/site-nav";
@@ -52,12 +52,15 @@ function formatExpiry(ms: number | null): string {
   });
 }
 
+function limitLabel(planId: PlanId, auditsPerDay: number, apiRequestsPerMinute: number): string {
+  return planId === "free"
+    ? `${auditsPerDay} audits/day · shared web + API`
+    : `${auditsPerDay} audits/day · API ${apiRequestsPerMinute} req/min`;
+}
+
 function PaidActions({ plan }: { plan: PaidPlanId }) {
   const links = CHECKOUT_LINKS[plan];
   const primaryExternal = links.primaryExternal
-    ? { target: "_blank", rel: "noreferrer noopener" }
-    : {};
-  const cryptoExternal = links.cryptoExternal
     ? { target: "_blank", rel: "noreferrer noopener" }
     : {};
   const primaryTone =
@@ -66,32 +69,99 @@ function PaidActions({ plan }: { plan: PaidPlanId }) {
       : "bg-white text-[#0A0E14] hover:bg-slate-200";
 
   return (
-    <div className="space-y-2.5">
-      <Link
-        href={links.primaryHref}
-        {...primaryExternal}
-        className={`ux-press group inline-flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${primaryTone}`}
-      >
-        Upgrade now
-        <ArrowRight size={15} className="ux-arrow shrink-0" />
-      </Link>
-      <Link
-        href={links.cryptoHref}
-        {...cryptoExternal}
-        className="ux-press inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/[0.07] hover:text-white"
-      >
-        <CreditCard size={15} className="shrink-0" />
-        Pay with crypto
-      </Link>
-      <Link
-        href={links.localHref}
-        className="ux-press inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-transparent px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.05] hover:text-white"
-      >
-        <Landmark size={15} className="shrink-0" />
-        Or pay another way
-      </Link>
-      <p className="pt-1 text-center text-[11px] leading-relaxed text-slate-500">
-        30-day access per payment. Downgrade automatically at expiry.
+    <div className="flex h-full flex-col">
+      <div className="space-y-2.5">
+        <Link
+          href={links.primaryHref}
+          {...primaryExternal}
+          className={`ux-press group inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent px-4 py-2.5 text-sm font-semibold transition-colors ${primaryTone}`}
+        >
+          Upgrade now
+          <ArrowRight size={15} className="ux-arrow shrink-0" />
+        </Link>
+        {links.cryptoHref && (
+          <Link
+            href={links.cryptoHref}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="ux-press inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/[0.07] hover:text-white"
+          >
+            <CreditCard size={15} className="shrink-0" />
+            Pay with crypto
+          </Link>
+        )}
+        <Link
+          href={links.localHref}
+          className="ux-press inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-transparent px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.05] hover:text-white"
+        >
+          <Landmark size={15} className="shrink-0" />
+          Or pay another way
+        </Link>
+      </div>
+      <p className="mt-3 flex min-h-[3.5rem] items-center justify-center rounded-lg border border-white/[0.06] bg-black/15 px-3 py-2 text-center text-[11px] leading-relaxed text-slate-500">
+        30 days of access per payment. Returns to Free automatically at expiry.
+      </p>
+    </div>
+  );
+}
+
+function CurrentPlanActions({
+  paid,
+  expiry,
+}: {
+  paid: boolean;
+  expiry: number | null;
+}) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="space-y-2.5">
+        <Link
+          href="/settings"
+          className="ux-press inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-transparent bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#07100c] transition-colors hover:bg-emerald-300"
+        >
+          Manage in account
+          <ArrowRight size={15} className="shrink-0" />
+        </Link>
+        <Link
+          href="/reports"
+          className="ux-press inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-medium text-slate-200 transition-colors hover:bg-white/[0.07] hover:text-white"
+        >
+          View saved reports
+        </Link>
+      </div>
+      <p className="mt-3 flex min-h-[3.5rem] items-center justify-center rounded-lg border border-emerald-400/15 bg-emerald-400/[0.05] px-3 py-2 text-center text-[11px] leading-relaxed text-emerald-200/85">
+        {paid
+          ? `Downgrade automatically at expiry${expiry ? ` on ${formatExpiry(expiry)}` : ""}.`
+          : "Free forever — 2 audits/day reset at 00:00 UTC."}
+      </p>
+    </div>
+  );
+}
+
+function FreeActions({ signedIn }: { signedIn: boolean }) {
+  if (signedIn) {
+    return <CurrentPlanActions paid={false} expiry={null} />;
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="space-y-2.5">
+        <Link
+          href="/sign-up"
+          className="ux-press inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.1]"
+        >
+          Start free
+          <ArrowRight size={15} className="shrink-0" />
+        </Link>
+        <Link
+          href="/sample-report"
+          className="ux-press inline-flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 bg-transparent px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.05] hover:text-white"
+        >
+          See a sample report
+        </Link>
+      </div>
+      <p className="mt-3 flex min-h-[3.5rem] items-center justify-center rounded-lg border border-white/5 bg-black/15 px-3 py-2 text-center text-[11px] leading-relaxed text-slate-500">
+        No card required. 2 audits/day reset at 00:00 UTC, and you can upgrade any time.
       </p>
     </div>
   );
@@ -221,7 +291,7 @@ export function PricingView() {
                     </span>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-h-[28px] flex-wrap items-center justify-between gap-2">
                     <h2 className="text-lg font-semibold text-white">{plan.name}</h2>
                     {isCurrent && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
@@ -231,11 +301,11 @@ export function PricingView() {
                     )}
                   </div>
 
-                  <p className="mt-1.5 min-h-[2.5rem] text-sm leading-relaxed text-slate-400">
+                  <p className="mt-1.5 min-h-[2.75rem] text-sm leading-relaxed text-slate-400">
                     {plan.tagline}
                   </p>
 
-                  <div className="mt-5 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+                  <div className="mt-4 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
                     <span className="text-4xl font-black tracking-tight text-white">
                       {plan.priceLabel}
                     </span>
@@ -244,21 +314,14 @@ export function PricingView() {
                     </span>
                   </div>
 
-                  <div className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-1.5 text-xs text-slate-300">
-                    {plan.id === "free" ? (
-                      <Sparkles size={13} className="shrink-0 text-amber-300" />
-                    ) : (
-                      <CreditCard size={13} className="shrink-0 text-amber-300" />
-                    )}
-                    <span className="break-words">
-                      {plan.auditsPerDay} audits/day
-                      {plan.id !== "free"
-                        ? ` · API ${plan.apiRequestsPerMinute} req/min`
-                        : " · shared web + API"}
+                  <div className="mt-4 inline-flex w-fit max-w-full items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-1.5 text-xs text-slate-300">
+                    <Gauge size={13} className="shrink-0 text-amber-300" />
+                    <span className="min-w-0 break-words">
+                      {limitLabel(plan.id, plan.auditsPerDay, plan.apiRequestsPerMinute)}
                     </span>
                   </div>
 
-                  <ul className="mt-6 flex-1 space-y-3">
+                  <ul className="mt-5 flex-1 space-y-2.5">
                     {plan.features.map((feature) => (
                       <li
                         key={feature}
@@ -275,43 +338,14 @@ export function PricingView() {
                     ))}
                   </ul>
 
-                  <div className="mt-7">
+                  <div className="mt-6">
                     {isCurrent ? (
-                      <div className="space-y-2.5">
-                        <Link
-                          href="/settings"
-                          className="ux-press inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-400 px-4 py-2.5 text-sm font-semibold text-[#07100c] transition-colors hover:bg-emerald-300"
-                        >
-                          Manage in account
-                          <ArrowRight size={15} className="shrink-0" />
-                        </Link>
-                        {isPaid && (
-                          <p className="rounded-lg border border-emerald-400/15 bg-emerald-400/[0.05] px-3 py-2 text-center text-[11px] leading-relaxed text-emerald-200/85">
-                            Downgrade automatically at expiry
-                            {planLoad?.planExpiresAt
-                              ? ` on ${formatExpiry(planLoad.planExpiresAt)}.`
-                              : "."}
-                          </p>
-                        )}
-                      </div>
+                      <CurrentPlanActions
+                        paid={isPaid}
+                        expiry={planLoad?.planExpiresAt ?? null}
+                      />
                     ) : !isPaid ? (
-                      signedIn ? (
-                        <Link
-                          href="/settings"
-                          className="ux-press inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.07]"
-                        >
-                          Manage in account
-                          <ArrowRight size={15} className="shrink-0" />
-                        </Link>
-                      ) : (
-                        <Link
-                          href="/sign-up"
-                          className="ux-press inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/[0.07]"
-                        >
-                          Start free
-                          <ArrowRight size={15} className="shrink-0" />
-                        </Link>
-                      )
+                      <FreeActions signedIn={signedIn} />
                     ) : (
                       <PaidActions plan={paidPlan as PaidPlanId} />
                     )}
@@ -336,15 +370,15 @@ export function PricingView() {
                 Flexible payment
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Global payments are handled by Lemon Squeezy checkout. Crypto or local /
-                PK transfers are arranged through{" "}
+                Card payments use Lemon Squeezy checkout. For local / PK transfers, send an
+                upgrade request through{" "}
                 <Link
-                  href="/contact?topic=upgrade&plan=growth&method=other"
+                  href="/contact?topic=upgrade&plan=growth&method=local"
                   className="text-amber-300 underline-offset-2 hover:underline"
                 >
                   contact
                 </Link>
-                . Each payment grants 30 days of access, then the plan downgrades to Free
+                . Each payment gives 30 days of access, then the plan returns to Free
                 automatically at expiry.
               </p>
             </div>
