@@ -48,7 +48,7 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
-| `ADMIN_API_KEY` | Bearer secret for `PATCH /api/contact/track`, `GET /api/contact/track?all=true`, the `/admin/tickets` dashboard and `POST/PATCH /api/admin/plans` |
+| `ADMIN_API_KEY` | Server-only admin secret. Accepted as `Authorization: Bearer`, `x-admin-key`, or exchanged for an HttpOnly session cookie when unlocking `/admin`; protects `GET/PATCH /api/contact/track` admin calls and `GET/POST/PATCH /api/admin/plans` |
 | `NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL` / `NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL` | Optional hosted Lemon Squeezy checkout links for each paid plan (fall back to `/contact` upgrade requests) |
 | `NEXT_PUBLIC_CRYPTO_GROWTH_URL` / `NEXT_PUBLIC_CRYPTO_PRO_URL` | Optional crypto checkout links; when unset the "Pay with crypto" action is hidden |
 | `LEMONSQUEEZY_WEBHOOK_SECRET` | Signing secret for `POST /api/webhooks/lemonsqueezy` (verifies `X-Signature` HMAC-SHA256) |
@@ -141,11 +141,12 @@ It answers `400` for a malformed reference, `404` when no ticket exists and
 `503` when Firebase Admin storage is not configured or reachable.
 
 To move a ticket and leave a public note, call `PATCH /api/contact/track` with
-`Authorization: Bearer $ADMIN_API_KEY`. Set `ADMIN_API_KEY` in Vercel to a long
-random value (for example `openssl rand -hex 32`); keep it server-only. Without
-that env var the endpoint returns `503`; a missing or wrong token returns
-`401`. `status` is required. The optional `note` (max 320 characters) is sent
-in the JSON body; omitting it keeps the existing note, and `""` clears it.
+`Authorization: Bearer $ADMIN_API_KEY`, `x-admin-key: $ADMIN_API_KEY`, or the
+admin session cookie minted by `/admin`. Set `ADMIN_API_KEY` in Vercel to a
+long random value (for example `openssl rand -hex 32`); keep it server-only.
+Without that env var the endpoint returns `503`; a missing or wrong credential
+returns `401`. `status` is required. The optional `note` (max 320 characters) is
+sent in the JSON body; omitting it keeps the existing note, and `""` clears it.
 
 ```bash
 curl -X PATCH "https://vexora-audit.vercel.app/api/contact/track?ref=VX-370689" \
@@ -157,20 +158,32 @@ curl -X PATCH "https://vexora-audit.vercel.app/api/contact/track?ref=VX-370689" 
 Valid `status` values are `Received`, `In Progress` and `Replied` (casing and
 extra spaces are normalised). The response is the updated public ticket.
 
-### Admin dashboard
+### Admin panel
 
-`/admin/tickets` is a private dashboard for triaging tickets without curl. It
-is marked `noindex` and its data is fetched only after the operator enters
-`ADMIN_API_KEY`. The key is kept in React state and `sessionStorage` for the
-current tab only (never in the client bundle, `localStorage` or a cookie), is
-validated by the server before any ticket is shown, and can be cleared with
-the **Lock** button.
+The unified admin panel covers tickets, manual plan assignments and the plan
+audit trail. Every page (`/admin`, `/admin/tickets`, `/admin/plans`,
+`/admin/audit`) is marked `noindex` and shares one unlock gate:
 
-The dashboard lists every ticket newest first (with status counts and a manual
-Refresh), and each ticket card has a status dropdown, an optional public note
-input (max 320 characters; an empty note clears it) and a **Save** button that
-calls `PATCH /api/contact/track` and confirms immediately. The list comes from
-the admin-only endpoint:
+- Entering `ADMIN_API_KEY` posts it to `POST /api/admin/session`, which
+  verifies it server-side and sets a short-lived (8 hour) HMAC-signed
+  `vexora_admin_session` cookie (`HttpOnly`, `SameSite=Lax`, `Path=/`, and
+  `Secure` in production). The token never contains the key, and rotating
+  `ADMIN_API_KEY` invalidates all existing sessions.
+- The raw key is never stored in `sessionStorage`, `localStorage`, a cookie or
+  the client bundle. **Lock** calls `DELETE /api/admin/session` to expire the
+  cookie; any `401` from an admin API locks the panel again.
+- `GET /api/admin/session` reports the current signed-in state without a noisy
+  `401`; `DELETE /api/admin/session` clears the cookie.
+
+Server-side admin endpoints accept any of these credentials:
+`Authorization: Bearer $ADMIN_API_KEY`, `x-admin-key: $ADMIN_API_KEY`, or the
+signed session cookie from unlocking the panel.
+
+`/admin/tickets` lists every ticket newest first (with status counts and a
+manual Refresh). Each ticket card has a status dropdown, an optional public
+note input (max 320 characters; an empty note clears it) and a **Save** button
+that calls `PATCH /api/contact/track` and confirms immediately. The list comes
+from the admin-only endpoint:
 
 ```bash
 curl "https://vexora-audit.vercel.app/api/contact/track?all=true" \
@@ -191,11 +204,20 @@ curl "https://vexora-audit.vercel.app/api/contact/track?all=true" \
 }
 ```
 
-`all=true` requires the same Bearer key as `PATCH` (503 when `ADMIN_API_KEY`
-is unset, 401 for a missing or wrong token) and returns only the public ticket
-fields, ordered by `createdAt` descending (with `adminNote` always present,
-empty when unset). Any other `all` value is ignored and the request falls back
-to the public `ref` lookup.
+`all=true` requires the admin credential described above (503 when
+`ADMIN_API_KEY` is unset, 401 for a missing or wrong credential) and returns
+only the public ticket fields, ordered by `createdAt` descending (with
+`adminNote` always present, empty when unset). Any other `all` value is
+ignored and the request falls back to the public `ref` lookup.
+
+`/admin` is the overview with quick links and the five latest plan audit
+entries. `/admin/plans` provides the **Assign / Extend Plan** form: enter a
+Firebase uid or account email, pick `free`, `growth` or `pro`, optionally set
+days (default 30 for paid plans), an optional ticket reference such as
+`VX-FA6D97` and a reason/note. Submitting calls `POST /api/admin/plans` and
+refreshes the recent `planAuditLogs` list underneath so local/PK upgrades can
+be verified without curl. `/admin/audit` shows up to 50 recent audit entries
+latest-first.
 
 ## Plans, audit quota and billing
 
@@ -249,20 +271,35 @@ idempotent, then applies subscription/order entitlement updates. Downgrade event
 keep the paid plan until `ends_at`; one-time `order_created` grants 30 days.
 Unrelated events return `200` and are ignored.
 
-Manual/local transfers are recorded with the protected admin endpoint:
+Manual/local transfers are recorded with the protected admin endpoints. Auth
+can be `Authorization: Bearer $ADMIN_API_KEY`, `x-admin-key: $ADMIN_API_KEY`,
+or the HttpOnly admin session cookie from unlocking `/admin`:
 
 ```bash
 curl -X POST https://vexora-audit.vercel.app/api/admin/plans \
   -H "Authorization: Bearer $ADMIN_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"uid":"<firebase uid>","plan":"growth","extendDays":30,"billingProvider":"manual","note":"PK transfer ref"}'
+  -d '{"email":"customer@example.com","plan":"growth","extendDays":30,"billingProvider":"manual","ticketRef":"VX-FA6D97","note":"PK transfer ref"}'
 ```
 
-Body fields: `uid`, `plan` (`free`, `growth` or `pro`), optional `extendDays`
-(1–3650) or `planExpiresAt` (future ISO/epoch ms), optional `billingProvider` and
-`note`. Each change updates `users/{uid}` and appends a `planAuditLogs` entry in
-one transaction. Without `ADMIN_API_KEY` and the Firebase Admin SDK the endpoint
-returns `503`; missing or wrong bearer tokens return `401`.
+Body fields: either `uid` or `email` (an email is resolved to its Firebase uid
+through Firebase Auth; `identifier` is also accepted and auto-detected),
+`plan` (`free`, `growth` or `pro`), optional `extendDays` (1–3650; `days` is an
+alias) or `planExpiresAt` (future ISO/epoch ms), optional `billingProvider`,
+optional `ticketRef` (`VX-XXXXXX`, stored on the audit entry) and `note`. Each
+change updates `users/{uid}` and appends a `planAuditLogs` entry in one
+transaction. Without `ADMIN_API_KEY` and the Firebase Admin SDK the endpoint
+returns `503`; missing or wrong credentials return `401`; an unknown email
+returns `404`.
+
+```bash
+curl "https://vexora-audit.vercel.app/api/admin/plans?limit=25" \
+  -H "x-admin-key: $ADMIN_API_KEY"
+```
+
+`GET /api/admin/plans` returns `{ "auditLogs": [...] }` from `planAuditLogs`
+newest first (`limit` 1–100, default 25), using the same unified admin auth.
+`/api/admin/plan` is an alias for the same GET/POST/PATCH handlers.
 
 ## Firestore
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { ADMIN_SESSION_COOKIE, createAdminSessionToken } from "@/lib/admin/auth";
 import type {
   ContactTicketRecord,
   TicketPatch,
@@ -405,6 +406,57 @@ describe("GET /api/contact/track?all=true", () => {
     expect(response.headers.get("retry-after")).toBe("9");
     expect(getStoreMock).not.toHaveBeenCalled();
   });
+
+  it("accepts x-admin-key and a signed admin session cookie without a bearer token", async () => {
+    store = new MemoryTicketStore([middle, older, newer]);
+    getStoreMock.mockResolvedValue(store);
+    const token = createAdminSessionToken(ADMIN_KEY);
+
+    const viaHeader = await GET(
+      new Request("http://localhost/api/contact/track?all=true", {
+        method: "GET",
+        headers: {
+          "x-forwarded-for": "203.0.113.9",
+          "x-admin-key": ADMIN_KEY,
+        },
+      })
+    );
+    expect(viaHeader.status).toBe(200);
+    expect(getStoreMock).toHaveBeenCalledTimes(1);
+
+    const viaCookie = await GET(
+      new Request("http://localhost/api/contact/track?all=true", {
+        method: "GET",
+        headers: {
+          "x-forwarded-for": "203.0.113.9",
+          cookie: `${ADMIN_SESSION_COOKIE}=${token}`,
+        },
+      })
+    );
+    expect(viaCookie.status).toBe(200);
+    const body = (await viaCookie.json()) as { tickets: Array<{ referenceId: string }> };
+    expect(body.tickets.map((ticket) => ticket.referenceId)).toEqual([
+      "VX-333333",
+      "VX-222222",
+      "VX-111111",
+    ]);
+  });
+
+  it("rejects a tampered or expired admin session cookie with 401", async () => {
+    const badCookie = `${ADMIN_SESSION_COOKIE}=v1.9999999999999.nonce.signature`;
+    const response = await GET(
+      new Request("http://localhost/api/contact/track?all=true", {
+        method: "GET",
+        headers: {
+          "x-forwarded-for": "203.0.113.9",
+          cookie: badCookie,
+        },
+      })
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toBe("Bearer");
+    expect(getStoreMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("PATCH /api/contact/track", () => {
@@ -671,6 +723,45 @@ describe("PATCH /api/contact/track", () => {
 
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("12");
+    expect(store.updateCalls).toHaveLength(0);
+  });
+
+  it("accepts x-admin-key and the admin session cookie on PATCH", async () => {
+    const token = createAdminSessionToken(ADMIN_KEY);
+
+    const viaHeader = await PATCH(
+      patchRequest({
+        ref: "VX-ABC123",
+        headers: { "x-admin-key": ADMIN_KEY },
+        body: { status: "In Progress", note: "Checking the header" },
+      })
+    );
+    expect(viaHeader.status).toBe(200);
+    expect(await viaHeader.json()).toMatchObject({ status: "In Progress" });
+
+    const viaCookie = await PATCH(
+      patchRequest({
+        ref: "VX-ABC123",
+        headers: { cookie: `${ADMIN_SESSION_COOKIE}=${token}` },
+        body: { status: "Replied", note: "Fixed via cookie session" },
+      })
+    );
+    expect(viaCookie.status).toBe(200);
+    expect(await viaCookie.json()).toMatchObject({
+      status: "Replied",
+      adminNote: "Fixed via cookie session",
+    });
+  });
+
+  it("rejects a tampered admin session cookie on PATCH with 401", async () => {
+    const response = await PATCH(
+      patchRequest({
+        ref: "VX-ABC123",
+        headers: { cookie: `${ADMIN_SESSION_COOKIE}=v1.9999999999999.nonce.signature` },
+        body: { status: "Replied" },
+      })
+    );
+    expect(response.status).toBe(401);
     expect(store.updateCalls).toHaveLength(0);
   });
 });

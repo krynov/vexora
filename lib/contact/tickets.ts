@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import {
@@ -7,6 +6,11 @@ import {
   type PublicTicket,
   type TicketStatus,
 } from "@/lib/contact/ticket-shared";
+
+export {
+  readAdminApiKey,
+  verifyAdminBearer,
+} from "@/lib/admin/auth";
 
 /**
  * Contact ticket storage (Firestore, Admin SDK only).
@@ -179,30 +183,4 @@ export function createFirestoreTicketStore(
 export async function getTicketStore(): Promise<TicketStore | null> {
   const db = await getAdminDb();
   return db ? createFirestoreTicketStore(db) : null;
-}
-
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value, "utf8").digest();
-}
-
-/**
- * Constant-time check of `Authorization: Bearer <ADMIN_API_KEY>`. Hashing both
- * sides first keeps the comparison length-independent.
- */
-export function verifyAdminBearer(header: string | null, adminKey: string): boolean {
-  const configured = adminKey.trim();
-  if (!configured || !header) return false;
-
-  const match = /^Bearer\s+(\S.*)$/i.exec(header.trim());
-  if (!match) return false;
-  const provided = match[1].trim();
-  if (!provided) return false;
-
-  return timingSafeEqual(digest(configured), digest(provided));
-}
-
-export function readAdminApiKey(
-  env: Record<string, string | undefined> = process.env
-): string {
-  return env.ADMIN_API_KEY?.trim() ?? "";
 }

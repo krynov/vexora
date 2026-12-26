@@ -9,18 +9,17 @@ import {
   getTicketStore,
   normaliseTicketReference,
   parseTicketUpdate,
-  readAdminApiKey,
   toPublicTicket,
-  verifyAdminBearer,
   type TicketStore,
 } from "@/lib/contact/tickets";
+import { verifyAdminRequest } from "@/lib/admin/auth";
 
 /**
  * Contact ticket tracking.
  *
  *   GET   /api/contact/track?ref=VX-XXXXXX   public status lookup
- *   GET   /api/contact/track?all=true        admin list (Bearer ADMIN_API_KEY)
- *   PATCH /api/contact/track?ref=VX-XXXXXX   admin update (Bearer ADMIN_API_KEY)
+ *   GET   /api/contact/track?all=true        admin list (key header or admin cookie)
+ *   PATCH /api/contact/track?ref=VX-XXXXXX   admin update (key header or admin cookie)
  *
  * The views here are limited to the reference, status, timestamps and an
  * optional short admin note. Names, emails and message bodies never leave
@@ -110,12 +109,12 @@ function unauthorized(): NextResponse {
  * reading anything from Firestore and returns only the public ticket fields.
  */
 async function listAllTickets(req: Request): Promise<NextResponse> {
-  const adminKey = readAdminApiKey();
-  if (!adminKey) {
-    console.error("[contact/track] ADMIN_API_KEY is not configured");
-    return json({ error: "Admin ticket access isn't configured." }, 503);
-  }
-  if (!verifyAdminBearer(req.headers.get("authorization"), adminKey)) {
+  const auth = verifyAdminRequest(req);
+  if (!auth.ok) {
+    if (auth.status === 503) {
+      console.error("[contact/track] ADMIN_API_KEY is not configured");
+      return json({ error: "Admin ticket access isn't configured." }, 503);
+    }
     return unauthorized();
   }
 
@@ -179,12 +178,12 @@ export async function PATCH(req: Request): Promise<NextResponse> {
   const limited = await enforceRateLimit(req);
   if (limited) return limited;
 
-  const adminKey = readAdminApiKey();
-  if (!adminKey) {
-    console.error("[contact/track] ADMIN_API_KEY is not configured");
-    return json({ error: "Admin ticket updates aren't configured." }, 503);
-  }
-  if (!verifyAdminBearer(req.headers.get("authorization"), adminKey)) {
+  const auth = verifyAdminRequest(req);
+  if (!auth.ok) {
+    if (auth.status === 503) {
+      console.error("[contact/track] ADMIN_API_KEY is not configured");
+      return json({ error: "Admin ticket updates aren't configured." }, 503);
+    }
     return unauthorized();
   }
 

@@ -1,1 +1,1 @@
-export { POST, PATCH } from "../plans/route";
+export { GET, POST, PATCH } from "../plans/route";

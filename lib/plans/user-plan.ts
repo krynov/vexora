@@ -13,6 +13,7 @@ import {
   type PlanId,
   type StoredPlanFields,
 } from "./config";
+import { PLAN_AUDIT_LOGS_COLLECTION, type PlanAuditLog } from "./audit-log";
 
 /**
  * Firestore-backed plan and entitlement helpers.
@@ -153,33 +154,12 @@ export interface UserPlanChangeInput {
   extendDays?: number;
   billingProvider?: string;
   note?: string;
+  /** Optional contact-ticket reference, e.g. `VX-FA6D97`. */
+  ticketRef?: string;
   actor?: string;
   source?: string;
   action?: string;
   eventId?: string;
-}
-
-export interface PlanAuditLog {
-  id: string;
-  uid: string;
-  action: string;
-  source: string;
-  actor: string;
-  note: string;
-  eventId: string | null;
-  before: {
-    plan: PlanId;
-    effectivePlan: PlanId;
-    planExpiresAt: number | null;
-    billingProvider: BillingProvider;
-    expired: boolean;
-  };
-  after: {
-    plan: PlanId;
-    planExpiresAt: number | null;
-    billingProvider: BillingProvider;
-  };
-  createdAt: number;
 }
 
 export type UserPlanChangeResult =
@@ -280,7 +260,7 @@ export async function applyUserPlanChange(
   }
 
   const userRef = db.collection("users").doc(uid);
-  const logRef = db.collection("planAuditLogs").doc();
+  const logRef = db.collection(PLAN_AUDIT_LOGS_COLLECTION).doc();
 
   try {
     return await db.runTransaction<UserPlanChangeResult>(async (transaction) => {
@@ -337,6 +317,7 @@ export async function applyUserPlanChange(
         source: input.source?.trim().slice(0, 80) || "admin_api",
         actor: input.actor?.trim().slice(0, 80) || "admin_api",
         note: input.note?.trim().slice(0, 500) || "",
+        ticketRef: input.ticketRef?.trim().slice(0, 32) || null,
         eventId: input.eventId?.trim().slice(0, 256) || null,
         before,
         after,

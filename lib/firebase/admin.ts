@@ -1,3 +1,5 @@
+import type { App } from "firebase-admin/app";
+import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 
 /**
@@ -67,22 +69,19 @@ export function isAdminConfigured(): boolean {
   return readServiceAccount() !== null;
 }
 
-async function initialise(): Promise<Firestore | null> {
+let appPromise: Promise<App | null> | null = null;
+
+async function initialiseApp(): Promise<App | null> {
   const serviceAccount = readServiceAccount();
   if (!serviceAccount) return null;
 
   try {
-    const [{ cert, getApps, initializeApp }, { getFirestore }] = await Promise.all([
-      import("firebase-admin/app"),
-      import("firebase-admin/firestore"),
-    ]);
-
+    const { cert, getApps, initializeApp } = await import("firebase-admin/app");
     const existing = getApps().find((app) => app.name === "vexora-admin");
-    const app =
+    return (
       existing ??
-      initializeApp({ credential: cert(serviceAccount) }, "vexora-admin");
-
-    return getFirestore(app);
+      initializeApp({ credential: cert(serviceAccount) }, "vexora-admin")
+    );
   } catch {
     // Malformed credentials shouldn't take the whole endpoint down; callers
     // treat a null handle as "not configured".
@@ -90,10 +89,44 @@ async function initialise(): Promise<Firestore | null> {
   }
 }
 
+function getAdminApp(): Promise<App | null> {
+  appPromise ??= initialiseApp();
+  return appPromise;
+}
+
 let dbPromise: Promise<Firestore | null> | null = null;
 
 /** Returns a Firestore instance, or null when the Admin SDK isn't configured. */
 export function getAdminDb(): Promise<Firestore | null> {
-  dbPromise ??= initialise();
+  dbPromise ??= (async () => {
+    const app = await getAdminApp();
+    if (!app) return null;
+    try {
+      const { getFirestore } = await import("firebase-admin/firestore");
+      return getFirestore(app);
+    } catch {
+      return null;
+    }
+  })();
   return dbPromise;
+}
+
+let authPromise: Promise<Auth | null> | null = null;
+
+/**
+ * Returns the Firebase Auth admin client, or null when the Admin SDK isn't
+ * configured. Used for email -> uid lookups in the admin panel.
+ */
+export function getAdminAuth(): Promise<Auth | null> {
+  authPromise ??= (async () => {
+    const app = await getAdminApp();
+    if (!app) return null;
+    try {
+      const { getAuth } = await import("firebase-admin/auth");
+      return getAuth(app);
+    } catch {
+      return null;
+    }
+  })();
+  return authPromise;
 }
