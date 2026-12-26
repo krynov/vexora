@@ -160,6 +160,7 @@ export async function POST(req: Request) {
           topic: validation.value.topic,
           topicLabel: validation.value.topicLabel,
           message: validation.value.message,
+          email: validation.value.email,
         })
       );
     }

@@ -22,10 +22,12 @@ import {
   Loader2,
   Lock,
   ScrollText,
+  Search,
   ShieldCheck,
   Ticket,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { CommandPalette } from "@/components/admin/command-palette";
 
 export type AdminSection = "overview" | "tickets" | "plans" | "audit";
 
@@ -153,6 +155,7 @@ export function AdminShell({
   children: ReactNode;
 }) {
   const [auth, setAuth] = useState<AuthState>({ phase: "checking" });
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [keyInput, setKeyInput] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
@@ -178,7 +181,27 @@ export function AdminShell({
     };
   }, []);
 
+  // Ctrl/Cmd+K toggles the quick-jump palette once the panel is unlocked.
+  useEffect(() => {
+    if (auth.phase !== "unlocked") return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [auth.phase]);
+
   const lock = useCallback((message?: string) => {
+    setPaletteOpen(false);
     setAuth({ phase: "locked", ...(message ? { message } : {}) });
     setKeyInput("");
     setShowKey(false);
@@ -226,6 +249,19 @@ export function AdminShell({
 
             {auth.phase === "unlocked" ? (
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen(true)}
+                  aria-label="Open command palette"
+                  aria-keyshortcuts="Control+K Meta+K"
+                  className="ux-press inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white"
+                >
+                  <Search size={13} aria-hidden="true" />
+                  <span className="hidden sm:inline">Jump to…</span>
+                  <kbd className="hidden rounded border border-white/10 bg-black/30 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 md:inline">
+                    Ctrl/⌘ K
+                  </kbd>
+                </button>
                 <Link
                   href="/"
                   className="hidden rounded-md px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white sm:inline-flex"
@@ -414,6 +450,10 @@ export function AdminShell({
 
           {auth.phase === "unlocked" && <div className="ux-enter">{children}</div>}
         </main>
+
+        {auth.phase === "unlocked" && paletteOpen && (
+          <CommandPalette onClose={() => setPaletteOpen(false)} />
+        )}
       </div>
     </AdminSessionContext.Provider>
   );

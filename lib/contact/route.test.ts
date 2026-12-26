@@ -138,8 +138,9 @@ describe("POST /api/contact", () => {
       apiKey: "re_test",
     });
 
-    // A tracker ticket is saved under the delivered reference, without
-    // copying the sender's address or full message into the public record.
+    // A tracker ticket is saved under the delivered reference with the
+    // sender's normalised email for the admin ticket -> plan handoff. The
+    // email and full message never appear in the public tracker view.
     expect(ticketCreateMock).toHaveBeenCalledOnce();
     const record = (ticketCreateMock.mock.calls[0] as unknown as [ContactTicketRecord])[0];
     expect(record.referenceId).toBe(body.reference);
@@ -150,8 +151,11 @@ describe("POST /api/contact", () => {
     expect(record.createdAt).toBeTypeOf("number");
     expect(record.updatedAt).toBe(record.createdAt);
     expect(record.adminNote).toBe("");
-    expect(JSON.stringify(record)).not.toContain("ada@example.com");
+    expect(record.email).toBe("ada@example.com");
     expect(JSON.stringify(record)).not.toContain("Ada Lovelace");
+    expect(JSON.stringify(record)).not.toContain("full message");
+    // The public response only carries the reference, never the sender.
+    expect(JSON.stringify(body)).not.toContain("ada@example.com");
   });
 
   it("still reports delivery when ticket storage fails", async () => {

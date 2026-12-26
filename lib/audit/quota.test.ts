@@ -7,6 +7,7 @@ import {
   auditQuotaHeaders,
   consumeAuditQuota,
   formatQuotaWait,
+  peekAuditQuota,
   quotaDayKey,
   quotaKey,
   quotaWindow,
@@ -172,5 +173,55 @@ describe("consumeAuditQuota plan limits", () => {
     expect(reset.resetAt).toBe(
       Math.floor(Date.UTC(2026, 11, 28, 0, 0, 0) / 1_000)
     );
+  });
+});
+
+describe("peekAuditQuota", () => {
+  const noon = Date.UTC(2026, 11, 26, 12, 0, 0);
+  const nextDay = Date.UTC(2026, 11, 27, 0, 0, 1);
+
+  it("reports zero for a fresh account and for an empty uid", async () => {
+    expect(await peekAuditQuota(unique("peek-fresh"), noon)).toEqual({
+      used: 0,
+      backend: "memory",
+    });
+    expect(await peekAuditQuota("", noon)).toEqual({ used: 0, backend: "memory" });
+  });
+
+  it("reads today's usage without consuming any quota", async () => {
+    const uid = unique("peek-used");
+    await consumeAuditQuota(uid, { plan: "growth", now: noon });
+    await consumeAuditQuota(uid, { plan: "growth", now: noon });
+
+    const first = await peekAuditQuota(uid, noon);
+    const second = await peekAuditQuota(uid, noon);
+    expect(first).toEqual({ used: 2, backend: "memory" });
+    expect(second).toEqual(first);
+
+    // Still only two consumed: the next scan is the third of Growth's five.
+    const third = await consumeAuditQuota(uid, { plan: "growth", now: noon });
+    expect(third.allowed).toBe(true);
+    expect(third.used).toBe(3);
+    expect(third.remaining).toBe(2);
+    expect(await peekAuditQuota(uid, noon)).toEqual({ used: 3, backend: "memory" });
+  });
+
+  it("reports raw usage that has exceeded the current plan limit", async () => {
+    const uid = unique("peek-over");
+    for (let index = 0; index < 4; index += 1) {
+      await consumeAuditQuota(uid, { plan: "growth", now: noon });
+    }
+    const denied = await consumeAuditQuota(uid, { plan: "free", now: noon });
+    expect(denied.allowed).toBe(false);
+    // consumeAuditQuota clamps its reported usage to the limit; peek does not.
+    expect(denied.used).toBe(2);
+    expect(await peekAuditQuota(uid, noon)).toEqual({ used: 5, backend: "memory" });
+  });
+
+  it("resets with the UTC day", async () => {
+    const uid = unique("peek-day");
+    await consumeAuditQuota(uid, { plan: "free", now: noon });
+    expect(await peekAuditQuota(uid, noon)).toEqual({ used: 1, backend: "memory" });
+    expect(await peekAuditQuota(uid, nextDay)).toEqual({ used: 0, backend: "memory" });
   });
 });

@@ -1,19 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  Download,
+  Filter,
   Loader2,
   RefreshCw,
   ScrollText,
+  Search,
   Ticket,
+  X,
 } from "lucide-react";
 import { useAdminSession } from "@/components/admin/admin-shell";
 import {
   parsePlanAuditLog,
   type PlanAuditLog,
 } from "@/lib/plans/audit-log";
+import { auditCsvFilename, planAuditLogsToCsv } from "@/lib/plans/audit-csv";
+import {
+  EMPTY_AUDIT_FILTERS,
+  auditLogFilterOptions,
+  countActiveAuditFilters,
+  filterPlanAuditLogs,
+  type AuditLogFilters,
+} from "@/lib/plans/audit-filters";
 
 const timestampFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -208,12 +220,210 @@ export function PlanAuditLogEntries({ logs }: { logs: readonly PlanAuditLog[] })
   );
 }
 
+interface AuditFiltersBarProps {
+  filters: AuditLogFilters;
+  onChange: (next: AuditLogFilters) => void;
+  actions: readonly string[];
+  sources: readonly string[];
+  activeCount: number;
+}
+
+const FILTER_INPUT_CLASS =
+  "w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white placeholder:text-slate-600 outline-none transition-colors focus:border-amber-400/50 focus:ring-2 focus:ring-amber-400/20";
+
+function AuditFiltersBar({
+  filters,
+  onChange,
+  actions,
+  sources,
+  activeCount,
+}: AuditFiltersBarProps) {
+  const idPrefix = useId();
+
+  function patch(update: Partial<AuditLogFilters>) {
+    onChange({ ...filters, ...update });
+  }
+
+  // Keep a previously chosen value selectable even if this page of logs
+  // doesn't contain it (for example after a refresh).
+  const actionOptions = filters.action && !actions.includes(filters.action)
+    ? [filters.action, ...actions]
+    : actions;
+  const sourceOptions = filters.source && !sources.includes(filters.source)
+    ? [filters.source, ...sources]
+    : sources;
+
+  return (
+    <div
+      role="search"
+      aria-label="Filter audit logs"
+      className="mt-4 rounded-xl border border-white/10 bg-black/20 p-3"
+    >
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="lg:col-span-2">
+          <label
+            htmlFor={`${idPrefix}-query`}
+            className="block text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500"
+          >
+            Search
+          </label>
+          <div className="relative mt-1">
+            <Search
+              size={12}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+            />
+            <input
+              id={`${idPrefix}-query`}
+              type="search"
+              value={filters.query}
+              onChange={(event) => patch({ query: event.target.value })}
+              placeholder="uid, ticket ref, action, note, event id…"
+              className={`${FILTER_INPUT_CLASS} pl-7`}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-action`}
+            className="block text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500"
+          >
+            Action
+          </label>
+          <select
+            id={`${idPrefix}-action`}
+            value={filters.action}
+            onChange={(event) => patch({ action: event.target.value })}
+            className={`${FILTER_INPUT_CLASS} mt-1`}
+          >
+            <option value="" className="bg-[#0d1117] text-white">
+              All actions
+            </option>
+            {actionOptions.map((action) => (
+              <option key={action} value={action} className="bg-[#0d1117] text-white">
+                {actionLabel(action)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-plan`}
+            className="block text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500"
+          >
+            Plan
+          </label>
+          <select
+            id={`${idPrefix}-plan`}
+            value={filters.plan}
+            onChange={(event) =>
+              patch({ plan: event.target.value as AuditLogFilters["plan"] })
+            }
+            className={`${FILTER_INPUT_CLASS} mt-1`}
+          >
+            <option value="" className="bg-[#0d1117] text-white">
+              All plans
+            </option>
+            <option value="free" className="bg-[#0d1117] text-white">
+              Free
+            </option>
+            <option value="growth" className="bg-[#0d1117] text-white">
+              Growth
+            </option>
+            <option value="pro" className="bg-[#0d1117] text-white">
+              Pro
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-source`}
+            className="block text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500"
+          >
+            Source
+          </label>
+          <select
+            id={`${idPrefix}-source`}
+            value={filters.source}
+            onChange={(event) => patch({ source: event.target.value })}
+            className={`${FILTER_INPUT_CLASS} mt-1`}
+          >
+            <option value="" className="bg-[#0d1117] text-white">
+              All sources
+            </option>
+            {sourceOptions.map((source) => (
+              <option key={source} value={source} className="bg-[#0d1117] text-white">
+                {source}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label
+              htmlFor={`${idPrefix}-from`}
+              className="block text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500"
+            >
+              From (UTC)
+            </label>
+            <input
+              id={`${idPrefix}-from`}
+              type="date"
+              value={filters.from}
+              onChange={(event) => patch({ from: event.target.value })}
+              className={`${FILTER_INPUT_CLASS} mt-1`}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor={`${idPrefix}-to`}
+              className="block text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500"
+            >
+              To (UTC)
+            </label>
+            <input
+              id={`${idPrefix}-to`}
+              type="date"
+              value={filters.to}
+              onChange={(event) => patch({ to: event.target.value })}
+              className={`${FILTER_INPUT_CLASS} mt-1`}
+            />
+          </div>
+        </div>
+      </div>
+
+      {activeCount > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span className="inline-flex items-center gap-1.5">
+            <Filter size={11} aria-hidden="true" />
+            {activeCount} filter{activeCount === 1 ? "" : "s"} active
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange(EMPTY_AUDIT_FILTERS)}
+            className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
+          >
+            <X size={11} aria-hidden="true" />
+            Clear filters
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface PlanAuditLogsPanelProps {
   limit: number;
   title: string;
   description: string;
   /** Change this value from a parent (for example after a save) to reload. */
   reloadKey?: number;
+  /** Show the filter bar and CSV export (used on `/admin/audit`). */
+  filterable?: boolean;
 }
 
 export function PlanAuditLogsPanel({
@@ -221,6 +431,7 @@ export function PlanAuditLogsPanel({
   title,
   description,
   reloadKey = 0,
+  filterable = false,
 }: PlanAuditLogsPanelProps) {
   const { lock } = useAdminSession();
   const [logs, setLogs] = useState<PlanAuditLog[]>([]);
@@ -228,6 +439,14 @@ export function PlanAuditLogsPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [manualRefresh, setManualRefresh] = useState(0);
   const [error, setError] = useState("");
+  const [filters, setFilters] = useState<AuditLogFilters>(EMPTY_AUDIT_FILTERS);
+
+  const visibleLogs = useMemo(
+    () => (filterable ? filterPlanAuditLogs(logs, filters) : logs),
+    [filterable, logs, filters]
+  );
+  const filterOptions = useMemo(() => auditLogFilterOptions(logs), [logs]);
+  const activeFilterCount = filterable ? countActiveAuditFilters(filters) : 0;
 
   useEffect(() => {
     let active = true;
@@ -262,6 +481,22 @@ export function PlanAuditLogsPanel({
     setManualRefresh((value) => value + 1);
   }
 
+  function handleExportCsv() {
+    if (visibleLogs.length === 0) return;
+    const csv = planAuditLogsToCsv(visibleLogs);
+    // Prefix a UTF-8 BOM so Excel opens the file with the right encoding.
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = auditCsvFilename();
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+
   return (
     <section className="rounded-2xl border border-white/10 bg-zinc-900/60 p-5 shadow-xl shadow-black/20 backdrop-blur-xl sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -271,7 +506,9 @@ export function PlanAuditLogsPanel({
             {title}
             {!loading && (
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-300">
-                {logs.length}
+                {filterable && activeFilterCount > 0
+                  ? `${visibleLogs.length} of ${logs.length}`
+                  : logs.length}
               </span>
             )}
           </h2>
@@ -280,20 +517,47 @@ export function PlanAuditLogsPanel({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={loading || refreshing}
-          className="ux-press inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <RefreshCw
-            size={13}
-            className={loading || refreshing ? "animate-spin" : ""}
-            aria-hidden="true"
-          />
-          {loading || refreshing ? "Refreshing…" : "Refresh"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {filterable && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={loading || visibleLogs.length === 0}
+              title="Download the currently filtered rows as CSV"
+              className="ux-press inline-flex items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/15 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download size={13} aria-hidden="true" />
+              Export CSV
+              {!loading && visibleLogs.length > 0 && (
+                <span className="tabular-nums text-amber-300/70">({visibleLogs.length})</span>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={loading || refreshing}
+            className="ux-press inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              size={13}
+              className={loading || refreshing ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
+            {loading || refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        </div>
       </div>
+
+      {filterable && (
+        <AuditFiltersBar
+          filters={filters}
+          onChange={setFilters}
+          actions={filterOptions.actions}
+          sources={filterOptions.sources}
+          activeCount={activeFilterCount}
+        />
+      )}
 
       {error && (
         <div
@@ -334,9 +598,28 @@ export function PlanAuditLogsPanel({
             newest first.
           </p>
         </div>
+      ) : visibleLogs.length === 0 ? (
+        <div className="mt-5 rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-10 text-center">
+          <Filter size={22} className="mx-auto text-slate-500" aria-hidden="true" />
+          <p className="mt-3 text-sm font-medium text-slate-200">
+            No audit logs match these filters
+          </p>
+          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
+            {logs.length} loaded {logs.length === 1 ? "entry doesn't" : "entries don't"} match
+            the current search and filters. Clear them to see everything again.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFilters(EMPTY_AUDIT_FILTERS)}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] hover:text-white"
+          >
+            <X size={12} aria-hidden="true" />
+            Clear filters
+          </button>
+        </div>
       ) : (
         <div className="mt-5">
-          <PlanAuditLogEntries logs={logs} />
+          <PlanAuditLogEntries logs={visibleLogs} />
         </div>
       )}
     </section>

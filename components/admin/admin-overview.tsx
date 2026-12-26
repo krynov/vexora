@@ -8,6 +8,7 @@ import {
   Ticket,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { OpsHealthStrip } from "@/components/admin/ops-health-strip";
 import { PlanAuditLogsPanel } from "@/components/admin/plan-logs";
 
 const QUICK_LINKS = [
@@ -45,8 +46,16 @@ function OverviewContent() {
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
           One unlocked session covers contact tickets, manual plan assignments
           and the plan audit trail. The admin key was exchanged for an
-          HttpOnly, SameSite=Lax cookie signed by the server.
+          HttpOnly, SameSite=Lax cookie signed by the server. Press
+          <kbd className="mx-1 rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+            Ctrl/⌘ K
+          </kbd>
+          to jump anywhere.
         </p>
+      </div>
+
+      <div className="mt-6">
+        <OpsHealthStrip />
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-3">

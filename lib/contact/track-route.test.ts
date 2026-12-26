@@ -37,6 +37,7 @@ const stored: ContactTicketRecord = {
   topicLabel: "Security report",
   summary: "Private summary that must never leak",
   adminNote: "",
+  email: "ada@example.com",
 };
 
 class MemoryTicketStore implements TicketStore {
@@ -161,6 +162,9 @@ describe("GET /api/contact/track", () => {
     expect(serialised).not.toContain("Private summary");
     expect(serialised).not.toContain("Security report");
     expect(serialised).not.toContain("adminNote");
+    // The public tracker lookup never exposes the sender email.
+    expect(serialised).not.toContain("email");
+    expect(serialised).not.toContain("ada@example.com");
   });
 
   it("normalises the reference and returns a public admin note when set", async () => {
@@ -314,7 +318,7 @@ describe("GET /api/contact/track?all=true", () => {
     expect(getStoreMock).not.toHaveBeenCalled();
   });
 
-  it("returns every ticket newest first, limited to public fields", async () => {
+  it("returns every ticket newest first, limited to admin list fields", async () => {
     // Insert out of order to prove the endpoint sorts independently of storage.
     store = new MemoryTicketStore([middle, older, newer]);
     getStoreMock.mockResolvedValue(store);
@@ -335,24 +339,45 @@ describe("GET /api/contact/track?all=true", () => {
       createdAt: new Date(CREATED_AT + 2_000).toISOString(),
       updatedAt: new Date(UPDATED_AT + 1_000).toISOString(),
       adminNote: "Fixed and deployed.",
+      email: "ada@example.com",
     });
     expect(body.tickets[1]).toMatchObject({
       status: "In Progress",
       adminNote: "Looking into this now.",
+      email: "ada@example.com",
     });
     expect(body.tickets[2]).toMatchObject({
       referenceId: "VX-111111",
       adminNote: "",
+      email: "ada@example.com",
     });
     expect(Object.keys(body.tickets[2]).sort()).toEqual(
-      ["adminNote", "createdAt", "referenceId", "status", "updatedAt"].sort()
+      ["adminNote", "createdAt", "email", "referenceId", "status", "updatedAt"].sort()
     );
 
     const serialised = JSON.stringify(body);
     expect(serialised).not.toContain("Private summary");
     expect(serialised).not.toContain("Security report");
     expect(serialised).not.toContain("topic");
-    expect(serialised).not.toContain("email");
+    // The authenticated admin list carries the sender email for the ticket ->
+    // plan handoff link, but never the message summary or topic.
+    expect(serialised).toContain("ada@example.com");
+  });
+
+  it("returns an empty email for legacy tickets stored before sender emails", async () => {
+    store = new MemoryTicketStore([
+      { ...stored, referenceId: "VX-444444", email: "" },
+    ]);
+    getStoreMock.mockResolvedValue(store);
+
+    const response = await GET(listRequest(`Bearer ${ADMIN_KEY}`));
+    const body = (await response.json()) as { tickets: Array<Record<string, unknown>> };
+
+    expect(response.status).toBe(200);
+    expect(body.tickets[0]).toMatchObject({
+      referenceId: "VX-444444",
+      email: "",
+    });
   });
 
   it("returns an empty list when there are no tickets yet", async () => {

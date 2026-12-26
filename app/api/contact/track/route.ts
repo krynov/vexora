@@ -21,9 +21,11 @@ import { verifyAdminRequest } from "@/lib/admin/auth";
  *   GET   /api/contact/track?all=true        admin list (key header or admin cookie)
  *   PATCH /api/contact/track?ref=VX-XXXXXX   admin update (key header or admin cookie)
  *
- * The views here are limited to the reference, status, timestamps and an
- * optional short admin note. Names, emails and message bodies never leave
- * Firestore through this endpoint.
+ * The public views here are limited to the reference, status, timestamps and
+ * an optional short admin note. Names and message bodies never leave Firestore
+ * through this endpoint; the sender email is returned only by the
+ * authenticated admin list (`?all=true`) so `/admin/tickets` can hand a ticket
+ * off to `/admin/plans`.
  */
 
 export const runtime = "nodejs";
@@ -124,11 +126,16 @@ async function listAllTickets(req: Request): Promise<NextResponse> {
   try {
     const records = await store.list();
     // Newest first, regardless of the backing store's default ordering. The
-    // admin list always carries `adminNote` (empty string when there is none)
-    // so every row has the same shape; everything else stays stripped.
+    // admin list always carries `adminNote` and `email` (empty strings when
+    // unset) so every row has the same shape; the public lookup view never
+    // includes either.
     const tickets = [...records]
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map((record) => ({ ...toPublicTicket(record), adminNote: record.adminNote }));
+      .map((record) => ({
+        ...toPublicTicket(record),
+        adminNote: record.adminNote,
+        email: record.email,
+      }));
     return json({ tickets }, 200);
   } catch (error) {
     console.error(

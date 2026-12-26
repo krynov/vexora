@@ -145,6 +145,71 @@ export async function getEffectivePlan(
   return (await readUserPlan(uid, options)).effectivePlan;
 }
 
+export type PeekUserPlanResult =
+  | {
+      ok: true;
+      /** False when `users/{uid}` has no document yet (assigning will create it). */
+      userExists: boolean;
+      /** Effective plan resolution; the stored record is never mutated. */
+      snapshot: UserPlanSnapshot;
+      normalized: NormalizedPlanRecord;
+    }
+  | {
+      ok: false;
+      status: 503;
+      code: "plan_store_unavailable" | "plan_read_failed";
+      error: string;
+    };
+
+/**
+ * Read-only plan resolution for the admin preview. Unlike `readUserPlan` this
+ * never writes an expiry auto-downgrade to Firestore, so inspecting an account
+ * cannot change it.
+ */
+export async function peekUserPlan(
+  uid: string,
+  options: ReadUserPlanOptions = {}
+): Promise<PeekUserPlanResult> {
+  const now = options.now ?? Date.now();
+  const db = options.db !== undefined ? options.db : await getAdminDb();
+  if (!db) {
+    return {
+      ok: false,
+      status: 503,
+      code: "plan_store_unavailable",
+      error:
+        "Plan storage isn't configured on this deployment (Firebase Admin SDK missing).",
+    };
+  }
+
+  let snapshot: DocumentSnapshot;
+  try {
+    snapshot = await db.collection("users").doc(uid).get();
+  } catch (error) {
+    console.error(
+      "[plans] preview read failed:",
+      error instanceof Error ? error.message : "unknown error"
+    );
+    return {
+      ok: false,
+      status: 503,
+      code: "plan_read_failed",
+      error: "Couldn't read this user's plan right now. Try again in a moment.",
+    };
+  }
+
+  const raw = snapshot.exists
+    ? (snapshot.data() as StoredPlanFields | undefined)
+    : undefined;
+  const normalized = normalizePlanRecord(raw, now);
+  return {
+    ok: true,
+    userExists: snapshot.exists,
+    snapshot: snapshotFromNormalized(uid, normalized, true),
+    normalized,
+  };
+}
+
 export interface UserPlanChangeInput {
   uid: string;
   plan: PlanId;

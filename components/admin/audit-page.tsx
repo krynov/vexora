@@ -27,7 +27,8 @@ function AuditContent() {
         <PlanAuditLogsPanel
           limit={50}
           title="Recent plan audit logs"
-          description="Read directly from Firestore planAuditLogs ordered by createdAt descending."
+          description="Read directly from Firestore planAuditLogs ordered by createdAt descending. Filter by text, action, plan, source or UTC day, then export the filtered rows as CSV."
+          filterable
         />
       </div>
     </>

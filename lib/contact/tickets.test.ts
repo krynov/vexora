@@ -7,6 +7,7 @@ import {
   createFirestoreTicketStore,
   createTicketRecord,
   normaliseTicketReference,
+  parseAdminTicket,
   parsePublicTicket,
   parseTicketRecord,
   parseTicketStatus,
@@ -77,6 +78,7 @@ const base: ContactTicketRecord = {
   topicLabel: "Bug report",
   summary: "Audit page returns a 500",
   adminNote: "",
+  email: "sarah@example.com",
 };
 
 describe("normaliseTicketReference", () => {
@@ -173,6 +175,7 @@ describe("ticket records", () => {
       topic: "bug",
       topicLabel: "Bug report",
       message: "  First line\n\nSecond line\twith   gaps  ",
+      email: "  Sarah@Example.com ",
       now: 1_800_000_000_000,
     });
 
@@ -185,9 +188,31 @@ describe("ticket records", () => {
       topicLabel: "Bug report",
       summary: "First line Second line with gaps",
       adminNote: "",
+      email: "sarah@example.com",
     });
-    expect(Object.keys(record)).not.toContain("email");
     expect(Object.keys(record)).not.toContain("message");
+
+    const withoutEmail = createTicketRecord({
+      referenceId: "VX-370690",
+      topic: "bug",
+      topicLabel: "Bug report",
+      message: "No sender email was stored",
+      now: 1,
+    });
+    expect(withoutEmail.email).toBe("");
+
+    for (const email of ["not-an-email", "  ", "a@b", 42, null]) {
+      expect(
+        createTicketRecord({
+          referenceId: "VX-370691",
+          topic: "bug",
+          topicLabel: "Bug report",
+          message: "Malformed sender email",
+          email: email as string | undefined,
+          now: 1,
+        }).email
+      ).toBe("");
+    }
   });
 
   it("truncates long summaries without splitting the length cap", () => {
@@ -201,6 +226,17 @@ describe("ticket records", () => {
     expect(
       parseTicketRecord({ ...base, topic: undefined, topicLabel: 3, summary: null, adminNote: undefined })
     ).toEqual({ ...base, topic: "", topicLabel: "", summary: "" });
+    // Legacy documents saved before sender emails were stored parse as "".
+    expect(
+      parseTicketRecord({ ...base, email: undefined })
+    ).toEqual({ ...base, email: "" });
+    expect(
+      parseTicketRecord({ ...base, email: "  ADA@Example.com " })
+    ).toEqual({ ...base, email: "ada@example.com" });
+    expect(parseTicketRecord({ ...base, email: "not-an-email" })).toEqual({
+      ...base,
+      email: "",
+    });
   });
 
   it("rejects malformed stored records", () => {
@@ -226,6 +262,7 @@ describe("ticket records", () => {
     expect(serialised).not.toContain("Bug report");
     expect(serialised).not.toContain("Audit page returns a 500");
     expect(serialised).not.toContain("email");
+    expect(serialised).not.toContain("sarah@example.com");
 
     expect(toPublicTicket({ ...base, adminNote: "Fixed and deployed." })).toMatchObject({
       adminNote: "Fixed and deployed.",
@@ -272,6 +309,48 @@ describe("ticket records", () => {
     expect(parsePublicTicket({ ...valid, createdAt: 123 })).toBeNull();
     expect(parsePublicTicket({ ...valid, updatedAt: "not-a-date" })).toBeNull();
     expect(parsePublicTicket({ ...valid, adminNote: 42 })).toEqual(valid);
+  });
+
+  it("parses admin list rows with the normalised sender email and empty legacy/default values", () => {
+    const payload = {
+      referenceId: "vx-370689",
+      status: "In Progress",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      updatedAt: "2026-12-24T10:05:00.000Z",
+      adminNote: "Looking into this now.",
+      email: "  ADA@Example.com ",
+      summary: "must be ignored",
+    };
+    expect(parseAdminTicket(payload)).toEqual({
+      referenceId: "VX-370689",
+      status: "In Progress",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      updatedAt: "2026-12-24T10:05:00.000Z",
+      adminNote: "Looking into this now.",
+      email: "ada@example.com",
+    });
+    expect(JSON.stringify(parseAdminTicket(payload))).not.toContain("must be ignored");
+
+    // Legacy/short PATCH responses have no sender email or adminNote.
+    expect(
+      parseAdminTicket({
+        referenceId: "VX-370689",
+        status: "Replied",
+        createdAt: "2026-12-24T10:00:00.000Z",
+        updatedAt: "2026-12-24T10:05:00.000Z",
+      })
+    ).toEqual({
+      referenceId: "VX-370689",
+      status: "Replied",
+      createdAt: "2026-12-24T10:00:00.000Z",
+      updatedAt: "2026-12-24T10:05:00.000Z",
+      email: "",
+    });
+    for (const email of ["not-an-email", "a@b", 42, null]) {
+      expect(parseAdminTicket({ ...payload, email })?.email).toBe("");
+    }
+    expect(parseAdminTicket({ ...payload, referenceId: "nope" })).toBeNull();
+    expect(parseAdminTicket(null)).toBeNull();
   });
 });
 

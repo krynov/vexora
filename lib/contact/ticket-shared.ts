@@ -64,6 +64,29 @@ export function parsePublicTicket(value: unknown): PublicTicket | null {
   return ticket;
 }
 
+/** Admin-only view of a ticket returned by `/api/contact/track?all=true`. */
+export interface AdminTicket extends PublicTicket {
+  /** Sender email stored for the plan handoff ("" when unknown/legacy). */
+  email: string;
+}
+
+const ADMIN_TICKET_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Validate an admin list row: a public ticket plus its optional sender email. */
+export function parseAdminTicket(value: unknown): AdminTicket | null {
+  const ticket = parsePublicTicket(value);
+  if (!ticket) return null;
+  const raw = (value as Record<string, unknown>).email;
+  const normalised = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  const email =
+    normalised.length > 0 &&
+    normalised.length <= 254 &&
+    ADMIN_TICKET_EMAIL_PATTERN.test(normalised)
+      ? normalised
+      : "";
+  return { ...ticket, email };
+}
+
 const STATUS_BY_KEY = new Map<string, TicketStatus>(
   TICKET_STATUSES.map((status) => [status.toLowerCase(), status])
 );

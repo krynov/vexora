@@ -27,6 +27,7 @@ export * from "@/lib/contact/ticket-shared";
 
 export const CONTACT_TICKETS_COLLECTION = "contactTickets";
 export const TICKET_SUMMARY_MAX_LENGTH = 160;
+const TICKET_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface ContactTicketRecord {
   referenceId: string;
@@ -46,6 +47,11 @@ export interface ContactTicketRecord {
   summary: string;
   /** Public admin note; empty string when none. */
   adminNote: string;
+  /**
+   * Sender email used only for the admin ticket -> plan handoff. Never
+   * returned by the public tracker; "" for legacy or malformed records.
+   */
+  email: string;
 }
 
 export interface NewTicketInput {
@@ -53,8 +59,18 @@ export interface NewTicketInput {
   topic: string;
   topicLabel: string;
   message: string;
+  /** Sender email from the validated contact form (optional). */
+  email?: string;
   /** Injectable clock for tests; defaults to `Date.now()`. */
   now?: number;
+}
+
+/** Normalise a sender email for storage; returns "" when it isn't valid. */
+export function normaliseTicketEmail(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const email = value.trim().toLowerCase();
+  if (!email || email.length > 254 || !TICKET_EMAIL_PATTERN.test(email)) return "";
+  return email;
 }
 
 export interface TicketPatch {
@@ -89,6 +105,7 @@ export function createTicketRecord(input: NewTicketInput): ContactTicketRecord {
     topicLabel: input.topicLabel,
     summary: summariseTicketMessage(input.message),
     adminNote: "",
+    email: normaliseTicketEmail(input.email),
   };
 }
 
@@ -111,10 +128,14 @@ export function parseTicketRecord(value: unknown): ContactTicketRecord | null {
     topicLabel: typeof data.topicLabel === "string" ? data.topicLabel : "",
     summary: typeof data.summary === "string" ? data.summary : "",
     adminNote: typeof data.adminNote === "string" ? data.adminNote : "",
+    email: normaliseTicketEmail(data.email),
   };
 }
 
-/** Strip everything except what the public tracker is allowed to show. */
+/**
+ * Strip everything except what the public tracker is allowed to show. The
+ * sender email is deliberately not part of the public view.
+ */
 export function toPublicTicket(record: ContactTicketRecord): PublicTicket {
   const ticket: PublicTicket = {
     referenceId: record.referenceId,
@@ -143,6 +164,7 @@ export function createFirestoreTicketStore(
         topicLabel: ticket.topicLabel,
         summary: ticket.summary,
         adminNote: ticket.adminNote,
+        email: ticket.email,
       });
     },
 

@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Firestore } from "firebase-admin/firestore";
 import { DAY_MS } from "./config";
 import {
   applyUserPlanChange,
   computeNextPlanExpiry,
+  peekUserPlan,
   readUserPlan,
 } from "./user-plan";
 
@@ -466,5 +467,133 @@ describe("applyUserPlanChange", () => {
     await expect(
       applyUserPlanChange({ uid: "u", plan: "growth" }, { db: failing, now: NOW })
     ).resolves.toMatchObject({ ok: false, status: 503, code: "plan_update_failed" });
+  });
+});
+
+describe("peekUserPlan", () => {
+  it("returns 503 plan_store_unavailable when Firestore is not configured", async () => {
+    await expect(peekUserPlan("user-1", { db: null, now: NOW })).resolves.toMatchObject({
+      ok: false,
+      status: 503,
+      code: "plan_store_unavailable",
+    });
+  });
+
+  it("reports missing user documents without creating them", async () => {
+    const db = new FakeDb();
+    const result = await peekUserPlan("missing", { db: firestore(db), now: NOW });
+
+    expect(result).toMatchObject({ ok: true, userExists: false });
+    if (!result.ok) throw new Error("expected a successful peek");
+    expect(result.normalized).toEqual({
+      plan: "free",
+      storedPlan: "free",
+      planExpiresAt: null,
+      billingProvider: "none",
+      expired: false,
+      expiredPlan: null,
+    });
+    expect(result.snapshot).toMatchObject({
+      uid: "missing",
+      plan: "free",
+      effectivePlan: "free",
+      storedPlan: "free",
+      planExpiresAt: null,
+      billingProvider: "none",
+      expired: false,
+      configured: true,
+    });
+    expect(db.docs.has("users/missing")).toBe(false);
+  });
+
+  it("resolves active paid plans with their expiry and provider", async () => {
+    const db = new FakeDb();
+    const expiresAt = NOW + 5 * DAY_MS;
+    db.docs.set("users/user-1", {
+      plan: "growth",
+      planExpiresAt: expiresAt,
+      billingProvider: "lemonsqueezy",
+    });
+
+    const result = await peekUserPlan("user-1", { db: firestore(db), now: NOW });
+    expect(result).toMatchObject({ ok: true, userExists: true });
+    if (!result.ok) throw new Error("expected a successful peek");
+    expect(result.normalized).toEqual({
+      plan: "growth",
+      storedPlan: "growth",
+      planExpiresAt: expiresAt,
+      billingProvider: "lemonsqueezy",
+      expired: false,
+      expiredPlan: null,
+    });
+    expect(result.snapshot).toMatchObject({
+      uid: "user-1",
+      plan: "growth",
+      effectivePlan: "growth",
+      storedPlan: "growth",
+      planExpiresAt: expiresAt,
+      billingProvider: "lemonsqueezy",
+      expired: false,
+      configured: true,
+    });
+  });
+
+  it("keeps the stored record when a paid plan has expired (no auto-downgrade write)", async () => {
+    const db = new FakeDb();
+    const expiresAt = NOW - 1_000;
+    const original = {
+      plan: "pro",
+      planExpiresAt: expiresAt,
+      billingProvider: "manual",
+      displayName: "Keep me",
+    };
+    db.docs.set("users/user-2", { ...original });
+
+    const result = await peekUserPlan("user-2", { db: firestore(db), now: NOW });
+    expect(result).toMatchObject({ ok: true, userExists: true });
+    if (!result.ok) throw new Error("expected a successful peek");
+    expect(result.normalized).toEqual({
+      plan: "free",
+      storedPlan: "pro",
+      planExpiresAt: expiresAt,
+      billingProvider: "manual",
+      expired: true,
+      expiredPlan: "pro",
+    });
+    // The document is untouched, unlike readUserPlan which rewrites it.
+    expect(db.docs.get("users/user-2")).toEqual(original);
+    expect(db.docs.has("planAuditLogs/1")).toBe(false);
+
+    // Reading the same account through readUserPlan still auto-downgrades it,
+    // proving peekUserPlan was the read-only path.
+    await readUserPlan("user-2", { db: firestore(db), now: NOW });
+    expect(db.docs.get("users/user-2")).toMatchObject({
+      plan: "free",
+      planExpiresAt: null,
+      billingProvider: "none",
+    });
+  });
+
+  it("returns 503 plan_read_failed when the Firestore read throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = {
+      collection: () => ({
+        doc: () => ({
+          get: async () => {
+            throw new Error("permission denied");
+          },
+        }),
+      }),
+    } as unknown as Firestore;
+
+    await expect(
+      peekUserPlan("user-1", { db: failing, now: NOW })
+    ).resolves.toMatchObject({
+      ok: false,
+      status: 503,
+      code: "plan_read_failed",
+    });
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
   });
 });

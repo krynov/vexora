@@ -222,3 +222,44 @@ export async function consumeAuditQuota(
   memory.set(key, record);
   return result(plan, limit, record.count, window.resetAt, now);
 }
+
+export interface AuditQuotaPeek {
+  /** Raw audits recorded today (may exceed the current plan limit). */
+  used: number;
+  /** `redis` when the shared counter answered, otherwise the memory fallback. */
+  backend: "redis" | "memory";
+}
+
+/**
+ * Read-only view of today's shared audit usage for an account. Never
+ * increments or reserves anything; falls back to the in-memory counter when
+ * Upstash Redis is unconfigured or unreachable (matching `consumeAuditQuota`).
+ */
+export async function peekAuditQuota(
+  uid: string,
+  now: number = Date.now()
+): Promise<AuditQuotaPeek> {
+  if (!uid) return { used: 0, backend: "memory" };
+  const key = quotaDayKey(uid, now);
+  const redis = getRedis();
+
+  if (redis) {
+    try {
+      const raw = await redis.get(key);
+      const count = typeof raw === "number" ? raw : Number(raw);
+      return {
+        used: Number.isFinite(count) && count > 0 ? Math.trunc(count) : 0,
+        backend: "redis",
+      };
+    } catch {
+      // Redis hiccup: report the local fallback counter instead of failing.
+    }
+  }
+
+  const record = memory.get(key);
+  const used =
+    record && record.resetAtMs > now && Number.isFinite(record.count)
+      ? Math.max(0, Math.trunc(record.count))
+      : 0;
+  return { used, backend: "memory" };
+}

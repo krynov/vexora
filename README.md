@@ -48,7 +48,7 @@ All values are documented in `.env.example`. The important ones:
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Monitored inbox shown on `/contact` and used as the default contact recipient |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Deliver `/contact` messages to the inbox through Resend |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Deliver `/contact` messages to Gmail over SMTP with an App Password |
-| `ADMIN_API_KEY` | Server-only admin secret. Accepted as `Authorization: Bearer`, `x-admin-key`, or exchanged for an HttpOnly session cookie when unlocking `/admin`; protects `GET/PATCH /api/contact/track` admin calls and `GET/POST/PATCH /api/admin/plans` |
+| `ADMIN_API_KEY` | Server-only admin secret. Accepted as `Authorization: Bearer`, `x-admin-key`, or exchanged for an HttpOnly session cookie when unlocking `/admin`; protects `GET/PATCH /api/contact/track` admin calls and `GET/POST/PATCH /api/admin/plans`, `GET /api/admin/plans/preview` and `GET /api/admin/health`. Rotating it invalidates every admin session |
 | `NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL` / `NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL` | Optional hosted Lemon Squeezy checkout links for each paid plan (fall back to `/contact` upgrade requests) |
 | `NEXT_PUBLIC_CRYPTO_GROWTH_URL` / `NEXT_PUBLIC_CRYPTO_PRO_URL` | Optional crypto checkout links; when unset the "Pay with crypto" action is hidden |
 | `LEMONSQUEEZY_WEBHOOK_SECRET` | Signing secret for `POST /api/webhooks/lemonsqueezy` (verifies `X-Signature` HMAC-SHA256) |
@@ -108,12 +108,14 @@ Every delivered message gets a `VX-XXXXXX` reference (returned by
 is configured, the route also writes a ticket to Firestore at
 `contactTickets/{referenceId}` with `referenceId`, `status` (`Received`,
 `In Progress` or `Replied`), `createdAt`, `updatedAt`, a short non-sensitive
-`summary` for server-side context, `topic` / `topicLabel` and a public
-`adminNote`. Browser clients have no access to that collection
-(`firestore.rules` denies it), and the public tracker only sees a stripped view
-(reference, status, timestamps and note — never the sender's name, email or
-message). If ticket storage is unavailable the email is still delivered and the
-form still reports success.
+`summary` for server-side context, `topic` / `topicLabel`, the sender `email`
+(normalised lower-case, `""` when absent or invalid) and a public `adminNote`.
+Browser clients have no access to that collection (`firestore.rules` denies it),
+and the public tracker only sees a stripped view (reference, status, timestamps
+and note — never the sender's name, email or message). The sender email is
+returned only to the authenticated admin list so `/admin/tickets` can hand a
+ticket off to `/admin/plans`. If ticket storage is unavailable the email is
+still delivered and the form still reports success.
 
 `/track` (or `/track?ref=VX-XXXXXX`) is the public tracking page. It shows the
 `Received → In Progress → Replied` timeline, timestamps and any public admin
@@ -198,7 +200,8 @@ curl "https://vexora-audit.vercel.app/api/contact/track?all=true" \
       "status": "In Progress",
       "createdAt": "2026-12-24T10:00:00.000Z",
       "updatedAt": "2026-12-24T10:05:00.000Z",
-      "adminNote": "Looking into this now."
+      "adminNote": "Looking into this now.",
+      "email": "customer@example.com"
     }
   ]
 }
@@ -206,18 +209,68 @@ curl "https://vexora-audit.vercel.app/api/contact/track?all=true" \
 
 `all=true` requires the admin credential described above (503 when
 `ADMIN_API_KEY` is unset, 401 for a missing or wrong credential) and returns
-only the public ticket fields, ordered by `createdAt` descending (with
-`adminNote` always present, empty when unset). Any other `all` value is
+the admin list fields (`referenceId`, `status`, `createdAt`, `updatedAt`,
+`adminNote` and `email`, with `adminNote` always present and `email` empty when
+unknown or on legacy tickets), ordered by `createdAt` descending. The public
+`ref` lookup never includes `email` or `adminNote`. Any other `all` value is
 ignored and the request falls back to the public `ref` lookup.
 
-`/admin` is the overview with quick links and the five latest plan audit
-entries. `/admin/plans` provides the **Assign / Extend Plan** form: enter a
-Firebase uid or account email, pick `free`, `growth` or `pro`, optionally set
-days (default 30 for paid plans), an optional ticket reference such as
-`VX-FA6D97` and a reason/note. Submitting calls `POST /api/admin/plans` and
-refreshes the recent `planAuditLogs` list underneath so local/PK upgrades can
-be verified without curl. `/admin/audit` shows up to 50 recent audit entries
-latest-first.
+Each ticket card shows the sender email chip when it is known and an
+**Activate plan** link that opens `/admin/plans?email=…&ticketRef=…` (or
+`uid=…` when no email exists), prefilling the plan form.
+
+### Ops tooling (`/admin`)
+
+- **Health strip** — `/admin` shows live status for Upstash Redis (PING
+  latency), the Lemon Squeezy webhook pipeline (latest stored `webhookEvents`
+  entry) and Firestore. `GET /api/admin/health` (same admin auth) returns only
+  status labels, latency and the latest event timestamp/status; env values,
+  URLs, tokens and signing secrets never appear in the payload.
+
+  ```bash
+  curl https://vexora-audit.vercel.app/api/admin/health \
+    -H "Authorization: Bearer $ADMIN_API_KEY"
+  ```
+
+- **Command palette** — press `Ctrl+K` / `Cmd+K` (or **Jump to…** in the admin
+  header) to search and jump to `/admin`, `/admin/tickets`, `/admin/plans`,
+  `/admin/audit` or `/pricing`. It is only available while the panel is
+  unlocked and closes when you lock it.
+
+- **Read-only plan preview** — `/admin/plans` resolves a Firebase uid or email
+  through `GET /api/admin/plans/preview?identifier=<uid|email>` (also accepts
+  `email=` or `uid=`) and shows the effective and stored plan, expiry with days
+  remaining, billing source and today's shared audit usage (`used/limit`). The
+  preview never writes: expired paid plans are not auto-downgraded and quota is
+  not incremented. Unknown emails return `404`, invalid identifiers `400`, and
+  missing storage `503`.
+
+  ```bash
+  curl "https://vexora-audit.vercel.app/api/admin/plans/preview?identifier=customer@example.com" \
+    -H "Authorization: Bearer $ADMIN_API_KEY"
+  ```
+
+- **Safe presets** — one-click **30d Growth** and **30d Pro** presets fill the
+  plan and 30 days; **Downgrade to Free** selects Free and leaves the days
+  field untouched. Submitting a downgrade or revoke (anything to Free, or paid
+  → lower tier) always asks for confirmation first. Ticket handoff prefill
+  carries `email` (or `uid`) and `ticketRef` into the form.
+
+- **Audit filters and CSV** — `/admin/audit` keeps the latest 50 entries and
+  adds free-text search (id, uid, action, source, actor, ticket ref, event id
+  and note), action, plan, source, and inclusive UTC `from` / `to` day filters,
+  plus a filtered CSV export. CSV cells are RFC 4180 quoted with CRLF line
+  endings and formula-injection prefixes (`'`) on text cells; the download is
+  named `vexora-plan-audit-YYYY-MM-DD.csv` (UTC).
+
+`/admin` is the overview with quick links, the ops health strip and the five
+latest plan audit entries. `/admin/plans` provides the **Assign / Extend Plan**
+form: enter a Firebase uid or account email, preview the account, pick `free`,
+`growth` or `pro` (or a preset), optionally set days (default 30 for paid
+plans), an optional ticket reference such as `VX-FA6D97` and a reason/note.
+Submitting calls `POST /api/admin/plans` and refreshes the recent
+`planAuditLogs` list underneath so local/PK upgrades can be verified without
+curl. `/admin/audit` shows up to 50 recent audit entries latest-first.
 
 ## Plans, audit quota and billing
 

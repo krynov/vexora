@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  CreditCard,
   Inbox,
   Loader2,
+  Mail,
   MessageCircle,
   RefreshCw,
   Save,
@@ -16,11 +18,12 @@ import {
   Ticket,
 } from "lucide-react";
 import { AdminShell, useAdminSession } from "@/components/admin/admin-shell";
+import { buildPlanHandoffHref } from "@/lib/admin/handoff";
 import {
   ADMIN_NOTE_MAX_LENGTH,
   TICKET_STATUSES,
-  parsePublicTicket,
-  type PublicTicket,
+  parseAdminTicket,
+  type AdminTicket,
   type TicketStatus,
 } from "@/lib/contact/ticket-shared";
 
@@ -72,7 +75,7 @@ function formatClock(ms: number): string {
 }
 
 type TicketsResult =
-  | { ok: true; tickets: PublicTicket[] }
+  | { ok: true; tickets: AdminTicket[] }
   | {
       ok: false;
       kind: "unauthorized" | "error";
@@ -93,8 +96,8 @@ async function fetchTickets(): Promise<TicketsResult> {
     if (response.ok) {
       const raw = Array.isArray(payload.tickets) ? payload.tickets : [];
       const tickets = raw
-        .map(parsePublicTicket)
-        .filter((ticket): ticket is PublicTicket => ticket !== null)
+        .map(parseAdminTicket)
+        .filter((ticket): ticket is AdminTicket => ticket !== null)
         .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
       return { ok: true, tickets };
     }
@@ -119,7 +122,7 @@ async function fetchTickets(): Promise<TicketsResult> {
 }
 
 type SaveResult =
-  | { ok: true; ticket: PublicTicket }
+  | { ok: true; ticket: AdminTicket }
   | { ok: false; unauthorized?: boolean; message: string };
 
 async function updateTicket(
@@ -140,7 +143,9 @@ async function updateTicket(
     const payload: unknown = await response.json().catch(() => ({}));
 
     if (response.ok) {
-      const ticket = parsePublicTicket(payload);
+      // PATCH returns the public ticket shape; the row keeps the email it was
+      // listed with (the admin list is the only source of that field).
+      const ticket = parseAdminTicket(payload);
       if (ticket) return { ok: true, ticket };
       return { ok: false, message: "The server returned an unexpected response." };
     }
@@ -169,8 +174,8 @@ async function updateTicket(
 }
 
 interface TicketRowProps {
-  ticket: PublicTicket;
-  onSaved: (ticket: PublicTicket) => void;
+  ticket: AdminTicket;
+  onSaved: (ticket: AdminTicket) => void;
   onUnauthorized: (message: string) => void;
 }
 
@@ -225,7 +230,9 @@ function TicketRow({ ticket, onSaved, onUnauthorized }: TicketRowProps) {
     }
 
     setSaved(true);
-    onSaved(result.ticket);
+    // PATCH only echoes the public ticket fields, so carry the listed email
+    // forward for the plan handoff link.
+    onSaved({ ...result.ticket, email: result.ticket.email || ticket.email });
     if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
     savedTimer.current = window.setTimeout(() => {
       if (mounted.current) setSaved(false);
@@ -263,6 +270,26 @@ function TicketRow({ ticket, onSaved, onUnauthorized }: TicketRowProps) {
             <span className="mx-1.5 text-slate-700">·</span>
             Updated {formatTimestamp(ticket.updatedAt)}
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {ticket.email && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-300">
+              <Mail size={11} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">{ticket.email}</span>
+            </span>
+          )}
+          <Link
+            href={buildPlanHandoffHref({
+              email: ticket.email,
+              ticketRef: ticket.referenceId,
+            })}
+            title="Open /admin/plans with this ticket's sender and reference prefilled"
+            className="ux-press inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/25 bg-amber-400/10 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition-colors hover:bg-amber-400/15 hover:text-amber-100"
+          >
+            <CreditCard size={12} aria-hidden="true" />
+            Activate plan
+          </Link>
         </div>
       </div>
 
@@ -370,7 +397,7 @@ function TicketRow({ ticket, onSaved, onUnauthorized }: TicketRowProps) {
 
 function TicketsDashboard() {
   const { lock } = useAdminSession();
-  const [tickets, setTickets] = useState<PublicTicket[]>([]);
+  const [tickets, setTickets] = useState<AdminTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshedAt, setRefreshedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -427,7 +454,7 @@ function TicketsDashboard() {
     setListError(result.message);
   }
 
-  function handleSaved(updated: PublicTicket) {
+  function handleSaved(updated: AdminTicket) {
     setTickets((previous) =>
       previous
         .map((ticket) =>
@@ -451,7 +478,9 @@ function TicketsDashboard() {
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
             Move a ticket through Received, In Progress and Replied, and
             leave an optional public note. Changes appear on the public
-            tracker immediately.
+            tracker immediately. <strong className="font-medium text-slate-300">Activate plan</strong>{" "}
+            opens the plan form with the sender&apos;s email and ticket
+            reference prefilled.
           </p>
         </div>
 
