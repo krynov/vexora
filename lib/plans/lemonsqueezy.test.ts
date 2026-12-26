@@ -111,7 +111,7 @@ describe("Lemon Squeezy event id and uid extraction", () => {
 });
 
 describe("parseLemonWebhook", () => {
-  it("grants Growth until renews_at on subscription_created", () => {
+  it("grants Standard until renews_at on subscription_created", () => {
     const result = parseLemonWebhook(payload({}), NOW, ENV);
     expect(result).toEqual({
       kind: "entitlement",

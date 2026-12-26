@@ -207,7 +207,7 @@ describe("POST /api/webhooks/lemonsqueezy entitlement updates", () => {
     expect(claimState.release).not.toHaveBeenCalled();
   });
 
-  it("maps a one-time order_created event to a 30-day Growth window", async () => {
+  it("maps a one-time order_created event to a 30-day Standard window", async () => {
     const before = Date.now();
     const response = await POST(
       signedRequest(

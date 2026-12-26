@@ -20,9 +20,9 @@ import {
 } from "./config";
 
 describe("plan catalogue", () => {
-  it("defines Free, Growth and Pro in order with the requested pricing", () => {
+  it("defines Free, Standard and Pro in order with the requested pricing", () => {
     expect(PLANS.map((plan) => plan.id)).toEqual(["free", "growth", "pro"]);
-    expect(PLANS.map((plan) => plan.name)).toEqual(["Free", "Growth", "Pro"]);
+    expect(PLANS.map((plan) => plan.name)).toEqual(["Free", "Standard", "Pro"]);
     expect(PLANS.map((plan) => plan.priceMonthlyUsd)).toEqual([0, 5, 15]);
     expect(PLANS.map((plan) => plan.priceLabel)).toEqual(["$0", "$5.00", "$15.00"]);
     expect(PLANS.map((plan) => plan.popular)).toEqual([false, true, false]);
@@ -51,7 +51,7 @@ describe("plan catalogue", () => {
       "No automatic renewal — add time whenever you pay",
     ]);
     expect(PLANS[2].features).toEqual([
-      "Everything in Growth",
+      "Everything in Standard",
       "Bulk audit (up to 20 client URLs)",
       "CSV export for client reporting",
       "Highest-priority queue",
@@ -87,7 +87,7 @@ describe("plan catalogue", () => {
     expect(normalizePlanId(" PrO ")).toBe("pro");
     expect(normalizePlanId("bogus")).toBe("free");
     expect(normalizePlanId(null, "growth")).toBe("growth");
-    expect(getPlan("growth").name).toBe("Growth");
+    expect(getPlan("growth").name).toBe("Standard");
     expect(getPlan("bogus").id).toBe("free");
   });
 });
@@ -245,6 +245,28 @@ describe("checkout links and upgrade routes", () => {
     expect(pro.primaryHref).toBe(withEnv.NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL);
     expect(pro.cryptoHref).toBe(withEnv.NEXT_PUBLIC_CRYPTO_PRO_URL);
     expect(pro.primaryExternal).toBe(true);
+  });
+
+  it("prefers Kelviq checkout URLs and falls back to legacy Lemon Squeezy URLs", () => {
+    const env = {
+      NEXT_PUBLIC_KELVIQ_STANDARD_URL: "https://checkout.kelviq.com/standard",
+      NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL: "https://legacy.example/growth",
+      NEXT_PUBLIC_KELVIQ_PRO_URL: "javascript:alert(1)",
+      NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL: "https://legacy.example/pro",
+    };
+    const growth = getCheckoutLinks("growth", env);
+    expect(growth.primaryHref).toBe("https://checkout.kelviq.com/standard");
+    expect(growth.primaryExternal).toBe(true);
+
+    const pro = getCheckoutLinks("pro", env);
+    expect(pro.primaryHref).toBe("https://legacy.example/pro");
+    expect(pro.primaryExternal).toBe(true);
+
+    const kelviqOnly = getCheckoutLinks("pro", {
+      NEXT_PUBLIC_KELVIQ_PRO_URL: "https://checkout.kelviq.com/pro",
+    });
+    expect(kelviqOnly.primaryHref).toBe("https://checkout.kelviq.com/pro");
+    expect(kelviqOnly.primaryExternal).toBe(true);
   });
 
   it("ignores unsafe or partial checkout URLs and keeps contact fallbacks", () => {

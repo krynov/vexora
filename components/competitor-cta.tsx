@@ -10,7 +10,7 @@ import { useAuthMode } from "@/lib/auth/use-auth-mode";
  * Competitor VS Battle entry point shown under the hero audit box.
  *
  * Verified signed-in accounts can run a competitor battle. Each battle uses
- * one scan from the account's daily allowance (Free 2, Growth 5, Pro 8).
+ * one scan from the account's daily allowance (Free 2, Standard 5, Pro 8).
  * Everyone else sees a disabled control that explains how to unlock it.
  */
 export function CompetitorCta() {

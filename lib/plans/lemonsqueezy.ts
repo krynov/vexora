@@ -26,6 +26,7 @@ export interface LemonWebhookEnv {
 }
 
 export function readLemonWebhookSecret(env: LemonWebhookEnv = process.env): string {
+
   return (
     env.LEMONSQUEEZY_WEBHOOK_SECRET?.trim() ||
     env.LEMON_SQUEEZY_WEBHOOK_SECRET?.trim() ||
@@ -162,7 +163,7 @@ function planFromEnvVariant(
 
   for (const name of names) {
     if (/\bpro\b/.test(name)) return "pro";
-    if (/\bgrowth\b/.test(name)) return "growth";
+    if (/\b(growth|standard)\b/.test(name)) return "growth";
   }
   return null;
 }
@@ -342,7 +343,7 @@ export function parseLemonWebhook(
       status: 422,
       code: "missing_plan",
       error:
-        "Webhook payload has no Growth/Pro plan. Set custom_data.plan or the Lemon Squeezy variant IDs.",
+        "Webhook payload has no Standard/Pro plan. Set custom_data.plan or the Lemon Squeezy variant IDs.",
     };
   }
   if (plan === "free") {

@@ -43,7 +43,7 @@ export default function TermsPage() {
               networks, bypass access controls, overload a target, or resell the service as your own.
               Audits require a signed-in account with a verified email. Daily allowances reset at
               00:00 UTC and are enforced server-side per account: Free includes 2 audits/day,
-              Growth 5/day and Pro 8/day, shared across web audits and the Developer API. Automated
+              Standard 5/day and Pro 8/day, shared across web audits and the Developer API. Automated
               abuse is blocked.
             </p>
           </section>
@@ -61,7 +61,7 @@ export default function TermsPage() {
             <h2 className="text-lg font-semibold text-white">Accounts and billing</h2>
             <p className="mt-2">
               Sign-in uses Firebase Authentication, and audits are available only after your email
-              is verified. Free is $0 with 2 audits/day. Growth is $5/month with 5 audits/day, and
+              is verified. Free is $0 with 2 audits/day. Standard is $5/month with 5 audits/day, and
               Pro is $15/month with 8 audits/day; each payment gives 30 days of access and paid
               plans downgrade to Free automatically at expiry. Global checkout and optional crypto
               checkout are available on the pricing page, and local / PK transfers can be arranged

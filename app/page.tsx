@@ -103,7 +103,7 @@ const FAQ = [
   },
   {
     q: "What does it cost?",
-    a: "Free is $0 with 2 audits per day, Growth is $5/month with 5 audits per day, and Pro is $15/month with 8 audits per day. Each payment gives 30 days of access and paid plans downgrade automatically at expiry. Daily limits reset at 00:00 UTC and are enforced server-side per account across web audits and the Developer API.",
+    a: "Free is $0 with 2 audits per day, Standard is $5/month with 5 audits per day, and Pro is $15/month with 8 audits per day. Each payment gives 30 days of access and paid plans downgrade automatically at expiry. Daily limits reset at 00:00 UTC and are enforced server-side per account across web audits and the Developer API.",
   },
 ];
 
@@ -241,7 +241,7 @@ export default function HomePage() {
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300">
               <Lock size={13} className="text-amber-400" />
-              More on Growth &amp; Pro
+              More on Standard &amp; Pro
             </span>
             <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
               Built for teams shipping more sites, more often.
@@ -399,7 +399,7 @@ export default function HomePage() {
               Start free. Upgrade when you ship more.
             </h2>
             <p className="mt-3 text-base leading-relaxed text-slate-400">
-              Same engine on every plan. Free forever, Growth at $5/mo, Pro at $15/mo.
+              Same engine on every plan. Free forever, Standard at $5/mo, Pro at $15/mo.
             </p>
           </div>
 
@@ -519,7 +519,7 @@ export default function HomePage() {
               Find out what your site is hiding.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-slate-400">
-              Two free audits every day — 5 a day on Growth, 8 a day on Pro. Real findings,
+              Two free audits every day — 5 a day on Standard, 8 a day on Pro. Real findings,
               ready-to-ship fixes.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">

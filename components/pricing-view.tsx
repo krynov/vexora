@@ -26,6 +26,8 @@ import {
 // Direct `process.env.NEXT_PUBLIC_*` reads so Next.js can inline these values
 // into the browser bundle. Passing `process.env` wholesale would not inline.
 const CHECKOUT_ENV: CheckoutEnv = {
+  NEXT_PUBLIC_KELVIQ_STANDARD_URL: process.env.NEXT_PUBLIC_KELVIQ_STANDARD_URL,
+  NEXT_PUBLIC_KELVIQ_PRO_URL: process.env.NEXT_PUBLIC_KELVIQ_PRO_URL,
   NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL: process.env.NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL,
   NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL: process.env.NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL,
   NEXT_PUBLIC_CRYPTO_GROWTH_URL: process.env.NEXT_PUBLIC_CRYPTO_GROWTH_URL,
@@ -370,7 +372,7 @@ export function PricingView() {
                 Flexible payment
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                Card payments use Lemon Squeezy checkout. For local / PK transfers, send an
+                Card payments use Kelviq checkout. For local / PK transfers, send an
                 upgrade request through{" "}
                 <Link
                   href="/contact?topic=upgrade&plan=growth&method=local"

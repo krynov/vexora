@@ -18,7 +18,7 @@ function json(body: unknown, status: number): NextResponse {
 /**
  * Ops health for the `/admin` overview strip.
  *
- * Reports Redis reachability, Lemon Squeezy webhook configuration and
+ * Reports Redis reachability, payment webhook configuration and
  * Firestore status only — never URLs, tokens or signing secrets.
  * Auth: admin key header or the signed admin session cookie.
  */

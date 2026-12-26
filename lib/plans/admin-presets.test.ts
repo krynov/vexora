@@ -11,7 +11,7 @@ import {
 } from "./admin-presets";
 
 describe("PLAN_PRESETS", () => {
-  it("offers 30d Growth, 30d Pro and a destructive Downgrade to Free preset", () => {
+  it("offers 30d Standard, 30d Pro and a destructive Downgrade to Free preset", () => {
     expect(
       PLAN_PRESETS.map((preset) => ({
         id: preset.id,
@@ -21,7 +21,7 @@ describe("PLAN_PRESETS", () => {
         destructive: preset.destructive,
       }))
     ).toEqual([
-      { id: "growth-30d", label: "30d Growth", plan: "growth", days: 30, destructive: false },
+      { id: "growth-30d", label: "30d Standard", plan: "growth", days: 30, destructive: false },
       { id: "pro-30d", label: "30d Pro", plan: "pro", days: 30, destructive: false },
       { id: "free", label: "Downgrade to Free", plan: "free", days: null, destructive: true },
     ]);
@@ -56,7 +56,7 @@ describe("isPlanDowngrade", () => {
     }
   });
 
-  it("treats Pro -> Growth as a downgrade", () => {
+  it("treats Pro -> Standard as a downgrade", () => {
     expect(isPlanDowngrade("pro", "growth")).toBe(true);
     expect(requiresDowngradeConfirmation("growth", "pro")).toBe(true);
   });

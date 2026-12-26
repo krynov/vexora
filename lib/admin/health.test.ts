@@ -206,6 +206,40 @@ describe("checkOpsHealth", () => {
     }
   });
 
+  it("recognizes KELVIQ_WEBHOOK_SECRET for the webhook signing check", async () => {
+    const { db } = fakeDb({ docs: [] });
+    const configured = await checkOpsHealth({
+      env: {
+        UPSTASH_REDIS_REST_URL: REDIS_URL,
+        UPSTASH_REDIS_REST_TOKEN: REDIS_TOKEN,
+        KELVIQ_WEBHOOK_SECRET: "kq_whsec_health_secret",
+      },
+      now: NOW,
+      db,
+      pingRedis: vi.fn(async () => true),
+    });
+    expect(configured.webhook.signingConfigured).toBe(true);
+    expect(configured.webhook.status).toBe("ok");
+    expect(JSON.stringify(configured)).not.toContain("kq_whsec_health_secret");
+
+    const blank = await checkOpsHealth({
+      env: {
+        UPSTASH_REDIS_REST_URL: REDIS_URL,
+        UPSTASH_REDIS_REST_TOKEN: REDIS_TOKEN,
+        KELVIQ_WEBHOOK_SECRET: "   ",
+      },
+      now: NOW,
+      db,
+      pingRedis: vi.fn(async () => true),
+    });
+    expect(blank.webhook).toEqual({
+      status: "unconfigured",
+      signingConfigured: false,
+      lastEventAt: null,
+      lastEventStatus: null,
+    });
+  });
+
   it("reports Firestore and the webhook pipeline as unconfigured when no database is available", async () => {
     const nullDb = await checkOpsHealth({
       env: fullEnv(),

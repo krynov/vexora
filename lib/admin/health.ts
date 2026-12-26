@@ -2,6 +2,7 @@ import { Redis } from "@upstash/redis";
 import type { Firestore } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { readLemonWebhookSecret } from "@/lib/plans/lemonsqueezy";
+import { readKelviqWebhookSecret } from "@/lib/plans/kelviq";
 import type { HealthStatus, OpsHealth } from "./health-types";
 
 /**
@@ -74,7 +75,7 @@ async function readLastWebhookEvent(
   };
 }
 
-/** Check Redis, Lemon Squeezy webhook configuration and Firestore. */
+/** Check Redis, payment webhook configuration and Firestore. */
 export async function checkOpsHealth(
   options: OpsHealthOptions = {}
 ): Promise<OpsHealth> {
@@ -105,7 +106,8 @@ export async function checkOpsHealth(
     }
   }
 
-  const signingConfigured = readLemonWebhookSecret(env) !== "";
+  const signingConfigured =
+    readLemonWebhookSecret(env) !== "" || readKelviqWebhookSecret(env) !== "";
 
   let db: Firestore | null;
   if (options.db !== undefined) {

@@ -6,7 +6,7 @@ import {
 } from "./upgrade";
 
 describe("contact upgrade query", () => {
-  it("parses a crypto Growth upgrade request and prefills the message", () => {
+  it("parses a crypto Standard upgrade request and prefills the message", () => {
     const context = parseContactUpgradeQuery({
       topic: "upgrade",
       plan: "growth",
@@ -15,13 +15,13 @@ describe("contact upgrade query", () => {
     expect(context).not.toBeNull();
     expect(context).toMatchObject({
       plan: "growth",
-      planName: "Growth",
+      planName: "Standard",
       priceLabel: "$5.00",
       auditsPerDay: 5,
       method: "crypto",
       methodLabel: "Crypto payment",
     });
-    expect(context?.defaultMessage).toContain("Growth plan");
+    expect(context?.defaultMessage).toContain("Standard plan");
     expect(context?.defaultMessage).toContain("$5.00/mo");
     expect(context?.defaultMessage).toContain("5 audits/day");
     expect(context?.defaultMessage).toContain("pay with crypto");

@@ -217,7 +217,7 @@ function BattleContent() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400">
             Both sites run through the same read-only engine and the same security guards. A battle
-            uses one scan from your daily account allowance (2/day on Free, 5/day on Growth, 8/day
+            uses one scan from your daily account allowance (2/day on Free, 5/day on Standard, 8/day
             on Pro, shared with web audits and the Developer API).
           </p>
 

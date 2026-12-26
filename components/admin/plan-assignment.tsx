@@ -47,7 +47,7 @@ const PLAN_OPTIONS: readonly {
   summary: string;
 }[] = [
   { id: "free", label: "Free", summary: "2 audits/day · no expiry" },
-  { id: "growth", label: "Growth", summary: "5 audits/day · 30 req/min API" },
+  { id: "growth", label: "Standard", summary: "5 audits/day · 30 req/min API" },
   { id: "pro", label: "Pro", summary: "8 audits/day · 60 req/min API" },
 ];
 
@@ -65,9 +65,26 @@ function formatExpiry(ms: number | null): string {
 
 function planLabel(plan: string): string {
   if (plan === "free") return "Free";
-  if (plan === "growth") return "Growth";
+  if (plan === "growth") return "Standard";
   if (plan === "pro") return "Pro";
   return plan;
+}
+
+function providerLabel(provider: string): string {
+  switch (provider) {
+    case "kelviq":
+      return "Kelviq";
+    case "lemonsqueezy":
+      return "Lemon Squeezy";
+    case "manual":
+      return "Manual / local transfer";
+    case "crypto":
+      return "Crypto transfer";
+    case "none":
+      return "No billing provider";
+    default:
+      return provider ? provider.replace(/_/g, " ") : "—";
+  }
 }
 
 function actionLabel(action: string): string {
@@ -369,7 +386,7 @@ function PlanAssignmentForm({
           Assign / Extend plan
         </h2>
         <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-400">
-          Manually grant Growth or Pro access (for local / PK transfers or
+          Manually grant Standard or Pro access (for local / PK transfers or
           support fixes) or clear a user back to Free. Preview the account
           first to check its current plan, expiry and today&apos;s shared audit
           usage. Extending the same active plan adds the days to the current
@@ -541,7 +558,7 @@ function PlanAssignmentForm({
                     )}
                   </dd>
                   <dd className="mt-0.5 break-words text-[11px] text-slate-500">
-                    Billing source: {preview.billingProvider}
+                    Billing source: {providerLabel(preview.billingProvider)}
                   </dd>
                 </div>
                 <div className="min-w-0">
@@ -830,7 +847,7 @@ function PlanAssignmentContent() {
           Preview a user&apos;s current plan, expiry and today&apos;s audit
           usage, apply a 30-day preset (or downgrade to Free with
           confirmation), then verify the change in the recent audit log below.
-          Plan limits stay Free 2/day, Growth 5/day + 30 req/min and Pro 8/day
+          Plan limits stay Free 2/day, Standard 5/day + 30 req/min and Pro 8/day
           + 60 req/min.
         </p>
       </div>

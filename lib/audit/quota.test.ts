@@ -198,7 +198,7 @@ describe("peekAuditQuota", () => {
     expect(first).toEqual({ used: 2, backend: "memory" });
     expect(second).toEqual(first);
 
-    // Still only two consumed: the next scan is the third of Growth's five.
+    // Still only two consumed: the next scan is the third of Standard's five.
     const third = await consumeAuditQuota(uid, { plan: "growth", now: noon });
     expect(third.allowed).toBe(true);
     expect(third.used).toBe(3);

@@ -202,7 +202,7 @@ export function CompetitorShowcase() {
 
         <p className="mt-4 text-center text-xs text-slate-500">
           Verified accounts can run head-to-head battles · each uses 1 scan from your daily
-          allowance (Free 2, Growth 5, Pro 8)
+          allowance (Free 2, Standard 5, Pro 8)
         </p>
       </div>
     </section>

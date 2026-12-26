@@ -160,7 +160,7 @@ describe("POST /api/battle", () => {
     });
   });
 
-  it("charges Growth battles against the 5/day allowance", async () => {
+  it("charges Standard battles against the 5/day allowance", async () => {
     const uid = `battle-growth-${Date.now()}`;
     verifyMock.mockResolvedValue({ ...verifiedUser, uid });
     planMock.mockResolvedValue({ effectivePlan: "growth" });

@@ -59,7 +59,7 @@ export const PLANS: readonly PlanDefinition[] = [
   },
   {
     id: "growth",
-    name: "Growth",
+    name: "Standard",
     priceMonthlyUsd: 5,
     priceLabel: "$5.00",
     cadence: "/mo",
@@ -85,7 +85,7 @@ export const PLANS: readonly PlanDefinition[] = [
     tagline: "Built for agencies auditing client sites at scale.",
     popular: false,
     features: [
-      "Everything in Growth",
+      "Everything in Standard",
       "Bulk audit (up to 20 client URLs)",
       "CSV export for client reporting",
       "Highest-priority queue",
@@ -296,6 +296,10 @@ export const UPGRADE_METHOD_LABELS: Record<UpgradeMethod, string> = {
 
 export interface CheckoutEnv {
   [key: string]: string | undefined;
+  /** Preferred Kelviq hosted checkout URLs. */
+  NEXT_PUBLIC_KELVIQ_STANDARD_URL?: string;
+  NEXT_PUBLIC_KELVIQ_PRO_URL?: string;
+  /** Legacy Lemon Squeezy checkout URLs kept as a fallback. */
   NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL?: string;
   NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL?: string;
   NEXT_PUBLIC_CRYPTO_GROWTH_URL?: string;
@@ -304,7 +308,7 @@ export interface CheckoutEnv {
 
 export interface CheckoutLinks {
   plan: PaidPlanId;
-  /** Primary "Upgrade now" — Lemon Squeezy when configured, else contact. */
+  /** Primary "Upgrade now" — Kelviq when configured, legacy Lemon Squeezy fallback, else contact. */
   primaryHref: string;
   primaryExternal: boolean;
   /** Configured crypto checkout URL only; null hides the crypto button. */
@@ -340,17 +344,17 @@ export function getCheckoutLinks(
   plan: PaidPlanId,
   env: CheckoutEnv = process.env
 ): CheckoutLinks {
-  const globalRaw =
+  const globalUrl =
     plan === "growth"
-      ? env.NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL
-      : env.NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL;
-  const cryptoRaw =
+      ? safeCheckoutUrl(env.NEXT_PUBLIC_KELVIQ_STANDARD_URL) ??
+        safeCheckoutUrl(env.NEXT_PUBLIC_LEMONSQUEEZY_GROWTH_URL)
+      : safeCheckoutUrl(env.NEXT_PUBLIC_KELVIQ_PRO_URL) ??
+        safeCheckoutUrl(env.NEXT_PUBLIC_LEMONSQUEEZY_PRO_URL);
+  const cryptoUrl = safeCheckoutUrl(
     plan === "growth"
       ? env.NEXT_PUBLIC_CRYPTO_GROWTH_URL
-      : env.NEXT_PUBLIC_CRYPTO_PRO_URL;
-
-  const globalUrl = safeCheckoutUrl(globalRaw);
-  const cryptoUrl = safeCheckoutUrl(cryptoRaw);
+      : env.NEXT_PUBLIC_CRYPTO_PRO_URL
+  );
 
   return {
     plan,

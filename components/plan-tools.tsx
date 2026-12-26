@@ -5,15 +5,15 @@ import { PLAN_LIMITS } from "@/lib/plans/config";
 const TOOLS = [
   {
     icon: Swords,
-    plan: "Growth & Pro",
+    plan: "Standard & Pro",
     title: "Competitor head-to-head battles",
     body: "Put two live sites side by side with the same read-only engine and get one clear winner.",
   },
   {
     icon: Terminal,
-    plan: "Growth & Pro",
+    plan: "Standard & Pro",
     title: "Developer API + priority queue",
-    body: "30 requests/minute on Growth and 60 on Pro, plus priority report generation for your team.",
+    body: "30 requests/minute on Standard and 60 on Pro, plus priority report generation for your team.",
   },
   {
     icon: Layers,
@@ -57,7 +57,7 @@ export function PlanTools() {
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Check size={13} className="text-emerald-400" />
-          Growth {PLAN_LIMITS.growth.auditsPerDay}/day
+          Standard {PLAN_LIMITS.growth.auditsPerDay}/day
         </span>
         <span className="inline-flex items-center gap-1.5">
           <Check size={13} className="text-emerald-400" />

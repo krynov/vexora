@@ -68,9 +68,55 @@ function formatExpiry(ms: number): string {
 
 function planLabel(plan: string): string {
   if (plan === "free") return "Free";
-  if (plan === "growth") return "Growth";
+  if (plan === "growth") return "Standard";
   if (plan === "pro") return "Pro";
   return plan;
+}
+
+function providerLabel(provider: string): string {
+  switch (provider) {
+    case "kelviq":
+      return "Kelviq";
+    case "lemonsqueezy":
+      return "Lemon Squeezy";
+    case "manual":
+      return "Manual / local transfer";
+    case "crypto":
+      return "Crypto transfer";
+    case "none":
+      return "No billing provider";
+    default:
+      return provider ? provider.replace(/_/g, " ") : "—";
+  }
+}
+
+function sourceLabel(source: string): string {
+  switch (source) {
+    case "kelviq_webhook":
+      return "Kelviq webhook";
+    case "lemonsqueezy_webhook":
+      return "Lemon Squeezy webhook";
+    case "admin_plans":
+      return "Admin plans";
+    case "admin_api":
+      return "Admin API";
+    case "admin_session":
+      return "Admin session";
+    default:
+      return source ? source.replace(/_/g, " ") : "—";
+  }
+}
+
+function actorLabel(actor: string): string {
+  switch (actor) {
+    case "kelviq_webhook":
+      return "Kelviq webhook";
+    case "lemonsqueezy":
+    case "lemonsqueezy_webhook":
+      return "Lemon Squeezy webhook";
+    default:
+      return actor ? actor.replace(/_/g, " ") : "—";
+  }
 }
 
 function actionLabel(action: string): string {
@@ -192,13 +238,15 @@ export function PlanAuditLogEntries({ logs }: { logs: readonly PlanAuditLog[] })
             <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
               <span>
                 Provider{" "}
-                <span className="text-slate-400">{log.after.billingProvider}</span>
+                <span className="text-slate-400">
+                  {providerLabel(log.after.billingProvider)}
+                </span>
               </span>
               <span>
-                Source <span className="text-slate-400">{log.source || "—"}</span>
+                Source <span className="text-slate-400">{sourceLabel(log.source)}</span>
               </span>
               <span>
-                Actor <span className="text-slate-400">{log.actor || "—"}</span>
+                Actor <span className="text-slate-400">{actorLabel(log.actor)}</span>
               </span>
               {log.eventId && (
                 <span className="break-all">
@@ -330,7 +378,7 @@ function AuditFiltersBar({
               Free
             </option>
             <option value="growth" className="bg-[#0d1117] text-white">
-              Growth
+              Standard
             </option>
             <option value="pro" className="bg-[#0d1117] text-white">
               Pro
@@ -356,7 +404,7 @@ function AuditFiltersBar({
             </option>
             {sourceOptions.map((source) => (
               <option key={source} value={source} className="bg-[#0d1117] text-white">
-                {source}
+                {sourceLabel(source)}
               </option>
             ))}
           </select>

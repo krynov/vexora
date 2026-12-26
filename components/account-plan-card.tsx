@@ -36,6 +36,8 @@ function providerLabel(provider: string): string {
   switch (provider) {
     case "lemonsqueezy":
       return "Lemon Squeezy";
+    case "kelviq":
+      return "Kelviq";
     case "manual":
       return "Manual / local transfer";
     case "crypto":

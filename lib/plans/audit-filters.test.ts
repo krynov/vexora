@@ -57,7 +57,7 @@ function makeLog(overrides: LogOverrides = {}): PlanAuditLog {
 
 // Deliberately kept in this order so filter results prove order preservation.
 const LOGS: PlanAuditLog[] = [
-  makeLog(), // 2026-12-20, assign Growth, user-alpha, admin_plans
+  makeLog(), // 2026-12-20, assign Standard, user-alpha, admin_plans
   makeLog({
     id: "log-2",
     uid: "user-beta",

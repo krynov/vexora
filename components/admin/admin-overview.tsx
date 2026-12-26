@@ -21,7 +21,7 @@ const QUICK_LINKS = [
   {
     href: "/admin/plans",
     label: "Plans",
-    description: "Assign or extend Free, Growth and Pro access by uid or email.",
+    description: "Assign or extend Free, Standard and Pro access by uid or email.",
     icon: CreditCard,
   },
   {

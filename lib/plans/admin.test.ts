@@ -7,7 +7,7 @@ const NOW = Date.UTC(2026, 11, 26, 12, 0, 0);
 describe("parseAdminPlanRequest", () => {
   it("accepts a uid with extendDays and defaults the billing provider", () => {
     const result = parseAdminPlanRequest(
-      { uid: " user-1 ", plan: "Growth", extendDays: 30, note: "  PK transfer  " },
+      { uid: " user-1 ", plan: " growth ", extendDays: 30, note: "  PK transfer  " },
       NOW
     );
     expect(result).toEqual({

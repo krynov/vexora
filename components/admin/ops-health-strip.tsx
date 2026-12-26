@@ -177,7 +177,7 @@ function HealthChip({
 }
 
 /**
- * Compact ops telemetry for `/admin`: Redis ping, Lemon Squeezy webhook
+ * Compact ops telemetry for `/admin`: Redis ping, payment webhook
  * configuration/last event and Firestore status from `GET /api/admin/health`.
  * Only status labels are shown; no secrets ever reach the browser.
  */
@@ -272,7 +272,7 @@ export function OpsHealthStrip() {
           />
           <HealthChip
             icon={Zap}
-            label="Lemon Squeezy webhook"
+            label="Payment webhook"
             status={health.webhook.status}
             detail={webhookDetail(health)}
           />

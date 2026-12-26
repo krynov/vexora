@@ -62,7 +62,7 @@ const ERRORS = [
   {
     code: "402",
     meaning:
-      "Daily audit allowance spent (Free 2, Growth 5, Pro 8 per UTC day). The body includes plan, limit, remaining, retryAfter and resetAt — upgrade at /pricing.",
+      "Daily audit allowance spent (Free 2, Standard 5, Pro 8 per UTC day). The body includes plan, limit, remaining, retryAfter and resetAt — upgrade at /pricing.",
   },
   { code: "429", meaning: "Burst rate limit reached — wait Retry-After seconds, then try again." },
   { code: "502", meaning: "The target site couldn't be fetched. It may be offline." },
@@ -203,9 +203,9 @@ export default function DevelopersPage() {
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
               Per-key burst limits follow your plan:{" "}
               <span className="font-semibold text-slate-200">Free 10</span>,{" "}
-              <span className="font-semibold text-slate-200">Growth 30</span> and{" "}
+              <span className="font-semibold text-slate-200">Standard 30</span> and{" "}
               <span className="font-semibold text-slate-200">Pro 60 requests/minute</span>. Scans
-              share your account&apos;s daily audit allowance (Free 2, Growth 5, Pro 8 per UTC day,
+              share your account&apos;s daily audit allowance (Free 2, Standard 5, Pro 8 per UTC day,
               reset at 00:00 UTC). Requests without a valid key, and the session-only key
               management endpoints, are limited to{" "}
               <span className="font-semibold text-slate-200">30 requests/minute per IP</span>. A

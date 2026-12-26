@@ -164,7 +164,7 @@ export default function FeaturesPage() {
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-400">
                 Every plan includes the full read-only audit engine. Competitor head-to-head
-                battles and priority report generation are included on Growth and Pro. Pro adds
+                battles and priority report generation are included on Standard and Pro. Pro adds
                 bulk audits (up to 20 client URLs), CSV export for client reporting and
                 highest-priority queueing. Controls that aren&apos;t part of your plan never start
                 a scan, navigate or charge anything.
@@ -172,7 +172,7 @@ export default function FeaturesPage() {
             </div>
             <div className="mt-8 text-center text-sm leading-relaxed text-slate-400">
               Daily allowances reset at 00:00 UTC and are shared across web audits, battles and
-              the Developer API: Free 2/day, Growth 5/day, Pro 8/day.{" "}
+              the Developer API: Free 2/day, Standard 5/day, Pro 8/day.{" "}
               <Link href="/pricing" className="font-medium text-amber-300 hover:text-amber-200">
                 Compare plans
               </Link>

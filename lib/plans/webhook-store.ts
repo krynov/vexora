@@ -12,14 +12,20 @@ import { getAdminDb } from "@/lib/firebase/admin";
  * involved. Claims are released on handler failure so the provider can retry.
  */
 
+export type WebhookProvider = "lemonsqueezy" | "kelviq";
+
 const WEBHOOK_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 export function eventStorageId(eventId: string): string {
   return createHash("sha256").update(eventId, "utf8").digest("hex");
 }
 
-function redisKey(storageId: string): string {
-  return `webhook:lemonsqueezy:${storageId}`;
+function normalizeProvider(provider: unknown): WebhookProvider {
+  return provider === "kelviq" ? "kelviq" : "lemonsqueezy";
+}
+
+function redisKey(provider: WebhookProvider, storageId: string): string {
+  return `webhook:${provider}:${storageId}`;
 }
 
 let redisClient: Redis | null | undefined;
@@ -58,12 +64,15 @@ export type WebhookClaim =
 export interface ClaimWebhookOptions {
   now?: number;
   db?: Firestore | null;
+  /** Signing provider namespace; defaults to `lemonsqueezy` for existing data. */
+  provider?: WebhookProvider;
 }
 
 export async function claimWebhookEvent(
   eventId: string,
   options: ClaimWebhookOptions = {}
 ): Promise<WebhookClaim> {
+  const provider = normalizeProvider(options.provider);
   const storageId = eventStorageId(eventId);
   const now = options.now ?? Date.now();
   const redis = getRedis();
@@ -71,7 +80,7 @@ export async function claimWebhookEvent(
 
   if (redis) {
     try {
-      const set = await redis.set(redisKey(storageId), "processing", {
+      const set = await redis.set(redisKey(provider, storageId), "processing", {
         nx: true,
         ex: WEBHOOK_TTL_SECONDS,
       });
@@ -87,7 +96,7 @@ export async function claimWebhookEvent(
   const db = options.db !== undefined ? options.db : await getAdminDb();
   if (!db) {
     if (redisClaimed && redis) {
-      await redis.del(redisKey(storageId)).catch(() => {});
+      await redis.del(redisKey(provider, storageId)).catch(() => {});
     }
     return { status: "unavailable", storageId };
   }
@@ -99,7 +108,7 @@ export async function claimWebhookEvent(
       if (snapshot.exists) return false;
       transaction.set(ref, {
         id: storageId,
-        provider: "lemonsqueezy",
+        provider,
         eventId,
         status: "processing",
         receivedAt: now,
@@ -110,7 +119,7 @@ export async function claimWebhookEvent(
 
     if (!claimed) {
       if (redisClaimed && redis) {
-        await redis.set(redisKey(storageId), "processed", { ex: WEBHOOK_TTL_SECONDS }).catch(() => {});
+        await redis.set(redisKey(provider, storageId), "processed", { ex: WEBHOOK_TTL_SECONDS }).catch(() => {});
       }
       return {
         status: "duplicate",
@@ -140,20 +149,20 @@ export async function claimWebhookEvent(
           .catch(() => {});
         if (redis && redisClaimed) {
           await redis
-            .set(redisKey(storageId), "processed", { ex: WEBHOOK_TTL_SECONDS })
+            .set(redisKey(provider, storageId), "processed", { ex: WEBHOOK_TTL_SECONDS })
             .catch(() => {});
         }
       },
       release: async () => {
         await ref.delete().catch(() => {});
         if (redis && redisClaimed) {
-          await redis.del(redisKey(storageId)).catch(() => {});
+          await redis.del(redisKey(provider, storageId)).catch(() => {});
         }
       },
     };
   } catch {
     if (redisClaimed && redis) {
-      await redis.del(redisKey(storageId)).catch(() => {});
+      await redis.del(redisKey(provider, storageId)).catch(() => {});
       // Redis-only lock was acquired, but without Firestore we cannot safely
       // mutate the entitlement; report unavailable so the webhook retries.
     }

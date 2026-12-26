@@ -26,8 +26,8 @@ export interface PlanPreset {
 export const PLAN_PRESETS: readonly PlanPreset[] = [
   {
     id: "growth-30d",
-    label: "30d Growth",
-    description: "Grant or extend Growth by 30 days.",
+    label: "30d Standard",
+    description: "Grant or extend Standard by 30 days.",
     plan: "growth",
     days: 30,
     destructive: false,
@@ -90,7 +90,7 @@ export function isPlanDowngrade(
 
 /**
  * Whether submitting `nextPlan` needs an explicit confirmation step. Free is
- * always confirmed; paid downgrades (for example Pro -> Growth) are confirmed
+ * always confirmed; paid downgrades (for example Pro -> Standard) are confirmed
  * only when the operator has previewed the current plan.
  */
 export function requiresDowngradeConfirmation(
