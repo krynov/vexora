@@ -12,7 +12,15 @@ import {
 } from "lucide-react";
 import { getAuthHeaders } from "@/lib/auth/client-token";
 import type { AuditResult } from "@/lib/audit/types";
-import { htmlBadge, markdownBadge, shareUrl } from "@/lib/report/share";
+import { badgeTierLabel } from "@/lib/report/badge";
+import {
+  encodeShare,
+  htmlBadge,
+  markdownBadge,
+  shareUrl,
+  toSharePayload,
+} from "@/lib/report/share";
+import { isTrackingIdFormat, shortTrackingId } from "@/lib/report/tracking-shared";
 
 type CopyTarget = "link" | "markdown" | "html";
 
@@ -58,21 +66,36 @@ export function ShareReportModal({ result, onClose }: ShareReportModalProps) {
   const clearCopiedRef = useRef<number | null>(null);
   const [copied, setCopied] = useState<CopyTarget | "">("");
   const [status, setStatus] = useState("");
-  const [badgeToken, setBadgeToken] = useState<string | null>(null);
+  const [badge, setBadge] = useState<{
+    token: string;
+    tier: string;
+    status: string;
+    iat: number;
+    exp: number;
+  } | null>(null);
   const [badgeState, setBadgeState] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [tracking, setTracking] = useState<
+    | { status: "loading"; id: null }
+    | { status: "saved"; id: string }
+    | { status: "unavailable"; id: null }
+  >({ status: "loading", id: null });
 
+  // Share link: scorecard + snapshot delta only, persisted behind a verifiable
+  // `vx_...` tracking ID. Badge/Embed: a separately signed score/tier/status
+  // payload with its own timestamp window.
   const share = useMemo(() => {
     const origin = window.location.origin;
-    const link = shareUrl(origin, result);
+    const link = shareUrl(origin, result, tracking.id);
     return {
       link,
-      markdown: badgeToken ? markdownBadge(origin, result, link, badgeToken) : "",
-      html: badgeToken ? htmlBadge(origin, result, link, badgeToken) : "",
+      markdown: badge ? markdownBadge(origin, result, link, badge.token) : "",
+      html: badge ? htmlBadge(origin, result, link, badge.token) : "",
     };
-  }, [result, badgeToken]);
+  }, [result, badge, tracking.id]);
 
-  // Badge embeds use a server-signed score token. Minting it needs a signed-in
-  // account, so the link itself stays available even when that call fails.
+  // Badge/Embed payloads use a server-signed token (score + tier + status +
+  // timestamps). Minting it needs a signed-in account, so the share link stays
+  // available even when this call fails.
   useEffect(() => {
     let active = true;
 
@@ -89,10 +112,29 @@ export function ShareReportModal({ result, onClose }: ShareReportModalProps) {
           { headers, cache: "no-store" }
         );
         if (!response.ok) throw new Error("Badge token request failed");
-        const data = (await response.json()) as { token?: unknown };
+        const data = (await response.json()) as {
+          token?: unknown;
+          tier?: unknown;
+          status?: unknown;
+          iat?: unknown;
+          exp?: unknown;
+        };
         if (!active) return;
-        if (typeof data.token === "string" && data.token) {
-          setBadgeToken(data.token);
+        if (
+          typeof data.token === "string" &&
+          data.token &&
+          typeof data.tier === "string" &&
+          typeof data.status === "string" &&
+          typeof data.iat === "number" &&
+          typeof data.exp === "number"
+        ) {
+          setBadge({
+            token: data.token,
+            tier: data.tier,
+            status: data.status,
+            iat: data.iat,
+            exp: data.exp,
+          });
           setBadgeState("ready");
         } else {
           setBadgeState("unavailable");
@@ -106,6 +148,42 @@ export function ShareReportModal({ result, onClose }: ShareReportModalProps) {
       active = false;
     };
   }, [result.overallScore]);
+
+  // Persist the scorecard/delta under a verifiable tracking ID. Best-effort:
+  // if storage is unavailable the share link still carries the scorecard in
+  // its URL fragment, just without a `tid` lookup.
+  useEffect(() => {
+    let active = true;
+
+    void (async () => {
+      try {
+        const sharePayload = encodeShare(toSharePayload(result));
+        const headers = await getAuthHeaders();
+        if (!active) return;
+        const response = await fetch("/api/report/track", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({ share: sharePayload }),
+          cache: "no-store",
+        });
+        if (!active) return;
+        if (!response.ok) {
+          setTracking({ status: "unavailable", id: null });
+          return;
+        }
+        const data = (await response.json()) as { id?: unknown };
+        if (!active) return;
+        if (isTrackingIdFormat(data.id)) setTracking({ status: "saved", id: data.id });
+        else setTracking({ status: "unavailable", id: null });
+      } catch {
+        if (active) setTracking({ status: "unavailable", id: null });
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [result]);
 
   useEffect(() => {
     const previousFocus =
@@ -193,8 +271,9 @@ export function ShareReportModal({ result, onClose }: ShareReportModalProps) {
         </div>
 
         <p className="mt-4 text-xs leading-relaxed text-slate-400">
-          Anyone with this link can view the scorecard. It carries only scores, category
-          names and top fixes in the URL fragment — never account details.
+          Anyone with this link can view the scorecard and its snapshot delta. It carries only
+          scores, category names, top fixes and drift counts in the URL fragment — never account
+          details. Badge and embed snippets are signed separately with your tier and a timestamp.
         </p>
 
         <div className="mt-4">
@@ -241,26 +320,53 @@ export function ShareReportModal({ result, onClose }: ShareReportModalProps) {
           >
             {status}
           </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+            {tracking.status === "loading" && "Minting a verifiable tracking ID for this scorecard…"}
+            {tracking.status === "saved" && (
+              <>
+                Tracking ID{" "}
+                <code
+                  title={tracking.id}
+                  className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[10px] text-slate-300"
+                >
+                  {shortTrackingId(tracking.id)}
+                </code>{" "}
+                — saved server-side and verifiable from the footer lookup.
+              </>
+            )}
+            {tracking.status === "unavailable" &&
+              "Tracking ID lookup is unavailable right now; the link still carries the scorecard and delta in its URL fragment."}
+          </p>
         </div>
 
-        <details className="group mt-2 rounded-lg border border-white/10 bg-black/20">
+        <details className="group mt-3 rounded-lg border border-white/10 bg-black/20">
           <summary className="cursor-pointer list-none px-3 py-2.5 text-xs font-medium text-slate-300 transition-colors hover:text-white">
-            Badge embeds for your README
+            Badge / Embed (signed separately)
           </summary>
           <div className="border-t border-white/10 p-3">
             {badgeState === "loading" && (
               <p role="status" className="text-xs text-slate-400">
-                Preparing signed badge embeds…
+                Preparing signed badge payload…
               </p>
             )}
             {badgeState === "unavailable" && (
               <p className="text-xs leading-relaxed text-slate-400">
-                Badge embeds need a signed-in session so the score can be signed. The share
-                link above works without one.
+                Badge and embed payloads need a signed-in session so the score, tier and status
+                can be signed with a timestamp. The share link above works without one.
               </p>
             )}
-            {badgeState === "ready" && (
+            {badgeState === "ready" && badge && (
               <div className="space-y-3">
+                <p className="text-[11px] leading-relaxed text-slate-400">
+                  Signed payload:{" "}
+                  <span className="text-slate-300">
+                    {badgeTierLabel(badge.tier)} tier · {badge.status} · expires{" "}
+                    {new Date(badge.exp * 1000).toLocaleString(undefined, {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </span>
+                </p>
                 {(
                   [
                     ["markdown", "Markdown badge", share.markdown],

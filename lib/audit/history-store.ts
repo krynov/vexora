@@ -3,6 +3,7 @@ import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import type { AuditResult } from "./types";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { summariseAudit, type AuditSource, type AuditSummary } from "./history";
+import { attachSnapshot } from "./snapshot";
 
 /**
  * Firestore layout for audit history (all writes go through the Admin SDK):
@@ -28,10 +29,43 @@ export async function recordAudit(
   if (!db) return null;
 
   const id = randomUUID();
-  const summary = summariseAudit(id, result, source);
+
+  // Compare against the newest stored scan of the same host so the live
+  // response can report drift (`snapshotHash` / `previousSnapshotHash`). The
+  // lookup is best-effort: no baseline simply means an explicit baseline delta.
+  let previous: AuditResult | null = null;
+  try {
+    const recent = await db
+      .collection("users")
+      .doc(uid)
+      .collection("auditResults")
+      .orderBy("createdAt", "desc")
+      .limit(20)
+      .get();
+    for (const doc of recent.docs) {
+      const candidate = (doc.data() as { result?: AuditResult } | undefined)?.result;
+      if (candidate && candidate.hostname === result.hostname) {
+        previous = candidate;
+        break;
+      }
+    }
+  } catch {
+    previous = null;
+  }
+
+  const enriched = attachSnapshot(result, previous);
+  // Mutate the caller's result so the live API response carries the same
+  // snapshot hash and delta that were persisted.
+  Object.assign(result, {
+    snapshotHash: enriched.snapshotHash,
+    previousSnapshotHash: enriched.previousSnapshotHash,
+    snapshotDelta: enriched.snapshotDelta,
+  });
+
+  const summary = summariseAudit(id, enriched, source);
   // Firestore rejects `undefined` field values (e.g. a fix without a diff), so
   // round-trip through JSON to drop them before writing.
-  const storable = JSON.parse(JSON.stringify(result)) as AuditResult;
+  const storable = JSON.parse(JSON.stringify(enriched)) as AuditResult;
 
   try {
     const batch = db.batch();

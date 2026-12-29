@@ -7,11 +7,16 @@
  * object; every check then reads only real values collected from the wire.
  */
 
-import type { CheckStatus } from "../types";
+import type { CheckStatus, ProbeState, RedirectHop } from "../types";
+
+export type { ProbeState, RedirectHop } from "../types";
 
 export interface EvalResult {
   status: CheckStatus;
   detail: string;
+  /** Optional check-specific confidence override (0–1). */
+  confidence?: number;
+  confidenceNote?: string;
 }
 
 export interface CatalogCheck {
@@ -126,6 +131,16 @@ export interface Signals {
   notFoundStatus: number;
   links: LinkProbe[];
   cookies: string[];
+  /** Surfaces that failed or were blocked while collecting evidence. */
+  probeStates?: ProbeState[];
+  /** True when HTML was cut off at the body cap before parsing. */
+  htmlTruncated?: boolean;
+  /** Redirect hops followed for the main page request. */
+  redirects?: RedirectHop[];
+  /** Status observed when probing plain HTTP (when the target is HTTPS). */
+  httpProbeStatus?: number;
+  /** Total outbound links found on the page (links[] is a capped sample). */
+  linksFoundCount?: number;
 }
 
 export const pass = (detail: string): EvalResult => ({ status: "pass", detail });

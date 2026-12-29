@@ -8,7 +8,17 @@ import { resolvePublicAddresses } from "./guard";
 import { categoryWeight, evaluateCategories, CHECK_CATALOG } from "./checks";
 import type { DnsInfo, LinkProbe, ManifestInfo, Signals, TlsInfo } from "./checks";
 import { fixSnippetsFor } from "./snippets";
-import type { AuditCategory, AuditResult, PriorityFix } from "./types";
+import { applyHonestyGuard } from "./honesty";
+import { buildConfidenceLedger } from "./confidence";
+import { detectContradictions } from "./contradictions";
+import { attachSnapshot } from "./snapshot";
+import type {
+  AuditCategory,
+  AuditResult,
+  PriorityFix,
+  ProbeFailureCode,
+  ProbeState,
+} from "./types";
 
 const FETCH_TIMEOUT_MS = 10_000;
 const PROBE_TIMEOUT_MS = 5_000;
@@ -30,14 +40,98 @@ interface ProbeResult {
   status: number;
   headers: Headers | null;
   finalUrl: string;
+  error?: string;
+  code?: ProbeFailureCode;
+}
+
+interface TextProbeResult {
+  text: string | null;
+  ok: boolean;
+  status: number;
+  error?: string;
+  code?: ProbeFailureCode;
+}
+
+const WAF_STATUSES = new Set([401, 403, 429, 451]);
+
+function classifyFetchError(error: unknown): { error: string; code: ProbeFailureCode } {
+  const message = error instanceof Error ? error.message : "Probe failed";
+  if (/timed?\s*out|timeout/i.test(message)) return { error: message, code: "timeout" };
+  if (/redirect/i.test(message)) return { error: message, code: "redirect_loop" };
+  if (/certificate|tls|ssl|self[- ]signed/i.test(message)) {
+    return { error: message, code: "tls_error" };
+  }
+  return { error: message, code: "probe_failed" };
+}
+
+function statusFailureCode(status: number): ProbeFailureCode | undefined {
+  if (WAF_STATUSES.has(status)) return "waf_blocked";
+  if (status === 405 || status >= 500) return "http_error";
+  return undefined;
+}
+
+/**
+ * Convert a probe attempt into a blind-spot state. A genuine 404/410 (or any
+ * non-blocked 4xx) is a real answer, not a blind spot; blocks, timeouts and
+ * server errors are surfaces we could not verify.
+ */
+function toProbeState(
+  id: string,
+  surface: string,
+  target: string,
+  probe: { status: number; error?: string; code?: ProbeFailureCode } | null
+): ProbeState | null {
+  if (!probe) return null;
+  if (probe.error) {
+    return {
+      id,
+      surface,
+      target,
+      ok: false,
+      status: probe.status,
+      error: probe.error,
+      code: probe.code ?? "probe_failed",
+    };
+  }
+  const code = probe.code ?? statusFailureCode(probe.status);
+  if (code) {
+    return {
+      id,
+      surface,
+      target,
+      ok: false,
+      status: probe.status,
+      error: `Probe returned HTTP ${probe.status}.`,
+      code,
+    };
+  }
+  if (probe.status === 0) {
+    return {
+      id,
+      surface,
+      target,
+      ok: false,
+      status: 0,
+      error: "Probe did not receive a response.",
+      code: probe.code ?? "unreachable",
+    };
+  }
+  return { id, surface, target, ok: true, status: probe.status };
 }
 
 async function probeAttempt(url: string, method: "GET" | "HEAD" | "OPTIONS"): Promise<ProbeResult> {
   try {
     const res = await safeFetch(url, { method, timeoutMs: PROBE_TIMEOUT_MS, readBody: false });
-    return { ok: res.ok, status: res.status, headers: res.headers, finalUrl: res.finalUrl };
-  } catch {
-    return { ok: false, status: 0, headers: null, finalUrl: url };
+    return {
+      ok: res.ok,
+      status: res.status,
+      headers: res.headers,
+      finalUrl: res.finalUrl,
+      ...(statusFailureCode(res.status) ? { code: statusFailureCode(res.status) } : {}),
+    };
+  } catch (error) {
+    const failure = classifyFetchError(error);
+    return { ok: false, status: 0, headers: null, finalUrl: url, ...failure };
   }
 }
 
@@ -51,13 +145,22 @@ async function probe(url: string, method: "GET" | "HEAD" | "OPTIONS" = "HEAD"): 
   return first;
 }
 
-async function fetchText(url: string, maxBytes = 512_000): Promise<string | null> {
+async function fetchTextProbe(url: string, maxBytes = 512_000): Promise<TextProbeResult> {
   try {
     const res = await safeFetch(url, { method: "GET", timeoutMs: PROBE_TIMEOUT_MS, maxBytes });
-    if (!res.ok) return null;
-    return res.text ?? "";
-  } catch {
-    return null;
+    if (!res.ok) {
+      const code = statusFailureCode(res.status);
+      return {
+        text: null,
+        ok: false,
+        status: res.status,
+        ...(code ? { code, error: `Probe returned HTTP ${res.status}.` } : {}),
+      };
+    }
+    return { text: res.text ?? "", ok: true, status: res.status };
+  } catch (error) {
+    const failure = classifyFetchError(error);
+    return { text: null, ok: false, status: 0, ...failure };
   }
 }
 
@@ -295,39 +398,69 @@ async function gatherDns(host: string): Promise<DnsInfo> {
 
 // ---------- manifest ----------
 
-async function fetchManifest(href: string, origin: string): Promise<ManifestInfo | null> {
+interface ManifestFetch {
+  info: ManifestInfo | null;
+  /** Probe failure metadata when the linked manifest could not be fetched. */
+  failure?: { status: number; error: string; code: ProbeFailureCode };
+}
+
+async function fetchManifest(href: string, origin: string): Promise<ManifestFetch> {
   let url: string;
   try {
     url = new URL(href, origin).toString();
   } catch {
-    return null;
+    return { info: null, failure: { status: 0, error: "Manifest URL is invalid.", code: "probe_failed" } };
   }
   try {
     const res = await safeFetch(url, { method: "GET", timeoutMs: PROBE_TIMEOUT_MS, maxBytes: 256_000 });
-    if (!res.ok || !res.text) return null;
+    if (!res.ok || !res.text) {
+      const failureCode = statusFailureCode(res.status);
+      if (failureCode) {
+        return {
+          info: null,
+          failure: {
+            status: res.status,
+            error: `Manifest fetch returned HTTP ${res.status}.`,
+            code: failureCode,
+          },
+        };
+      }
+      return { info: null };
+    }
     const json = JSON.parse(res.text) as Record<string, unknown>;
     const icons = Array.isArray(json.icons) ? (json.icons as Record<string, unknown>[]) : [];
     const sizes = icons.map((icon) => String(icon.sizes ?? ""));
     return {
-      ok: true,
-      name: typeof json.name === "string" ? json.name : undefined,
-      shortName: typeof json.short_name === "string" ? json.short_name : undefined,
-      startUrl: typeof json.start_url === "string" ? json.start_url : undefined,
-      display: typeof json.display === "string" ? json.display : undefined,
-      iconCount: icons.length,
-      has192: sizes.some((size) => size.includes("192")),
-      has512: sizes.some((size) => size.includes("512")),
-      themeColor: typeof json.theme_color === "string" ? json.theme_color : undefined,
-      backgroundColor: typeof json.background_color === "string" ? json.background_color : undefined,
+      info: {
+        ok: true,
+        name: typeof json.name === "string" ? json.name : undefined,
+        shortName: typeof json.short_name === "string" ? json.short_name : undefined,
+        startUrl: typeof json.start_url === "string" ? json.start_url : undefined,
+        display: typeof json.display === "string" ? json.display : undefined,
+        iconCount: icons.length,
+        has192: sizes.some((size) => size.includes("192")),
+        has512: sizes.some((size) => size.includes("512")),
+        themeColor: typeof json.theme_color === "string" ? json.theme_color : undefined,
+        backgroundColor: typeof json.background_color === "string" ? json.background_color : undefined,
+      },
     };
-  } catch {
-    return null;
+  } catch (error) {
+    const failure = classifyFetchError(error);
+    return { info: null, failure: { status: 0, ...failure } };
   }
 }
 
 // ---------- engine ----------
 
-export async function runAudit(rawUrl: string): Promise<AuditResult> {
+export interface RunAuditOptions {
+  /** Earlier audit of the same host, used for deterministic snapshot delta. */
+  previousSnapshot?: AuditResult | null;
+}
+
+export async function runAudit(
+  rawUrl: string,
+  options: RunAuditOptions = {}
+): Promise<AuditResult> {
   const targetUrl = normalizeUrl(rawUrl);
   const hostname = new URL(targetUrl).hostname;
 
@@ -347,10 +480,10 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
   const $ = cheerio.load(html);
 
   const [
-    robots,
+    robotsProbe,
     sitemapProbe,
-    adsTxt,
-    securityTxt,
+    adsProbe,
+    securityTxtProbe,
     llmsTxtProbe,
     llmsFullProbe,
     aiTxtProbe,
@@ -360,10 +493,10 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     dnsInfo,
     tlsInfo,
   ] = await Promise.all([
-    fetchText(`${origin}/robots.txt`),
+    fetchTextProbe(`${origin}/robots.txt`),
     probe(`${origin}/sitemap.xml`),
-    fetchText(`${origin}/ads.txt`),
-    fetchText(`${origin}/.well-known/security.txt`),
+    fetchTextProbe(`${origin}/ads.txt`),
+    fetchTextProbe(`${origin}/.well-known/security.txt`),
     probe(`${origin}/llms.txt`),
     probe(`${origin}/llms-full.txt`),
     probe(`${origin}/ai.txt`),
@@ -373,6 +506,9 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     gatherDns(auditHost),
     isHttps ? getCertInfo(auditHost) : Promise.resolve(null),
   ]);
+  const robots = robotsProbe.text;
+  const adsTxt = adsProbe.text;
+  const securityTxt = securityTxtProbe.text;
 
   // ---- links: probe a capped sample so one page can't hold the function ----
   const seen = new Set<string>();
@@ -413,7 +549,104 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
 
   // ---- manifest: parse the linked file, not just its presence ----
   const manifestHref = $('link[rel="manifest"]').attr("href");
-  const manifest = manifestHref ? await fetchManifest(manifestHref, origin) : null;
+  const manifestOutcome = manifestHref ? await fetchManifest(manifestHref, origin) : null;
+  const manifest = manifestOutcome?.info ?? null;
+
+  // ---- probe states: surfaces that were blocked, timed out or failed ----
+  const probeStates: ProbeState[] = [];
+  const pushProbe = (state: ProbeState | null | undefined) => {
+    if (state) probeStates.push(state);
+  };
+
+  if (WAF_STATUSES.has(res.status) || res.status >= 500) {
+    pushProbe({
+      id: "main-document",
+      surface: "Primary page response",
+      target: finalUrl,
+      ok: false,
+      status: res.status,
+      error: `Primary response returned HTTP ${res.status}.`,
+      code: WAF_STATUSES.has(res.status) ? "waf_blocked" : "http_error",
+    });
+  }
+  pushProbe(toProbeState("robots", "robots.txt", `${origin}/robots.txt`, robotsProbe));
+  pushProbe(toProbeState("sitemap", "sitemap.xml", `${origin}/sitemap.xml`, sitemapProbe));
+  pushProbe(toProbeState("ads-txt", "ads.txt", `${origin}/ads.txt`, adsProbe));
+  pushProbe(
+    toProbeState(
+      "security-txt",
+      "security.txt",
+      `${origin}/.well-known/security.txt`,
+      securityTxtProbe
+    )
+  );
+  pushProbe(toProbeState("options", "HTTP methods (OPTIONS)", finalUrl, optionsProbe));
+  pushProbe(
+    toProbeState(
+      "not-found",
+      "Unknown-path (404) handling",
+      `${origin}/__vexora_404_probe__`,
+      notFoundProbe
+    )
+  );
+  if (httpProbe) {
+    pushProbe(
+      toProbeState("http-redirect", "Plain HTTP redirect", `http://${auditHost}/`, httpProbe)
+    );
+  }
+  if (manifestOutcome?.failure) {
+    pushProbe({
+      id: "manifest",
+      surface: "Web app manifest",
+      target: manifestHref ?? "(manifest)",
+      ok: false,
+      status: manifestOutcome.failure.status,
+      error: manifestOutcome.failure.error,
+      code: manifestOutcome.failure.code,
+    });
+  }
+  if (isHttps && (!tlsInfo || !tlsInfo.ok)) {
+    const tlsError = tlsInfo?.error ?? "TLS handshake did not complete.";
+    // An untrusted/self-signed certificate is a real result (the TLS checks
+    // fail). Only a handshake that could not be inspected is a blind spot.
+    if (
+      !tlsInfo ||
+      /timed?\s*out|timeout|could not be resolved|no certificate returned|socket|econn|network/i.test(
+        tlsError
+      )
+    ) {
+      pushProbe({
+        id: "tls",
+        surface: "TLS handshake & certificate",
+        target: auditHost,
+        ok: false,
+        status: 0,
+        error: tlsError,
+        code: /timed?\s*out|timeout/i.test(tlsError) ? "timeout" : "tls_error",
+      });
+    }
+  }
+  const failedLinkProbes = linkChecks.filter(
+    (result) =>
+      Boolean(result.error) ||
+      result.status === 0 ||
+      blockedStatuses.has(result.status) ||
+      Boolean(statusFailureCode(result.status))
+  );
+  if (failedLinkProbes.length > 0) {
+    const first = failedLinkProbes[0];
+    pushProbe({
+      id: "links",
+      surface: "Outbound link probes",
+      target: `${failedLinkProbes.length} of ${linkChecks.length} links`,
+      ok: false,
+      status: first.status,
+      error: first.error ?? `Probe was blocked or failed with HTTP ${first.status}.`,
+      code: first.error
+        ? first.code ?? "probe_failed"
+        : statusFailureCode(first.status) ?? "waf_blocked",
+    });
+  }
 
   // ---- cookies: Node joins repeated Set-Cookie headers with ", " ----
   const rawCookies = res.headers.get("set-cookie") ?? "";
@@ -451,11 +684,17 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     notFoundStatus: notFoundProbe.status,
     links,
     cookies,
+    probeStates,
+    htmlTruncated: res.truncated,
+    redirects: res.redirects ?? [],
+    httpProbeStatus: httpProbe?.status,
+    linksFoundCount: linkUrls.length,
   };
 
   const categories = evaluateCategories(signals);
-
-  return {
+  const confidence = buildConfidenceLedger(categories, signals);
+  const contradictions = detectContradictions(signals);
+  const base: AuditResult = {
     requestedUrl: rawUrl,
     finalUrl,
     hostname: auditHost,
@@ -464,7 +703,11 @@ export async function runAudit(rawUrl: string): Promise<AuditResult> {
     overallScore: overallScoreFor(categories),
     categories,
     fixes: priorityFixes(categories, finalUrl),
+    confidence,
+    contradictions,
   };
+  const guarded = applyHonestyGuard(base);
+  return attachSnapshot(guarded, options.previousSnapshot ?? null);
 }
 
 function overallScoreFor(categories: AuditCategory[]): number {

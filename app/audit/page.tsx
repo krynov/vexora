@@ -12,7 +12,10 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
+  AlertTriangle,
   CheckCircle2,
+  Fingerprint,
+  Info,
   XCircle,
   Minus,
   ChevronDown,
@@ -231,6 +234,8 @@ function CategoryCard({
   const [open, setOpen] = useState(false);
   const skipped = cat.score < 0;
   const warnings = cat.items.filter((item) => item.status === "warn").length;
+  const confidence =
+    typeof cat.confidence === "number" && cat.confidence < 1 ? cat.confidence : null;
 
   return (
     <div className="min-w-0 rounded-lg border border-white/10 bg-white/[0.02]">
@@ -252,6 +257,14 @@ function CategoryCard({
             {skipped && (
               <span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] text-[#8B93A7]">
                 Not applicable
+              </span>
+            )}
+            {confidence !== null && (
+              <span
+                className="rounded-full border border-amber-400/20 bg-amber-400/[0.08] px-2 py-0.5 text-[11px] text-amber-200"
+                title="Average confidence across this category's checks"
+              >
+                {Math.round(confidence * 100)}% confidence
               </span>
             )}
           </div>
@@ -304,6 +317,12 @@ function CategoryCard({
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-[#C6CAD6]">{item.label}</p>
                   <p className="mt-0.5 text-xs text-[#8B93A7]">{item.detail}</p>
+                  {typeof item.confidence === "number" && item.confidence < 1 && (
+                    <p className="mt-1 text-[11px] leading-relaxed text-amber-300/80">
+                      {Math.round(item.confidence * 100)}% confidence
+                      {item.confidenceNote ? ` — ${item.confidenceNote}` : ""}
+                    </p>
+                  )}
                   {snippets.length > 0 && (
                     <div className="mt-2 space-y-1.5">
                       {snippets.map((snippet) => (
@@ -316,6 +335,252 @@ function CategoryCard({
             );
           })}
         </ul>
+      )}
+    </div>
+  );
+}
+
+function ReportInsights({ result }: { result: AuditResult }) {
+  const honesty = result.honesty;
+  const delta = result.snapshotDelta;
+  const contradictions = result.contradictions ?? [];
+  const confidence = result.confidence;
+
+  const hasHonesty = Boolean(honesty?.selfDomain && honesty.tradeoffs.length > 0);
+  const hasDelta = Boolean(delta);
+  const hasContradictions = contradictions.length > 0;
+  const hasConfidence = Boolean(confidence);
+
+  if (!hasHonesty && !hasDelta && !hasContradictions && !hasConfidence) return null;
+
+  const lowConfidence =
+    confidence?.entries
+      .filter((entry) => entry.level !== "verified")
+      .sort((a, b) => a.confidence - b.confidence)
+      .slice(0, 8) ?? [];
+  const confidenceTone =
+    confidence?.level === "verified"
+      ? "text-emerald-300"
+      : confidence?.level === "partial"
+        ? "text-amber-300"
+        : "text-rose-300";
+
+  return (
+    <div className="mt-8 space-y-4">
+      {hasHonesty && honesty && (
+        <section
+          aria-label="Honesty ceiling and trade-offs"
+          data-non-dismissible="true"
+          className="rounded-xl border border-amber-400/25 bg-amber-400/[0.04] p-5 sm:p-6"
+        >
+          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+            <AlertTriangle size={16} className="shrink-0 text-amber-400" />
+            Realism guard: self-audit limits (non-dismissible)
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            {honesty.ceilingApplied
+              ? `The raw scan scored ${honesty.scannedScore.toFixed(1)}/10, but a Vexora self-audit is capped at ${honesty.ceiling.toFixed(1)}/10.`
+              : `Vexora self-audits are capped at ${honesty.ceiling.toFixed(1)}/10 and never presented as a perfect score.`}{" "}
+            These trade-offs are part of the report and cannot be dismissed:
+          </p>
+          <ul className="mt-4 space-y-3">
+            {honesty.tradeoffs.map((tradeoff) => (
+              <li
+                key={tradeoff.id}
+                className="rounded-lg border border-white/10 bg-black/20 px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-white">{tradeoff.title}</span>
+                  <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200">
+                    {tradeoff.scope}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{tradeoff.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {hasDelta && delta && (
+        <section
+          aria-label="Snapshot delta"
+          className="rounded-xl border border-white/10 bg-white/[0.02] p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+              <Fingerprint size={16} className="shrink-0 text-amber-400" />
+              Snapshot delta
+            </h2>
+            <span className="rounded-full bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-300">
+              {delta.baseline
+                ? "Baseline snapshot"
+                : delta.changed
+                  ? `Drift detected · ${delta.scoreDelta > 0 ? "+" : ""}${delta.scoreDelta.toFixed(1)}`
+                  : "No drift"}
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-slate-300">{delta.summary}</p>
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#8B93A7]">
+            <span className="font-mono" title={delta.currentHash}>
+              snapshot {delta.currentHash.slice(0, 12)}
+            </span>
+            {delta.previousHash && (
+              <span className="font-mono" title={delta.previousHash}>
+                previous {delta.previousHash.slice(0, 12)}
+              </span>
+            )}
+            {!delta.baseline && (
+              <>
+                <span>{delta.addedIssues.length} new issue(s)</span>
+                <span>{delta.resolvedIssues.length} resolved</span>
+              </>
+            )}
+          </p>
+          {delta.categoryChanges.length > 0 && (
+            <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+              {delta.categoryChanges.slice(0, 8).map((change) => (
+                <li
+                  key={change.id}
+                  className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-black/20 px-3 py-2 text-xs"
+                >
+                  <span className="truncate text-slate-300">{change.title}</span>
+                  <span
+                    className={`shrink-0 font-semibold tabular-nums ${
+                      change.delta > 0 ? "text-emerald-300" : "text-rose-300"
+                    }`}
+                  >
+                    {change.previous.toFixed(1)} → {change.current.toFixed(1)} (
+                    {change.delta > 0 ? "+" : ""}
+                    {change.delta.toFixed(1)})
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {hasContradictions && (
+        <section
+          aria-label="Header contradictions"
+          className="rounded-xl border border-rose-400/20 bg-rose-400/[0.03] p-5 sm:p-6"
+        >
+          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+            <AlertTriangle size={16} className="shrink-0 text-rose-300" />
+            Contradiction detector
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#8B93A7]">
+            Headers and redirects that contradict each other. These findings are reported
+            separately and do not change the category scores.
+          </p>
+          <ul className="mt-4 space-y-3">
+            {contradictions.map((finding) => (
+              <li
+                key={finding.id}
+                className="rounded-lg border border-white/10 bg-black/20 px-4 py-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      finding.severity === "fail"
+                        ? "bg-rose-400/15 text-rose-200"
+                        : "bg-amber-400/15 text-amber-200"
+                    }`}
+                  >
+                    {finding.severity === "fail" ? "Contradiction" : "Weak pairing"}
+                  </span>
+                  <span className="text-xs uppercase tracking-wide text-[#8B93A7]">
+                    {finding.kind.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm font-medium text-white">{finding.title}</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">{finding.detail}</p>
+                {finding.evidence.length > 0 && (
+                  <ul className="mt-2 space-y-1 font-mono text-[10px] leading-relaxed text-slate-400">
+                    {finding.evidence.slice(0, 4).map((line) => (
+                      <li key={line} className="break-all rounded bg-black/30 px-2 py-1">
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {hasConfidence && confidence && (
+        <section
+          aria-label="Blind-spot and confidence ledger"
+          className="rounded-xl border border-white/10 bg-white/[0.02] p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+              <Info size={16} className="shrink-0 text-sky-300" />
+              Blind-spot &amp; confidence ledger
+            </h2>
+            <span className={`text-xs font-semibold ${confidenceTone}`}>
+              {Math.round(confidence.overall * 100)}% overall confidence · {confidence.level}
+            </span>
+          </div>
+          <p className="mt-1 text-xs leading-relaxed text-[#8B93A7]">
+            {confidence.verified}/{confidence.total} checks verified · {confidence.partial} partial ·{" "}
+            {confidence.unverified} unverified. Low-confidence passes count for less than a full
+            point, so uncertain signals cannot inflate scores.
+          </p>
+
+          {confidence.blindSpots.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {confidence.blindSpots.map((spot) => (
+                <li
+                  key={spot.id}
+                  className="rounded-lg border border-amber-400/15 bg-amber-400/[0.04] px-4 py-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200">
+                      {spot.kind.replace(/_/g, " ")}
+                    </span>
+                    <span className="text-sm font-medium text-white">{spot.surface}</span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{spot.reason}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">{spot.impact}</p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-xs text-slate-400">
+              No blocked, timed-out or truncated probes were observed on this run.
+            </p>
+          )}
+
+          {lowConfidence.length > 0 && (
+            <div className="mt-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8B93A7]">
+                Checks with reduced confidence
+              </p>
+              <ul className="mt-2 space-y-1.5">
+                {lowConfidence.map((entry) => (
+                  <li
+                    key={`${entry.categoryId}:${entry.check}`}
+                    className="rounded-md border border-white/[0.06] bg-black/20 px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-slate-200">{entry.check}</span>
+                      <span className="shrink-0 text-amber-300">
+                        {Math.round(entry.confidence * 100)}% · {entry.level}
+                      </span>
+                    </div>
+                    {entry.note && (
+                      <p className="mt-1 leading-relaxed text-slate-400">{entry.note}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
       )}
     </div>
   );
@@ -787,10 +1052,18 @@ function AuditContent() {
                         ? ` · ${remaining} of ${quotaLimit ?? "?"} daily scans left today (resets 00:00 UTC)`
                         : ""}.
                     </p>
+                    {result.honesty?.ceilingApplied && (
+                      <p className="mt-1 text-xs text-amber-300">
+                        Honesty guard: raw score {result.honesty.scannedScore.toFixed(1)} capped at{" "}
+                        {result.honesty.ceiling.toFixed(1)}/10 for a Vexora self-audit.
+                      </p>
+                    )}
                     <ReportActions result={result} />
                   </div>
                 </div>
               </div>
+
+              <ReportInsights result={result} />
 
               {roadmap.length > 0 && (
                 <section className="mt-8 rounded-xl border border-amber-400/15 bg-amber-400/[0.03] p-5 sm:p-6">

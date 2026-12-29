@@ -131,10 +131,6 @@ export default function HomePage() {
         <div aria-hidden="true" className="hero-forest-veil" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-grid [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]"
-        />
-        <div
-          aria-hidden="true"
           className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[54rem] -translate-x-1/2 rounded-full bg-amber-400/[0.09] blur-[120px]"
         />
         <div

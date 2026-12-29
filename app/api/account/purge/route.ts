@@ -57,6 +57,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     await Promise.all(
       keys.docs.map((doc: QueryDocumentSnapshot) => doc.ref.delete())
     );
+
+    // Shared-report Tracking IDs are top-level too; delete the ones minted
+    // from this account.
+    const tracked = await db.collection("trackingIds").where("uid", "==", user.uid).get();
+    await Promise.all(
+      tracked.docs.map((doc: QueryDocumentSnapshot) => doc.ref.delete())
+    );
   } catch (error) {
     console.error(
       "[api/account/purge] failed:",

@@ -14,3 +14,10 @@ export function badgeColor(score: number): string {
   if (score >= 5) return "#F0B429";
   return "#FB7185";
 }
+
+/** Human label for the signed badge tier (internal plan keys stay intact). */
+export function badgeTierLabel(tier: string): string {
+  if (tier === "growth") return "Standard";
+  if (tier === "pro") return "Pro";
+  return "Free";
+}

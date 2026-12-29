@@ -6,6 +6,8 @@ import {
   htmlBadge,
   markdownBadge,
   readShareHash,
+  readShareTrackingId,
+  shareLookupHref,
   shareUrl,
   toSharePayload,
 } from "./share";
@@ -104,6 +106,104 @@ describe("share payloads", () => {
     expect(readShareHash("")).toBeNull();
     expect(readShareHash("#r=%E0%A4%A")).toBeNull();
     expect(readShareHash("#r=not-valid")).toBeNull();
+  });
+
+  it("carries the snapshot hash and compact delta only when present", () => {
+    const hash = "a".repeat(64);
+    const previousHash = "b".repeat(64);
+    const summary =
+      "Snapshot drift: overall score 7.2 -> 9.8 (+2.6); 1 new issue(s), 0 resolved, 1 category score change(s).";
+    const withSnapshot: AuditResult = {
+      ...result,
+      snapshotHash: hash,
+      previousSnapshotHash: previousHash,
+      snapshotDelta: {
+        baseline: false,
+        changed: true,
+        currentHash: hash,
+        previousHash,
+        scoreDelta: 2.6,
+        categoryChanges: [{ id: "seo", title: "SEO", previous: 6.9, current: 9.5, delta: 2.6 }],
+        addedIssues: ["SEO: Canonical"],
+        resolvedIssues: [],
+        summary,
+      },
+    };
+
+    const payload = toSharePayload(withSnapshot);
+    expect(payload).toMatchObject({
+      sh: hash,
+      ph: previousHash,
+      dt: { b: 0, c: 1, sd: 2.6, ad: 1, rs: 0, s: summary },
+    });
+    // Full drift details stay out of the share URL — only counts + summary.
+    expect(JSON.stringify(payload)).not.toContain("Canonical");
+    expect(decodeShare(encodeShare(payload))).toEqual(payload);
+
+    const baseline = toSharePayload({
+      ...result,
+      snapshotHash: hash,
+      previousSnapshotHash: null,
+      snapshotDelta: {
+        baseline: true,
+        changed: false,
+        currentHash: hash,
+        previousHash: null,
+        scoreDelta: 0,
+        categoryChanges: [],
+        addedIssues: [],
+        resolvedIssues: [],
+        summary: "Baseline snapshot: no earlier audit of this host is stored yet.",
+      },
+    });
+    expect(baseline).toMatchObject({ sh: hash, ph: null, dt: { b: 1, c: 0, sd: 0 } });
+    expect(decodeShare(encodeShare(baseline))).toEqual(baseline);
+  });
+
+  it("drops malformed snapshot metadata instead of widening the payload", () => {
+    const decoded = decodeShare(
+      encodeShare({
+        ...toSharePayload(result),
+        sh: "not-a-hash",
+        ph: "also-not-a-hash",
+        dt: { b: 9, c: 1, sd: 1, ad: 0, rs: 0, s: "bad" } as unknown as never,
+      })
+    );
+    expect(decoded).not.toBeNull();
+    expect(decoded?.sh).toBeUndefined();
+    expect(decoded?.dt).toBeUndefined();
+    expect(decoded?.ph).toBeUndefined();
+    // Delta values are clamped and truncated on the way in.
+    const clamped = decodeShare(
+      encodeShare({
+        ...toSharePayload(result),
+        sh: "c".repeat(64),
+        dt: { b: 0, c: 1, sd: 99, ad: -4, rs: 5000, s: "x".repeat(400) },
+      })
+    );
+    expect(clamped?.sh).toBe("c".repeat(64));
+    expect(clamped?.dt).toMatchObject({ sd: 10, ad: 0, rs: 999 });
+    expect(clamped?.dt?.s.length).toBe(180);
+  });
+
+  it("attaches a verified tracking ID to share links and reads it back", () => {
+    const trackingId = `vx_${"a".repeat(20)}${"b".repeat(16)}`;
+    const link = shareUrl("https://vexora.test/", result, trackingId);
+    expect(link.startsWith(`https://vexora.test/share?tid=${trackingId}#r=`)).toBe(true);
+    expect(readShareHash(new URL(link).hash)).toMatchObject({ h: "example.com" });
+    expect(readShareTrackingId(link)).toBe(trackingId);
+    expect(readShareTrackingId(`/share?tid=${trackingId.toUpperCase()}#r=abc`)).toBe(trackingId);
+    expect(readShareTrackingId(`?tab=score&tid=${trackingId}`)).toBe(trackingId);
+    expect(readShareTrackingId("/share")).toBeNull();
+    expect(readShareTrackingId(`/share?tid=vx_bad`)).toBeNull();
+    expect(shareLookupHref(trackingId)).toBe(`/share?tid=${trackingId}`);
+
+    // Malformed tracking IDs are ignored rather than copied into the link.
+    expect(shareUrl("https://vexora.test", result, "vx_bad")).toBe(
+      "https://vexora.test/share#r=" + encodeShare(toSharePayload(result))
+    );
+    expect(shareUrl("https://vexora.test", result, null)).not.toContain("tid=");
+    expect(shareUrl("https://vexora.test", result)).not.toContain("tid=");
   });
 });
 

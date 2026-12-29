@@ -9,13 +9,11 @@ import { AccountMenu } from "@/components/account-menu";
 import { useSession } from "@/components/use-session";
 import { signOut } from "@/lib/auth/session";
 
+// The landing/hero header stays intentionally sparse: Pricing, Guide, Sign in
+// and the audit CTA. Everything else lives in the footer or the account menu.
 const NAV_LINKS = [
-  { label: "Features", href: "/features" },
-  { label: "Methodology", href: "/methodology" },
-  { label: "Sample report", href: "/sample-report" },
   { label: "Pricing", href: "/pricing" },
-  { label: "What we check", href: "/what-we-check" },
-  { label: "FAQ", href: "/faq" },
+  { label: "Guide", href: "/methodology" },
 ];
 
 export function SiteNav() {
@@ -70,7 +68,7 @@ export function SiteNav() {
 
   return (
     <header
-      className={`relative z-50 border-b transition-colors duration-300 rounded-2xl [text-shadow:0_1px_2px_rgba(7,9,14,0.65),0_0_14px_rgba(7,9,14,0.55)] ${
+      className={`relative z-50 rounded-2xl border-b transition-colors duration-300 [text-shadow:0_1px_2px_rgba(7,9,14,0.65),0_0_14px_rgba(7,9,14,0.55)] ${
         scrolled || open
           ? "border-white/10 bg-[#07090e]/90 backdrop-blur-xl"
           : "border-transparent bg-transparent"
@@ -82,7 +80,7 @@ export function SiteNav() {
       >
         <Logo className="shrink-0" onClick={handleLogoClick} />
 
-        <div className="hidden min-w-0 items-center gap-0.5 xl:flex">
+        <div className="hidden min-w-0 items-center gap-1 lg:flex">
           {NAV_LINKS.map((link) => {
             const active = pathname === link.href;
             return (
@@ -90,7 +88,7 @@ export function SiteNav() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors 2xl:px-3 ${
+                className={`whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors ${
                   active
                     ? "bg-white/[0.06] text-white"
                     : "text-slate-300 hover:bg-white/5 hover:text-white"
@@ -102,7 +100,7 @@ export function SiteNav() {
           })}
         </div>
 
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
           {status === "loading" && (
             <span
               aria-hidden="true"
@@ -136,7 +134,7 @@ export function SiteNav() {
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-menu"
-          className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 xl:hidden"
+          className="inline-flex items-center justify-center rounded-md p-2 text-slate-300 hover:bg-white/5 lg:hidden"
         >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
@@ -148,13 +146,13 @@ export function SiteNav() {
             type="button"
             aria-label="Close menu"
             onClick={() => setOpen(false)}
-            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 backdrop-blur-sm xl:hidden"
+            className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
           />
           <div
             ref={menuRef}
             id="mobile-menu"
             aria-label="Mobile navigation"
-            className="ux-pop fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl xl:hidden"
+            className="ux-pop fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-white/10 bg-[#07090e]/98 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4 shadow-2xl shadow-black/60 backdrop-blur-xl lg:hidden"
           >
             <div className="flex flex-col gap-1">
               {NAV_LINKS.map((link) => {
@@ -173,18 +171,6 @@ export function SiteNav() {
                   </Link>
                 );
               })}
-
-              <Link
-                href="/reports"
-                onClick={() => setOpen(false)}
-                className={`rounded-md px-3 py-2.5 text-sm font-medium ${
-                  pathname === "/reports"
-                    ? "bg-white/[0.06] text-white"
-                    : "text-slate-300 hover:bg-white/5"
-                }`}
-              >
-                Saved reports
-              </Link>
 
               <div className="my-2 h-px bg-white/10" />
 
@@ -236,13 +222,15 @@ export function SiteNav() {
                 </>
               ) : (
                 <>
-                  <Link
-                    href="/sign-in"
-                    onClick={() => setOpen(false)}
-                    className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
-                  >
-                    Sign in
-                  </Link>
+                  {status !== "loading" && (
+                    <Link
+                      href="/sign-in"
+                      onClick={() => setOpen(false)}
+                      className="rounded-md px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white"
+                    >
+                      Sign in
+                    </Link>
+                  )}
                   <Link
                     href="/#audit"
                     onClick={() => setOpen(false)}

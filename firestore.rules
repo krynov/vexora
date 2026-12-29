@@ -36,6 +36,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Tracking IDs map public shared scorecards (and their snapshot delta) to
+    // a verifiable `vx_...` ID. Written/read only by the server routes.
+    match /trackingIds/{trackingId} {
+      allow read, write: if false;
+    }
+
     // Everything else is closed by default.
     match /{document=**} {
       allow read, write: if false;

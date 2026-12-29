@@ -9,6 +9,7 @@ import {
   resolvePublicAddresses,
   type PublicAddress,
 } from "./guard";
+import type { RedirectHop } from "./types";
 
 /**
  * Fetch a user-supplied URL safely.
@@ -47,6 +48,8 @@ export interface SafeFetchResult {
   finalUrl: string;
   text: string | null;
   truncated: boolean;
+  /** Redirect hops followed before the final response, in order. */
+  redirects: RedirectHop[];
 }
 
 type Lookup = NonNullable<http.RequestOptions["lookup"]>;
@@ -177,6 +180,7 @@ function requestOnce(
         headers,
         finalUrl: url.toString(),
         truncated: false,
+        redirects: [] as RedirectHop[],
       };
 
       if (!config.readBody || config.method === "HEAD") {
@@ -247,6 +251,7 @@ export async function safeFetch(
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const readBody = options.readBody ?? true;
   const deadline = Date.now() + (options.totalTimeoutMs ?? 15_000);
+  const redirects: RedirectHop[] = [];
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const remaining = deadline - Date.now();
@@ -267,12 +272,18 @@ export async function safeFetch(
 
     const location = result.headers.get("location");
     if (!REDIRECT_STATUS.has(result.status) || !location) {
-      return result;
+      return { ...result, redirects: [...redirects] };
     }
     if (hop === maxRedirects) {
       throw new Error("Too many redirects.");
     }
 
+    redirects.push({
+      url: url.toString(),
+      status: result.status,
+      location,
+      referrerPolicy: result.headers.get("referrer-policy") ?? undefined,
+    });
     current = resolveRedirectTarget(url.toString(), location);
 
     if (
